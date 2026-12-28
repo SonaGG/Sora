@@ -8,6 +8,9 @@ internal class Closure(
     val boundCount: Int,
     val captures: List<Capture>,
     val keys: List<Any>,
+    val reflection: Reflection? = null,
 ) {
+    val identity: List<Any>? = reflection?.let { it.identity + shape.own.map(FieldSlot::representation) }
+
     val isEmpty: Boolean get() = shape.own.isEmpty()
 }

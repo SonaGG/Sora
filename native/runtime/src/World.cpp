@@ -36,6 +36,7 @@ void World::attach() {
     lockWhileRunning();
     self.next = threads_;
     threads_ = &self;
+    self.identity = lastIdentity_ += 4;
     self.setState(Thread::kRunning);
     registry_.unlock();
 }

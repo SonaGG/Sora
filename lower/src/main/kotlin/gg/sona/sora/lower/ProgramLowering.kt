@@ -1,6 +1,5 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -22,7 +21,8 @@ class ProgramLowering(
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver)
     internal val guards = Guards(this)
-    internal val captures = CaptureTable(types)
+    internal val sharedVariables = SharedVariables(this)
+    internal val captures = CaptureTable(types, sharedVariables)
     internal val dispatch = Dispatch(this)
     internal val shapes = ShapeTable(this)
     internal val classes = ClassTable(this)
@@ -32,10 +32,14 @@ class ProgramLowering(
     internal val foreignFunctions = ForeignFunctionTable(module)
     internal val callbacks = CallbackTable(this)
     internal val arrays = ArrayTable(this)
+    internal val boxes = BoxTable(this)
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
+    internal val initializations = InitializationStates(this)
+    internal val associations = AssociatedObjects(this)
+    internal val synthetics = SyntheticMembers(this)
     internal val storages = StaticStorages(this)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
@@ -54,10 +58,14 @@ class ProgramLowering(
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
         (initializers + main).forEach(::function)
         drain()
-        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways)
+        val eager = entries.eagerSources().map(storages::eagerInitializer)
+        val fill = declare("fill:boxes", signature, MANAGED)
+        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, listOf(fill) + eager)
         drain()
+        boxes.fill(fill)
         classes.number()
         dispatch.complete()
+        associations.complete()
         typeTests.complete()
         statics.complete()
         classes.complete()
@@ -95,6 +103,7 @@ class ProgramLowering(
         if (external in NEED_NAMES) classes.needsNames = true
         if (external == TYPE_TEST) classes.needsInstances = true
         val index = when {
+            external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
             else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
         }
@@ -118,12 +127,6 @@ class ProgramLowering(
         defaults.getOrPut(target to isMissing.toList()) {
             lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend) { lowerDefaults(target, isMissing) }
         }
-
-    internal fun annotationMember(type: ClassInfo, selector: Selector): Int? {
-        val annotation = type.supertypes.singleOrNull()?.takeIf { !it.isSynthetic && it.classFlags.kind == ClassKind.ANNOTATION_CLASS } ?: return null
-        val member = listOf(known.equals, known.hashCode, known.toString).firstOrNull { resolver.overrides(selector.declaration, it) } ?: return null
-        return lowered("${annotation.name}.${member.simpleName}", selector.signature, annotation.scope, MANAGED) { annotations.lower(annotation, member) }
-    }
 
     internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)
@@ -169,7 +172,9 @@ class ProgramLowering(
     }
 
     private fun drain() {
-        while (pending.isNotEmpty()) pending.removeFirst()()
+        do {
+            while (pending.isNotEmpty()) pending.removeFirst()()
+        } while (associations.discover())
     }
 
     internal fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {

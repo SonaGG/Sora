@@ -28,6 +28,7 @@ private:
 
     Mutex registry_;
     Thread* threads_;
+    uint32_t lastIdentity_;
 };
 
 extern World world;

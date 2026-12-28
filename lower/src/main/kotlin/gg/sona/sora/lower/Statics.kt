@@ -10,10 +10,10 @@ internal class Statics(private val program: ProgramLowering) {
     private val roots = ArrayList<Int>()
     private val references = ArrayList<Relocation>()
 
-    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap()): Int {
+    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap(), storesConstants: Boolean = true): Int {
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
-        for (slot in shape.all) {
+        if (storesConstants) for (slot in shape.all) {
             val constant = slot.declaration?.constant ?: continue
             if (constant.isStorable(slot.representation)) store(bytes, slot, constant.bits)
         }
@@ -42,7 +42,7 @@ internal class Statics(private val program: ProgramLowering) {
     }
 
     fun flag(name: String): Int =
-        program.module.add(MirGlobal("initialized:$name", ByteArray(1), alignment = 1, isConstant = false, isExported = false))
+        program.module.add(MirGlobal("initialized:$name", ByteArray(Int.SIZE_BYTES), Int.SIZE_BYTES, isConstant = false, isExported = false))
 
     fun complete() {
         table(ROOTS, roots.map { Relocation(0, it) })

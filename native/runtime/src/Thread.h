@@ -26,7 +26,7 @@ struct alignas(kThreadAlignment) Thread {
     uintptr_t anchorStack;
     uintptr_t anchorAddress;
     uint32_t state;
-    uint32_t reserved;
+    uint32_t identity;
     uint8_t* bufferEnd;
     Object** loggedNext;
     Object** loggedEnd;

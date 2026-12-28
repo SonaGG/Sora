@@ -1,0 +1,7 @@
+start
+printer created
+Printer
+true
+Image.Companion
+null
+null

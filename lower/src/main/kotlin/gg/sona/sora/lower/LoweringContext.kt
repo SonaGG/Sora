@@ -45,6 +45,7 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
 
     fun initializer(owner: Declaration, node: Int = owner.node): Int {
         val body = source.file.expressionBody(owner.tree[node, Slot.INITIALIZER], owner.tree[node, Slot.START_OFFSET], IrDecoder(tree))
+        if (owner.tree.kind(node) == NodeKind.VALUE_PARAMETER) program.sharedVariables.find(source, tree, body)
         return declarations.add(body)
     }
 

@@ -18,6 +18,10 @@ internal class KnownFunctions(private val resolver: Resolver) {
         throwable.functions.first { it.name == "kotlin/Throwable.message.<get-message>" }
     }
 
+    val callableName: Declaration by lazy { ofCallable("name") }
+
+    val callableReturnType: Declaration by lazy { ofCallable("returnType") }
+
     val concatenate: Declaration by lazy {
         resolver.classNamed("kotlin", "String").functions.first { it.name == "kotlin/String.plusImpl" }
     }
@@ -40,6 +44,9 @@ internal class KnownFunctions(private val resolver: Resolver) {
     }
 
     fun hashCode(representation: Representation): Declaration = checkNotNull(resolver.implementation(classOf(representation), hashCode))
+
+    private fun ofCallable(property: String): Declaration =
+        resolver.classNamed("kotlin.reflect", "KCallable").functions.first { it.name == "kotlin.reflect/KCallable.$property.<get-$property>" }
 
     private fun classOf(representation: Representation): Declaration =
         representation.valueClass ?: resolver.classNamed("kotlin", checkNotNull(representation.kind.className))

@@ -67,6 +67,21 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun classes() = checkRecorded("classes")
 
     @Test
+    fun references() = checkRecorded("references")
+
+    @Test
+    fun boxes() = checkRecorded("boxes")
+
+    @Test
+    fun initialization() = checkRecorded("initialization")
+
+    @Test
+    fun associations() = checkRecorded("associations")
+
+    @Test
+    fun constants() = checkRecorded("constants")
+
+    @Test
     fun inheritance() = checkRecorded("inheritance")
 
     @Test

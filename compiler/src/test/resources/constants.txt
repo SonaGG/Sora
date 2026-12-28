@@ -1,0 +1,21 @@
+true
+123$xtruenull
+true
+first
+  second $
+first
+  second
+first
+LEFT
+created LEFT
+created RIGHT
+RIGHT
+OKK 2
+16
+visible hidden
+1.0 1.0
+Bounded(value=Bounded(value=Bounded(value=4)))
+started
+true
+acted
+Success(kotlin.Unit)

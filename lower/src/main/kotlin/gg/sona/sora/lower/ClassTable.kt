@@ -24,6 +24,8 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     val instantiated: Collection<ClassInfo> get() = classes.values
 
+    val described: Set<Declaration> get() = descriptors.keys + classes.keys.filterIsInstance<Declaration>()
+
     var needsNames = false
     var needsInstances = false
 
@@ -32,6 +34,9 @@ internal class ClassTable(private val program: ProgramLowering) {
         in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
         else -> create(type, ArrayType.of(type.name)?.layout ?: program.shapes.of(type).layout)
     }
+
+    fun inheriting(type: Declaration): List<ClassInfo> =
+        instantiated.filter { it.supertypes.any { supertype -> program.resolver.isSubclass(supertype, type) } }
 
     fun array(type: ArrayType): ClassInfo = of(program.resolver.classNamed(type.className.substringBefore('/'), type.name))
 

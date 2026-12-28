@@ -96,6 +96,10 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
     private fun equality(arguments: List<Int>, byIdentity: Boolean): Int {
         val representations = arguments.map(function::representation)
         val isNull = arguments.map(::isNull)
+        val boxed = representations.indexOfFirst { it == Representation.REFERENCE }
+        if (!byIdentity && isNull.none { it } && boxed >= 0 && representations[1 - boxed].isPrimitive && !representations[1 - boxed].isNullable) {
+            return boxedEquality(arguments, boxed, representations[1 - boxed])
+        }
         val shared = when {
             !byIdentity && isNull.none { it } && representations.any { it.valueClass?.let(program.types::comparesByValue) == false } -> Representation.REFERENCE
             isNull[1] && representations[0].isNullable -> representations[0]
@@ -110,6 +114,24 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
         if (byIdentity || shared.isPrimitive || isEntry || isNull.any { it }) return builder.compare(IntPredicate.EQ, left, right)
         return equalities.compare(left, right, Representation.REFERENCE)
+    }
+
+    private fun boxedEquality(arguments: List<Int>, boxed: Int, primitive: Representation): Int {
+        val isSameType = program.types.primitive(context.scope, tree[arguments[boxed], Slot.TYPE]) == primitive
+        val compared = if (isSameType) primitive else Representation.REFERENCE
+        val first = function.lower(arguments[0], if (boxed == 0) Representation.REFERENCE else compared)
+        val reference = if (boxed == 0) first else function.lower(arguments[1], Representation.REFERENCE)
+        if (!flow.isReachable) return Flow.NONE
+        val result = flow.join(Representation.BOOLEAN)
+        val isNull = flow.split(builder.compare(IntPredicate.EQ, reference, builder.nullRef()))
+        flow.jump(result, builder.const(MirType.I1, 0))
+        flow.enterFalse(isNull)
+        val other = if (boxed == 0) function.lower(arguments[1], compared) else first
+        if (flow.isReachable) {
+            val value = function.coerce(reference, Representation.REFERENCE, compared)
+            flow.jump(result, if (boxed == 0) equalities.compare(value, other, compared) else equalities.compare(other, value, compared))
+        }
+        return flow.place(result)
     }
 
     private fun operand(node: Int, representation: Representation, isNull: Boolean): Int = when {

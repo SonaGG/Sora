@@ -1,0 +1,19 @@
+true false
+file: true There was an error during file or class initialization, file
+file: true There was an error during file or class initialization, null
+same file: true There was an error during file or class initialization, null
+same file: true There was an error during file or class initialization, null
+function: true There was an error during file or class initialization, null
+function: true There was an error during file or class initialization, null
+error: true rejected, null
+error: true There was an error during file or class initialization, null
+object: true There was an error during file or class initialization, object
+object: true There was an error during file or class initialization, null
+enum: true There was an error during file or class initialization, enum
+enum: true There was an error during file or class initialization, null
+companion: true There was an error during file or class initialization, companion
+companion: true There was an error during file or class initialization, null
+before: 0 0
+after: 7 8
+true 5 6 prepared 1
+5 4 true

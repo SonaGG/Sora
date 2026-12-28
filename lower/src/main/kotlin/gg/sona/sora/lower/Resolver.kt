@@ -10,6 +10,7 @@ import gg.sona.sora.klib.SignatureHasher
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.klib.Visibility
 
 internal class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
@@ -37,6 +38,12 @@ internal class Resolver(private val libraries: List<Library>) {
         throw UnresolvedSymbolException(source.name(symbol))
     }
 
+    fun identity(scope: Scope, symbol: SymbolReference): Any {
+        if (scope[symbol] != null) return scope.source to symbol
+        val signature = fingerprint(scope.source, symbol)
+        return if (hasher.isPublic) signature else scope.source.library to signature
+    }
+
     fun declared(scope: Scope, symbol: SymbolReference): Declaration? =
         scope[symbol] ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))
 
@@ -56,6 +63,11 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     fun functionNamed(name: String): Declaration? = functionInterfaces.find(name)
+
+    fun withoutSuspension(type: Declaration): Declaration? {
+        if (!type.isSynthetic || !type.name.startsWith(SUSPENDING)) return null
+        return functionNamed("kotlin/Function${type.name.removePrefix(SUSPENDING).toInt() + 1}")
+    }
 
     fun define(type: Declaration, supertypes: List<Declaration>) {
         superclasses[type] = supertypes
@@ -111,7 +123,7 @@ internal class Resolver(private val libraries: List<Library>) {
         function === base || overridden(function).any { overrides(it, base) }
 
     fun ancestors(type: Declaration): Set<Declaration> =
-        ancestors[type] ?: supertypes(type).flatMapTo(hashSetOf(type), ::ancestors).also { ancestors[type] = it }
+        ancestors[type] ?: supertypes(type).flatMapTo(linkedSetOf(type), ::ancestors).also { ancestors[type] = it }
 
     private fun findDefaults(function: Declaration, isMissing: BooleanArray): Declaration? {
         val providesAll = isMissing.indices.all { !isMissing[it] || function.tree[function.parameters[it], Slot.INITIALIZER] != IrTree.NONE }
@@ -166,7 +178,7 @@ internal class Resolver(private val libraries: List<Library>) {
         for (supertype in supertypes(type)) {
             val (packageName, name) = supertype.name.split('/')
             hasher.hash(packageName, "$name.${member.member}", member.hash, member.flags)
-            supertype.source.library.declarations[hasher.fingerprint()]?.let { return it }
+            supertype.source.library.declarations[hasher.fingerprint()]?.takeUnless { it.function.visibility == Visibility.PRIVATE }?.let { return it }
             inheritedMember(supertype, member)?.let { return it }
         }
         return null
@@ -237,5 +249,6 @@ internal class Resolver(private val libraries: List<Library>) {
 
     private companion object {
         const val ANY = "kotlin/Any"
+        const val SUSPENDING = "kotlin.coroutines/SuspendFunction"
     }
 }

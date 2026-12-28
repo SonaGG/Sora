@@ -18,11 +18,11 @@ internal class CastLowering(private val context: LoweringContext, private val fu
         if (operator == TypeOperator.SAM_CONVERSION) return function.references.convert(node)
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE
-        val type = operand(node)
+        val type = if (operator == TypeOperator.CAST) erasingSuspension(operand(node), tree[node, Slot.VALUE]) else operand(node)
         return when (operator) {
             TypeOperator.INSTANCEOF -> isInstance(value, type)
             TypeOperator.NOT_INSTANCEOF -> builder.binary(MirOp.XOR, isInstance(value, type), builder.const(MirType.I1, 1))
-            TypeOperator.SAFE_CAST -> castOrNull(value, type)
+            TypeOperator.SAFE_CAST -> function.coerce(castOrNull(value, type), Representation.REFERENCE, function.representation(node))
             TypeOperator.CAST -> function.coerce(value.also { require(it, type) }, Representation.REFERENCE, function.representation(node))
             else -> throw UnsupportedFeatureException("Type operator $operator")
         }
@@ -31,6 +31,13 @@ internal class CastLowering(private val context: LoweringContext, private val fu
     private fun operand(node: Int): Bounds {
         val bounds = program.bounds.of(context.scope, tree[node, Slot.OPERAND_TYPE], context.container)
         return bounds.copy(types = bounds.types.take(1))
+    }
+
+    private fun erasingSuspension(type: Bounds, value: Int): Bounds {
+        val plain = type.types.singleOrNull()?.let(program.resolver::withoutSuspension) ?: return type
+        if (bounds(value).types.none { program.resolver.isSubclass(it, plain) }) return type
+        program.dispatch.acceptsUnsuspending()
+        return type.copy(types = listOf(plain))
     }
 
     private fun checked(node: Int, target: Int, expected: Representation): Int {

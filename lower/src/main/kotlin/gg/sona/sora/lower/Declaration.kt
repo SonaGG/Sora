@@ -2,7 +2,6 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ClassFlags
 import gg.sona.sora.klib.ClassKind
-import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.FieldFlags
 import gg.sona.sora.klib.FunctionFlags
 import gg.sona.sora.klib.IrDecoder
@@ -111,10 +110,7 @@ class Declaration internal constructor(
         if (body == IrTree.NONE) return@lazy null
         val expression = IrTree(64)
         val value = source.file.expressionBody(body, this[Slot.START_OFFSET], IrDecoder(expression))
-        if (expression.kind(value) != NodeKind.CONST) return@lazy null
-        val kind = ConstKind.entries[expression[value, Slot.CONST_KIND]]
-        val bits = if (kind == ConstKind.STRING) expression[value, Slot.CONST_LOW].toLong() else expression.long(value, Slot.CONST_LOW)
-        ConstantValue(kind, if (kind == ConstKind.NULL) 0 else bits)
+        ConstantValue.of(source, expression, value)
     }
 
     val functions: List<Declaration> by lazy {

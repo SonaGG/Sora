@@ -3,7 +3,6 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
-import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.mir.IntPredicate
 
 internal class ReferenceLowering(
@@ -16,6 +15,7 @@ internal class ReferenceLowering(
     private val builder = context.builder
     private val heap = context.heap
     private val flow = context.flow
+    private val reflection = CallableReflection(context)
 
     fun functionReference(node: Int): Int {
         val bound = bound(node) ?: return Flow.NONE
@@ -27,6 +27,8 @@ internal class ReferenceLowering(
         return propertyReference(node, bound)
     }
 
+    fun name(node: Int): String = reflection.name(node)
+
     fun create(node: Int, bound: IntArray): Int =
         if (tree.kind(node) == NodeKind.RICH_FUNCTION_REFERENCE) functionReference(node, bound) else propertyReference(node, bound)
 
@@ -35,22 +37,28 @@ internal class ReferenceLowering(
     private fun functionReference(node: Int, bound: IntArray): Int {
         val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.TYPE]).declaration)
         val invoke = tree[node, Slot.INVOKE_FUNCTION]
-        return instantiate(program.closures.of(context.scope, tree, invoke, context.resolve(node), type, bound.size), bound)
+        val closure = program.closures.of(context.scope, tree, invoke, context.resolve(node), type, bound.size, reflection.ofFunction(node, bound.size))
+        return instantiate(closure, bound)
     }
 
     private fun propertyReference(node: Int, bound: IntArray): Int {
         val getter = tree[node, Slot.GETTER_FUNCTION]
         val setter = tree[node, Slot.SETTER_FUNCTION]
         val arity = context.scope.declare(tree, getter).parameters.size - bound.size
-        val name = builder.objectAddress(program.string(propertyName(node)))
-        val arguments = arrayListOf(name, builder.nullRef(), accessor("kotlin.reflect", "KFunction$arity", getter, bound))
-        if (setter != IrTree.NONE) arguments.add(accessor("kotlin", "Function${arity + 1}", setter, bound))
+        val accessors = arrayListOf(accessor(node, "kotlin.reflect", "KFunction$arity", getter, bound.size))
+        if (setter != IrTree.NONE) accessors.add(accessor(node, "kotlin", "Function${arity + 1}", setter, bound.size))
         val prefix = if (setter == IrTree.NONE) "KProperty" else "KMutableProperty"
         val type = program.resolver.classNamed("kotlin.native.internal", "$prefix${arity}Impl")
+        val name = program.string(name(node))
+        if (accessors.all { checkNotNull(it.closure).isEmpty }) {
+            val values = PROPERTY_FIELDS.zip(listOf(name) + accessors.map(program.closures::instance))
+            return builder.objectAddress(program.reflection.instance(type, *values.toTypedArray()))
+        }
         val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR }
         val info = program.classes.of(type)
+        val arguments = intArrayOf(builder.objectAddress(name), builder.nullRef(), *accessors.map { instantiate(it, bound) }.toIntArray())
         val instance = heap.allocate(info.typeInfo, info.layout)
-        calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance, *arguments.toIntArray()))
+        calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance, *arguments))
         return instance
     }
 
@@ -89,10 +97,10 @@ internal class ReferenceLowering(
         return instance
     }
 
-    private fun accessor(packageName: String, name: String, node: Int, bound: IntArray): Int {
+    private fun accessor(node: Int, packageName: String, name: String, accessor: Int, boundCount: Int): ClassInfo {
         val type = program.resolver.classNamed(packageName, name)
         val method = checkNotNull(program.resolver.functionNamed("${type.name}.invoke"))
-        return instantiate(program.closures.of(context.scope, tree, node, method, type, bound.size), bound)
+        return program.closures.of(context.scope, tree, accessor, method, type, boundCount, reflection.ofAccessor(node, accessor, boundCount))
     }
 
     private fun bound(node: Int, invoke: Int): IntArray? {
@@ -117,11 +125,7 @@ internal class ReferenceLowering(
         return instance
     }
 
-    private fun propertyName(node: Int): String {
-        val target = tree[node, Slot.REFLECTION_TARGET]
-        if (target == IrTree.NONE) return ""
-        val symbol = SymbolReference(target)
-        val declared = context.scope[symbol]
-        return declared?.simpleName ?: context.source.name(symbol).substringAfterLast('/').substringAfterLast('.')
+    private companion object {
+        val PROPERTY_FIELDS = listOf("_name", "getter", "setter")
     }
 }

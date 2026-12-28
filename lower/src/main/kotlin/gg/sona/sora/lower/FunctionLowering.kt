@@ -26,9 +26,10 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val tailCalls = TailCallLowering(context, this, calls, control)
     val thunks = ThunkLowering(context, this, calls)
     val initializers = InitializerLowering(context, this, calls, members)
-    val locals = LocalTable(context, members)
+    val locals = LocalTable(context, this, members)
     private val entry = EntryLowering(context, this, members)
     val annotations by lazy { AnnotationLowering(context, this, calls, members) }
+    val identities by lazy { IdentityLowering(context, this, calls, members) }
     private var returnsSelf = false
 
     fun lowerBody(function: Declaration, signature: Signature) {
@@ -82,11 +83,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         var provided = first
         target.parameters.forEachIndexed { index, parameter ->
             val representation = signature.parameters[index + first]
-            val value = if (isMissing[index]) {
-                lower(context.initializer(target, parameter), representation)
-            } else {
-                builder.parameter(provided++)
-            }
+            val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else builder.parameter(provided++)
             if (!flow.isReachable) return
             arguments[index + first] = value
             bind(target.tree[parameter, Slot.SYMBOL], value, representation)
@@ -139,8 +136,12 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         return Flow.NONE
     }
 
-    fun lower(node: Int, expected: Representation): Int =
-        if (flow.isReachable && tree.kind(node) == NodeKind.CALL) context.at(node) { calls.lower(node, expected) } else coerce(lower(node), representation(node), expected)
+    fun lower(node: Int, expected: Representation): Int = when {
+        !flow.isReachable -> Flow.NONE
+        tree.kind(node) == NodeKind.CALL -> context.at(node) { calls.lower(node, expected) }
+        expected == Representation.REFERENCE && control.yieldsReference(node) -> control.lowerReference(node)
+        else -> coerce(lower(node), representation(node), expected)
+    }
 
     fun lowerResult(node: Int): Int = if (returnsSelf) lower(node, Representation.UNIT) else lower(node, result)
 
@@ -180,6 +181,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun captured(capture: Capture): Int {
         val local = locals.find(capture.symbol)
+        if (local.isShared) return local.value
         return coerce(locals.value(local), local.representation, capture.representation)
     }
 
@@ -257,8 +259,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val value = if (initial == IrTree.NONE) Flow.NONE else lower(initial, representation)
         if (!flow.isReachable) return
         val isMutable = VariableFlags(tree[node, Slot.FLAGS]).isVar || initial == IrTree.NONE
-        val storage = if (isMutable) flow.declare(value, representation) else value
-        locals.declare(tree[node, Slot.SYMBOL], Local(storage, isMutable, representation))
+        locals.declare(tree[node, Slot.SYMBOL], value, isMutable, representation)
     }
 
     private fun initializeInstance(): Int {
@@ -283,7 +284,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private fun write(node: Int): Int {
         val local = locals.find(tree[node, Slot.SYMBOL])
         val value = lower(tree[node, Slot.VALUE], local.representation)
-        if (flow.isReachable) flow.write(local.value, value)
+        if (flow.isReachable) locals.write(local, value)
         return Flow.NONE
     }
 

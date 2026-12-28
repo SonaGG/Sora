@@ -28,9 +28,23 @@ internal class InlineLambda(
         return owner.lowerInline(function, result)
     }
 
+    fun returnedReference(): ReturnedReference? {
+        val tree = context.tree
+        val returned = returned(tree, context.statements(function)) ?: return null
+        return ReturnedReference(owner, context, returned).takeIf { isLambda(tree, returned) }
+    }
+
     fun materialize() = Local(owner.references.create(node, bound), isMutable = false, Representation.REFERENCE)
 
     companion object {
+        private val WRAPPERS = setOf(NodeKind.BLOCK_BODY, NodeKind.RETURNABLE_BLOCK, NodeKind.INLINED_FUNCTION_BLOCK)
+
+        fun returned(tree: IrTree, node: Int): Int? = when (tree.kind(node)) {
+            in WRAPPERS -> tree[node, Slot.STATEMENTS].takeIf { it != IrTree.NONE && tree.next(it) == IrTree.NONE }?.let { returned(tree, it) }
+            NodeKind.RETURN -> returned(tree, tree[node, Slot.VALUE])
+            else -> node
+        }
+
         fun isLambda(tree: IrTree, node: Int): Boolean =
             tree.kind(node) == NodeKind.RICH_FUNCTION_REFERENCE || tree.kind(node) == NodeKind.RICH_PROPERTY_REFERENCE
 
