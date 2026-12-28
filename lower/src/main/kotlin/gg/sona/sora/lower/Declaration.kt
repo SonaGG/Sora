@@ -10,6 +10,7 @@ import gg.sona.sora.klib.Modality
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.klib.TypeParameterFlags
 
 class Declaration internal constructor(
     internal val scope: Scope,
@@ -79,6 +80,11 @@ class Declaration internal constructor(
             tree.forEachChild(node, Slot.PARAMETERS) { count++ }
             return count
         }
+
+    val typeParameters: List<Int> by lazy { buildList { tree.forEachChild(node, Slot.TYPE_PARAMETERS, ::add) } }
+
+    val isReified: Boolean
+        get() = kind == NodeKind.FUNCTION && typeParameters.any { TypeParameterFlags(tree[it, Slot.FLAGS]).isReified }
 
     val members: List<Declaration> by lazy {
         when (kind) {

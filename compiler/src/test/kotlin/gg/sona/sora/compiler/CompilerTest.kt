@@ -85,6 +85,12 @@ class CompilerTest {
     fun values() = checkRecorded("values")
 
     @Test
+    fun typeTests() = checkRecorded("typetests")
+
+    @Test
+    fun locals() = checkRecorded("locals")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

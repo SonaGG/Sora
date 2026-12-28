@@ -11,14 +11,19 @@ internal class MemberSignature(
     val member: String,
     val hash: Long?,
     val flags: Int,
-    val parameterCount: Int?,
+    val description: String?,
+    val isPrivate: Boolean,
 ) {
+    val parameterCount: Int? get() = description?.let(::countParameters)
+
     companion object {
         fun read(source: SourceFile, signature: Int): MemberSignature? {
             val tree = IrTree(64)
             val decoder = IrDecoder(tree)
             val file = source.file
-            val node = file.signature(signature, decoder)
+            val root = file.signature(signature, decoder)
+            val isPrivate = tree.kind(root) == NodeKind.COMPOSITE_SIGNATURE
+            val node = if (isPrivate) file.signature(tree[root, Slot.INNER], decoder) else root
             val isAccessor = tree.kind(node) == NodeKind.ACCESSOR_SIGNATURE
             val named = if (isAccessor) file.signature(tree[node, Slot.CONTAINER], decoder) else node
             if (tree.kind(named) != NodeKind.COMMON_SIGNATURE) return null
@@ -31,7 +36,8 @@ internal class MemberSignature(
                 if (isAccessor) "$name.${file.string(tree[node, Slot.ACCESSOR_NAME])}" else name,
                 if (tree[node, Slot.HAS_HASH] != 0) tree.long(node, Slot.HASH_LOW) else null,
                 tree[node, Slot.FLAGS],
-                file.signatureDescription(tree[node, Slot.DEBUG_INFO])?.let(::countParameters),
+                file.signatureDescription(tree[node, Slot.DEBUG_INFO]),
+                isPrivate,
             )
         }
 

@@ -77,6 +77,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         val signature = signature(declaration)
         val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
         if (external in NEED_NAMES) classes.needsNames = true
+        if (external == TYPE_TEST) classes.needsInstances = true
         val index = when {
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
             else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
@@ -168,6 +169,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal companion object {
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
+        private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"
         private val NEED_NAMES = setOf(DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
         private val NATIVE_BODIES = mapOf(
             "kotlin/Any.toString" to DEFAULT_TO_STRING,

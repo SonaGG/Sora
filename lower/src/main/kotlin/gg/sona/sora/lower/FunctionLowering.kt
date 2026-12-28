@@ -1,7 +1,6 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ConstKind
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -73,8 +72,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         target.parameters.forEachIndexed { index, parameter ->
             val representation = signature.parameters[index + first]
             val value = if (isMissing[index]) {
-                val body = target.tree[parameter, Slot.INITIALIZER]
-                lower(source.file.expressionBody(body, target.tree[parameter, Slot.START_OFFSET], IrDecoder(tree)), representation)
+                lower(context.initializer(target, parameter), representation)
             } else {
                 builder.parameter(provided++)
             }
@@ -109,14 +107,10 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         return flow.place(join)
     }
 
-    fun defaultValue(callee: Declaration, parameter: Int): Int =
-        source.file.expressionBody(callee.tree[parameter, Slot.INITIALIZER], callee.tree[parameter, Slot.START_OFFSET], IrDecoder(tree))
-
     fun lambda(node: Int): InlineLambda? = locals.lambda(node)
 
     fun lowerStatements(initializer: Declaration) {
-        val body = source.file.statementBody(initializer[Slot.BODY], initializer[Slot.START_OFFSET], IrDecoder(tree))
-        tree.forEachChild(body, Slot.STATEMENTS, ::lowerStatement)
+        tree.forEachChild(context.statements(initializer), Slot.STATEMENTS, ::lowerStatement)
     }
 
     fun representation(node: Int): Representation = program.types.representation(context.scope, tree[node, Slot.TYPE])
@@ -205,7 +199,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     private fun lowerDeclared(function: Declaration) {
-        val body = source.file.statementBody(function[Slot.BODY], function[Slot.START_OFFSET], IrDecoder(tree))
+        val body = context.statements(function)
         if (tree.kind(body) == NodeKind.SYNTHETIC_BODY) {
             enums.lowerGenerated(checkNotNull(function.owner), SyntheticBodyKind.entries[tree[body, Slot.SYNTHETIC_KIND]])
             return

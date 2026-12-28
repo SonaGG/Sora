@@ -15,6 +15,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val forLoopOrigins = HashMap<Int, Boolean>()
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
+    internal val scope = Scope(this)
+
     val packageName: String by lazy {
         val tree = IrTree()
         file.qualifiedName(tree, tree[file.header(IrDecoder(tree)), Slot.PACKAGE_NAME])
@@ -29,13 +31,15 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     fun name(symbol: SymbolReference): String =
         names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
+    internal fun isPrivate(symbol: SymbolReference): Boolean = SignatureName.PRIVATE_MARK in name(symbol)
+
     fun string(index: Int): String = file.string(index)
 
     internal fun isForLoop(origin: Int): Boolean = origin != IrTree.NONE && forLoopOrigins.getOrPut(origin) { string(origin) == "FOR_LOOP" }
 
     private fun decode(position: Int): Declaration {
         val tree = IrTree()
-        val declaration = Declaration(Scope(this), tree, file.declaration(position, IrDecoder(tree)), null)
+        val declaration = Declaration(scope, tree, file.declaration(position, IrDecoder(tree)), null)
         topLevel[position] = declaration
         register(declaration)
         return declaration

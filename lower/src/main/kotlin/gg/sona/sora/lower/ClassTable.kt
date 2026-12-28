@@ -25,6 +25,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     val instantiated: Collection<ClassInfo> get() = classes.values
 
     var needsNames = false
+    var needsInstances = false
 
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
@@ -98,16 +99,23 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     fun complete() {
-        for (type in classes.values) describe(type.typeInfo, type.layout, type.id, type.methods, type.symbol, type.typeName)
-        for ((type, index) in descriptors) {
-            if (type !in classes) describe(index, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE), 0, emptyList(), null, TypeName.of(type, program.resolver))
-        }
+        val instances = if (needsInstances) InstanceTable(program.resolver, classes.values) else null
+        for (type in classes.values) describe(type, instances?.of(type))
+        for ((type, index) in descriptors) if (type !in classes) describe(type, index, instances?.of(type))
     }
 
-    private fun describe(index: Int, layout: ObjectLayout, id: Int, methods: List<Int>, symbol: String?, name: TypeName) {
-        val text = if (needsNames) program.string(name.text) else null
-        program.module.replace(index, layout.typeInfo(id, methods, symbol, text, name.flags))
+    private fun describe(type: ClassInfo, instances: List<IntRange>?) {
+        val typeInfo = type.layout.typeInfo(type.id, type.methods, type.symbol, nameObject(type.typeName), type.typeName.flags, instances)
+        program.module.replace(type.typeInfo, typeInfo)
     }
+
+    private fun describe(type: Declaration, index: Int, instances: List<IntRange>?) {
+        val name = TypeName.of(type, program.resolver)
+        val layout = ObjectLayout(type.name, ObjectLayout.HEADER_SIZE)
+        program.module.replace(index, layout.typeInfo(nameObject = nameObject(name), packageLength = name.flags, instances = instances))
+    }
+
+    private fun nameObject(name: TypeName): Int? = if (needsNames) program.string(name.text) else null
 
     private fun staticObject(name: String, type: ClassInfo, bytes: ByteArray): Int =
         program.module.add(staticObject(name, bytes, listOf(Relocation(0, type.typeInfo, RelocationKind.GLOBAL_32))))

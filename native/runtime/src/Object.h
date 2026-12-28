@@ -26,6 +26,7 @@ struct TypeInfo {
     static constexpr uint16_t kShowsName = 0x8000;
 
     const uint32_t* referenceOffsets() const { return table + methodCount; }
+    const uint32_t* instanceRanges() const { return referenceOffsets() + referenceCount; }
 };
 
 using CompressedReference = uint32_t;

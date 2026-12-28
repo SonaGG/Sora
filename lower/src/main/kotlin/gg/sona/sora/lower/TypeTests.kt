@@ -33,7 +33,7 @@ internal class TypeTests(private val program: ProgramLowering) {
         val actual = builder.toPointer(builder.load(MirType.I32, builder.parameter(0), Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         if (matches.size == 1) return builder.compare(IntPredicate.EQ, actual, builder.globalAddress(matches.single().typeInfo))
         val id = builder.load(MirType.I32, actual, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask)
-        val ranges = ranges(matches.map { it.id }.sorted())
+        val ranges = IdRanges.of(matches.map { it.id }.sorted())
         if (ranges.size > MAXIMUM_RANGES) return lookUp(builder, id, type, matches)
         return ranges.map { contains(builder, id, it) }.reduce { left, right -> builder.binary(MirOp.OR, left, right) }
     }
@@ -54,13 +54,6 @@ internal class TypeTests(private val program: ProgramLowering) {
         val word = builder.load(MirType.I32, address, Int.SIZE_BYTES)
         val shifted = builder.binary(MirOp.LSHR, word, builder.binary(MirOp.AND, id, builder.const(MirType.I32, 31)))
         return builder.convert(MirOp.TRUNC, shifted, MirType.I1)
-    }
-
-    private fun ranges(ids: List<Int>): List<IntRange> = buildList {
-        for (id in ids) {
-            val last = lastOrNull()
-            if (last != null && last.last == id - 1) this[lastIndex] = last.first..id else add(id..id)
-        }
     }
 
     private companion object {

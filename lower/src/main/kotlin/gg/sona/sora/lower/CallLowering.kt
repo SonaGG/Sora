@@ -63,7 +63,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val isMissing = BooleanArray(callee.parameters.size) { it >= nodes.size || tree.kind(nodes[it]) == NodeKind.MISSING }
         val omitted = Array(isMissing.size) { if (isMissing[it]) omittedVararg(callee, callee.parameters[it]) else null }
         for (index in omitted.indices) if (omitted[index] != null) isMissing[index] = false
-        val target = if (isMissing.any { it }) program.resolver.withDefaults(callee, isMissing) else callee
+        val target = if (isMissing.any { it }) program.resolver.withDefaults(context.scope, context.symbol(node), callee, isMissing) else callee
         val full = program.signature(target)
         val trailing = if (target.isSuspend) 1 else 0
         val skipped = full.parameters.size - isMissing.size - trailing

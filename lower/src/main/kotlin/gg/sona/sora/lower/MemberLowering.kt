@@ -1,7 +1,6 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ConstKind
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -79,9 +78,8 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     }
 
     fun initialValue(field: Declaration, representation: Representation): Int? {
-        val body = field[Slot.INITIALIZER]
-        if (body == IrTree.NONE) return null
-        return function.lower(context.source.file.expressionBody(body, field[Slot.START_OFFSET], IrDecoder(tree)), representation)
+        if (field[Slot.INITIALIZER] == IrTree.NONE) return null
+        return function.lower(context.initializer(field), representation)
     }
 
     private fun underlying(field: Declaration, node: Int): Int {

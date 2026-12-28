@@ -14,7 +14,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
 
     fun lower(node: Int): Int {
         val operator = TypeOperator.entries[tree[node, Slot.OPERATOR]]
-        if (operator in IMPLICIT) return function.lower(tree[node, Slot.VALUE], function.representation(node))
+        if (operator in IMPLICIT) return convert(tree[node, Slot.VALUE], function.representation(node))
         if (operator == TypeOperator.SAM_CONVERSION) return function.references.convert(node)
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE
@@ -26,6 +26,15 @@ internal class CastLowering(private val context: LoweringContext, private val fu
             TypeOperator.CAST -> function.coerce(cast(value, type), Representation.REFERENCE, function.representation(node))
             else -> throw UnsupportedFeatureException("Type operator $operator")
         }
+    }
+
+    private fun convert(node: Int, expected: Representation): Int {
+        val actual = function.representation(node)
+        val isPossible = !actual.isPrimitive || !expected.isPrimitive || actual.type == expected.type
+        if (isPossible) return function.lower(node, expected)
+        function.lower(node, actual)
+        if (flow.isReachable) flow.fail(program.throwers.of("ClassCastException"))
+        return Flow.NONE
     }
 
     private fun isInstance(value: Int, type: ErasedType): Int {
