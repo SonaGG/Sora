@@ -27,8 +27,8 @@ std::string cacheKey(const SoraOptions& options) {
 }
 
 template <typename T>
-void setOption(llvm::StringRef name, T value) {
-    static_cast<llvm::cl::opt<T>*>(llvm::cl::getRegisteredOptions().lookup(name))->setValue(value);
+void setDefault(llvm::StringRef name, T value) {
+    static_cast<llvm::cl::opt<T>*>(llvm::cl::getRegisteredOptions().lookup(name))->setInitialValue(value);
 }
 
 }
@@ -46,10 +46,10 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
+        setDefault("max-registers-for-gc-values", 8u);
+        setDefault("fixup-allow-gcptr-in-csr", true);
+        setDefault("simplifycfg-merge-compatible-invokes", false);
     });
-    setOption("max-registers-for-gc-values", 8u);
-    setOption("fixup-allow-gcptr-in-csr", true);
-    setOption("simplifycfg-merge-compatible-invokes", false);
 }
 
 llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& error) {
