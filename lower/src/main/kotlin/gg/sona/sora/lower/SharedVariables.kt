@@ -12,6 +12,7 @@ import gg.sona.sora.klib.VariableFlags
 
 internal class SharedVariables(private val program: ProgramLowering) {
     private val symbols = HashSet<Pair<SourceFile, Int>>()
+    private val lateNames = HashMap<Pair<SourceFile, Int>, String>()
     private val visited = HashSet<Pair<SourceFile, Int>>()
 
     val type: ClassInfo by lazy { program.classes.of(program.resolver.classNamed("kotlin.internal", "SharedVariableBox")) }
@@ -19,6 +20,8 @@ internal class SharedVariables(private val program: ProgramLowering) {
     val element: FieldSlot by lazy { program.shapes.of(type.supertypes.single()).own.single() }
 
     fun contains(source: SourceFile, symbol: Int): Boolean = symbols.isNotEmpty() && source to symbol in symbols
+
+    fun lateName(source: SourceFile, symbol: Int): String? = if (lateNames.isEmpty()) null else lateNames[source to symbol]
 
     fun find(source: SourceFile, tree: IrTree, body: Int) = visit(source, tree, body, HashMap(), 0)
 
@@ -38,7 +41,13 @@ internal class SharedVariables(private val program: ProgramLowering) {
     private fun visit(source: SourceFile, tree: IrTree, node: Int, depths: HashMap<Int, Int>, depth: Int) {
         val kind = tree.kind(node)
         when (kind) {
-            NodeKind.VARIABLE, NodeKind.VALUE_PARAMETER -> declare(tree, node, depths, depth)
+            NodeKind.VARIABLE -> {
+                declare(tree, node, depths, depth)
+                val isLate = VariableFlags(tree[node, Slot.FLAGS]).isLateinit && !source.library.sharesVariables
+                if (isLate) lateNames[source to tree[node, Slot.SYMBOL]] = source.string(tree[node, Slot.NAME])
+            }
+            NodeKind.CATCH -> return visit(source, tree, tree[node, Slot.VALUE], depths, depth)
+            NodeKind.VALUE_PARAMETER -> declare(tree, node, depths, depth)
             NodeKind.GET_VALUE, NodeKind.SET_VALUE -> {
                 val symbol = tree[node, Slot.SYMBOL]
                 if (depths.getOrDefault(symbol, depth) < depth) symbols.add(source to symbol)
@@ -87,7 +96,10 @@ internal class SharedVariables(private val program: ProgramLowering) {
 
     private fun declare(tree: IrTree, node: Int, depths: HashMap<Int, Int>, depth: Int) {
         val flags = tree[node, Slot.FLAGS]
-        val isMutable = if (tree.kind(node) == NodeKind.VARIABLE) VariableFlags(flags).isVar else ParameterFlags(flags).isAssignable
+        val isMutable = when (tree.kind(node)) {
+            NodeKind.VARIABLE -> VariableFlags(flags).isVar || tree[node, Slot.INITIAL_VALUE] == IrTree.NONE
+            else -> ParameterFlags(flags).isAssignable
+        }
         if (isMutable) depths[tree[node, Slot.SYMBOL]] = depth
     }
 }

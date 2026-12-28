@@ -5,7 +5,6 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SyntheticBodyKind
-import gg.sona.sora.klib.VariableFlags
 import gg.sona.sora.mir.MirType
 
 internal class FunctionLowering(private val context: LoweringContext, private val result: Representation) {
@@ -26,6 +25,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val tailCalls = TailCallLowering(context, this, calls, control)
     val thunks = ThunkLowering(context, this, calls)
     val initializers = InitializerLowering(context, this, calls, members)
+    val lateness = LateInitialization(context, this)
     val locals = LocalTable(context, this, members)
     private val entry = EntryLowering(context, this, members)
     val annotations by lazy { AnnotationLowering(context, this, calls, members) }
@@ -188,11 +188,11 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lowerStatement(node: Int) {
         if (!flow.isReachable) return
         when (tree.kind(node)) {
-            NodeKind.VARIABLE -> context.at(node) { declare(node) }
+            NodeKind.VARIABLE -> context.at(node) { locals.declareVariable(node) }
             NodeKind.FUNCTION, NodeKind.CLASS -> context.scope.declare(tree, node)
             NodeKind.LOCAL_DELEGATED_PROPERTY -> {
                 context.scope.declare(tree, node)
-                if (tree[node, Slot.DELEGATE_VARIABLE] != IrTree.NONE) declare(tree[node, Slot.DELEGATE_VARIABLE])
+                if (tree[node, Slot.DELEGATE_VARIABLE] != IrTree.NONE) locals.declareVariable(tree[node, Slot.DELEGATE_VARIABLE])
                 for (slot in ACCESSORS) if (tree[node, slot] != IrTree.NONE) context.scope.declare(tree, tree[node, slot])
             }
             NodeKind.CALL -> context.at(node) { calls.lower(node, Representation.UNIT) }
@@ -207,8 +207,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             NodeKind.CONST -> constant(node)
             NodeKind.CALL -> calls.lower(node, representation(node))
             NodeKind.STRING_CONCATENATION -> calls.concatenate(node)
-            NodeKind.GET_VALUE -> read(node)
-            NodeKind.SET_VALUE -> write(node)
+            NodeKind.GET_VALUE -> locals.read(node)
+            NodeKind.SET_VALUE -> locals.write(node)
             NodeKind.GET_OBJECT -> if (representation(node) == Representation.UNIT) Flow.NONE else members.instance(node)
             NodeKind.GET_ENUM_VALUE -> enums.read(node)
             NodeKind.GET_FIELD -> members.get(node)
@@ -254,15 +254,6 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         return Flow.NONE
     }
 
-    private fun declare(node: Int) {
-        val representation = representation(node)
-        val initial = tree[node, Slot.INITIAL_VALUE]
-        val value = if (initial == IrTree.NONE) Flow.NONE else lower(initial, representation)
-        if (!flow.isReachable) return
-        val isMutable = VariableFlags(tree[node, Slot.FLAGS]).isVar || initial == IrTree.NONE
-        locals.declare(tree[node, Slot.SYMBOL], value, isMutable, representation)
-    }
-
     private fun initializeInstance(): Int {
         val owner = checkNotNull(locals.type)
         if (!returnsSelf) {
@@ -273,19 +264,6 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val value = members.initialValue(field, program.types.ofField(field)) ?: return Flow.NONE
         enterValue(value)
         owner.members.filter { it.kind == NodeKind.ANONYMOUS_INITIALIZER }.forEach(::lowerStatements)
-        return Flow.NONE
-    }
-
-    private fun read(node: Int): Int {
-        val local = locals.find(tree[node, Slot.SYMBOL])
-        val representation = representation(node)
-        return if (representation == Representation.NOTHING) fail("ClassCastException") else coerce(locals.value(local), local.representation, representation)
-    }
-
-    private fun write(node: Int): Int {
-        val local = locals.find(tree[node, Slot.SYMBOL])
-        val value = lower(tree[node, Slot.VALUE], local.representation)
-        if (flow.isReachable) locals.write(local, value)
         return Flow.NONE
     }
 

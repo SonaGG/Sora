@@ -52,6 +52,8 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
         ranges.contains(name, node)?.let { return it }
+        function.lateness.isInitialized(name, node)?.let { return it }
+        if (name == ASSERT && !program.checksAssertions) return Flow.NONE
         return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, if (program.checksAssertions) 1 else 0) else null
     }
 
@@ -202,6 +204,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     }
 
     private companion object {
+        const val ASSERT = "kotlin/assert"
         val ENUM_OPERATIONS = mapOf(
             "ENUM_VALUES" to SyntheticBodyKind.ENUM_VALUES,
             "ENUM_ENTRIES" to SyntheticBodyKind.ENUM_ENTRIES,

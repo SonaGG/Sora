@@ -24,8 +24,11 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         if (!isStatic && program.types.isUnboxed(checkNotNull(field.owner))) return underlying(field, node)
         val holder = holder(field, node)
         if (!flow.isReachable) return Flow.NONE
-        return convert(load(holder, slot(field), isVolatile(field)), field, node)
+        return convert(function.lateness.check(field, load(holder, slot(field), isVolatile(field))), field, node)
     }
+
+    fun read(field: Declaration, receiver: Int): Int =
+        load(if (field.field.isStatic) holder(program.storages.holding(field)) else receiver, slot(field), isVolatile(field))
 
     fun set(node: Int): Int {
         val field = field(node)

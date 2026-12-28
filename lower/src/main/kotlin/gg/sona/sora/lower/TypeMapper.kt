@@ -30,7 +30,10 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun ofParameters(function: Declaration): List<Representation> = function.parameters.map { ofParameter(function, it) }
 
-    fun ofField(field: Declaration): Representation = stored(field.scope, field[Slot.TYPE])
+    fun ofField(field: Declaration): Representation {
+        val representation = stored(field.scope, field[Slot.TYPE])
+        return if (representation.isReference || !field.isUncheckedLateinit) representation else Representation.REFERENCE
+    }
 
     fun className(scope: Scope, type: Int): String? {
         if (type < IrTree.NONE) return null

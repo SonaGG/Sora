@@ -1,11 +1,14 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.ParameterFlags
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.VariableFlags
 
 internal class LocalTable(private val context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
     private val program = context.program
     private val source = context.source
+    private val tree = context.tree
     private val flow = context.flow
     private val locals = HashMap<Int, Local>()
     private val lambdas = HashMap<Int, InlineLambda>()
@@ -36,6 +39,34 @@ internal class LocalTable(private val context: LoweringContext, private val func
     fun declare(symbol: Int, value: Int, isMutable: Boolean, representation: Representation) {
         if (program.sharedVariables.contains(source, symbol)) return bind(symbol, share(value, representation), Representation.REFERENCE)
         declare(symbol, Local(if (isMutable) flow.declare(value, representation) else value, isMutable, representation))
+    }
+
+    fun declareVariable(node: Int) {
+        val initial = tree[node, Slot.INITIAL_VALUE]
+        val symbol = tree[node, Slot.SYMBOL]
+        val isLate = program.sharedVariables.lateName(source, symbol) != null
+        val representation = function.representation(node).let { if (isLate && !it.isReference) Representation.REFERENCE else it }
+        val value = when {
+            initial != IrTree.NONE -> function.lower(initial, representation)
+            isLate -> context.builder.nullRef()
+            else -> Flow.NONE
+        }
+        if (!flow.isReachable) return
+        declare(symbol, value, VariableFlags(tree[node, Slot.FLAGS]).isVar || initial == IrTree.NONE, representation)
+    }
+
+    fun read(node: Int): Int {
+        val local = find(tree[node, Slot.SYMBOL])
+        val representation = function.representation(node)
+        if (representation == Representation.NOTHING) return function.fail("ClassCastException")
+        return function.coerce(function.lateness.check(tree[node, Slot.SYMBOL], value(local)), local.representation, representation)
+    }
+
+    fun write(node: Int): Int {
+        val local = find(tree[node, Slot.SYMBOL])
+        val value = function.lower(tree[node, Slot.VALUE], local.representation)
+        if (flow.isReachable) write(local, value)
+        return Flow.NONE
     }
 
     fun write(local: Local, value: Int) =

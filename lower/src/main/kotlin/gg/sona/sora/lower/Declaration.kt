@@ -8,6 +8,7 @@ import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Modality
 import gg.sona.sora.klib.NodeKind
+import gg.sona.sora.klib.PropertyFlags
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.TypeParameterFlags
@@ -49,6 +50,9 @@ class Declaration internal constructor(
     val classFlags: ClassFlags get() = ClassFlags(this[Slot.FLAGS])
 
     val field: FieldFlags get() = FieldFlags(this[Slot.FLAGS])
+
+    internal val isUncheckedLateinit: Boolean
+        get() = parent?.kind == NodeKind.PROPERTY && !source.library.sharesVariables && PropertyFlags(parent[Slot.FLAGS]).isLateinit
 
     val dottedName: String get() = name.replace('/', '.').removePrefix(".")
 
