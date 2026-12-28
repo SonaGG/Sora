@@ -15,11 +15,15 @@ struct TypeInfo {
     uint32_t instanceSize;
     uint8_t elementSize;
     uint8_t elementsAreReferences;
-    uint16_t packageLength;
+    uint16_t nameFlags;
     uint32_t referenceCount;
     uint32_t methodCount;
     uint32_t name;
     uint32_t table[];
+
+    static constexpr uint16_t kPackageLength = 0x3FFF;
+    static constexpr uint16_t kShowsPackage = 0x4000;
+    static constexpr uint16_t kShowsName = 0x8000;
 
     const uint32_t* referenceOffsets() const { return table + methodCount; }
 };

@@ -162,21 +162,9 @@ internal class Mangler(private val resolver: Resolver) {
         return -1
     }
 
-    private fun enclosing(declaration: Declaration): List<Declaration> = buildList {
-        val tree = IrTree(64)
-        var signature = declaration.symbol.signature
-        if (declaration.isSynthetic) return@buildList
-        while (true) {
-            val node = declaration.source.file.signature(signature, IrDecoder(tree))
-            if (tree.kind(node) != NodeKind.FILE_LOCAL_SIGNATURE) break
-            signature = tree[node, Slot.CONTAINER]
-            KINDS.firstNotNullOfOrNull { resolver.find(declaration.scope, SymbolReference.of(it, signature)) }?.let(::add)
-        }
-        generateSequence((lastOrNull() ?: declaration).owner) { it.owner }.forEach(::add)
-    }
+    private fun enclosing(declaration: Declaration): List<Declaration> = LocalContainers.of(declaration, resolver)
 
     private companion object {
         val OWNER_PARAMETER = Regex("""\b1:(\d+)(\??)""")
-        val KINDS = listOf(SymbolKind.FUNCTION, SymbolKind.CLASS)
     }
 }

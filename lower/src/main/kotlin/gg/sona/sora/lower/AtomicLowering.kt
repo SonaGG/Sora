@@ -34,7 +34,7 @@ internal class AtomicLowering(
 
     fun lowerElement(operation: AtomicOperation, node: Int): Int {
         val arguments = context.children(node, Slot.ARGUMENTS)
-        val type = checkNotNull(ArrayType.of(program.types.className(context.source, tree[arguments.first(), Slot.TYPE]))) { "Unknown array type" }
+        val type = checkNotNull(ArrayType.of(program.types.className(context.scope, tree[arguments.first(), Slot.TYPE]))) { "Unknown array type" }
         val array = function.lower(arguments[0], Representation.REFERENCE)
         val index = function.lower(arguments[1], Representation.INT)
         val values = values(arguments.drop(2), type.element) ?: return Flow.NONE

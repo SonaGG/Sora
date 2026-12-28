@@ -12,20 +12,29 @@ import gg.sona.sora.klib.SymbolReference
 internal class TypeMapper(private val resolver: Resolver) {
     private val primitives = ValueKind.entries.filter { it.className != null }.associate { "kotlin/${it.className}" to Representation(it) }
 
-    fun representation(source: SourceFile, type: Int): Representation = when (type) {
-        FunctionInterfaceBuilder.ANY_TYPE -> Representation.REFERENCE
-        else -> source.representations[type] ?: compute(source, type).also { source.representations[type] = it }
+    fun representation(scope: Scope, type: Int): Representation {
+        if (type == FunctionInterfaceBuilder.ANY_TYPE) return Representation.REFERENCE
+        scope.representations?.let { known -> return known[type] ?: compute(scope, type).also { known[type] = it } }
+        return scope.source.representations[type] ?: compute(scope, type).also { scope.source.representations[type] = it }
     }
 
-    fun ofReturn(function: Declaration): Representation = representation(function.source, function[Slot.TYPE])
+    fun ofReturn(function: Declaration): Representation = representation(function.scope, function[Slot.TYPE])
 
-    fun ofParameter(function: Declaration, parameter: Int): Representation = stored(function.source, function.tree[parameter, Slot.TYPE])
+    fun ofParameter(function: Declaration, parameter: Int): Representation = stored(function.scope, function.tree[parameter, Slot.TYPE])
 
     fun ofParameters(function: Declaration): List<Representation> = function.parameters.map { ofParameter(function, it) }
 
-    fun ofField(field: Declaration): Representation = stored(field.source, field[Slot.TYPE])
+    fun ofField(field: Declaration): Representation = stored(field.scope, field[Slot.TYPE])
 
-    fun className(source: SourceFile, type: Int): String? = classSymbol(source, type)?.let(source::name)
+    fun className(scope: Scope, type: Int): String? {
+        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        val tree = IrTree(64)
+        val node = scope.source.file.type(type, IrDecoder(tree))
+        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
+        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
+        if (symbol.kind == SymbolKind.CLASS) return scope.source.name(symbol)
+        return scope.typeArgument(symbol)?.let { className(it.scope, it.type) }
+    }
 
     fun isUnboxed(type: Declaration): Boolean = type.classFlags.isValue || type.name in NATIVE_POINTERS
 
@@ -33,10 +42,10 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (type.name in NATIVE_POINTERS) {
             return if (isNullable && type.name == NATIVE_POINTER) Representation.REFERENCE else Representation(ValueKind.POINTER, type, isNullable)
         }
-        val (source, underlying) = underlyingType(type)
-        val kind = stored(source, underlying).kind
+        val (scope, underlying) = underlyingType(type)
+        val kind = stored(scope, underlying).kind
         if (!isNullable) return Representation(kind, type)
-        val hasSpareNull = (kind == ValueKind.REFERENCE || kind == ValueKind.POINTER) && !acceptsNull(source, underlying)
+        val hasSpareNull = (kind == ValueKind.REFERENCE || kind == ValueKind.POINTER) && !acceptsNull(scope, underlying)
         return if (hasSpareNull) Representation(kind, type, isNullable = true) else Representation.REFERENCE
     }
 
@@ -46,51 +55,57 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return ErasedType(null, acceptsNull = false)
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
-        if (symbol.kind != SymbolKind.CLASS) return ErasedType(null, acceptsNull = true)
+        if (symbol.kind != SymbolKind.CLASS) {
+            val argument = scope.typeArgument(symbol)?.takeIf(TypeArgument::isReified) ?: return ErasedType(null, acceptsNull = true)
+            val erased = erased(argument.scope, argument.type)
+            return ErasedType(erased.declaration, erased.acceptsNull || isNullable)
+        }
         return ErasedType(resolver.resolve(scope, symbol), isNullable)
     }
 
-    fun stored(source: SourceFile, type: Int): Representation =
-        representation(source, type).takeIf(Representation::isValue) ?: Representation.REFERENCE
+    fun stored(scope: Scope, type: Int): Representation =
+        representation(scope, type).takeIf(Representation::isValue) ?: Representation.REFERENCE
 
-    private fun underlyingType(type: Declaration): Pair<SourceFile, Int> {
+    private fun underlyingType(type: Declaration): Pair<Scope, Int> {
         val declared = type[Slot.UNDERLYING_TYPE]
-        if (declared != IrTree.NONE) return type.source to declared
+        if (declared != IrTree.NONE) return type.scope to declared
         val field = type.fields.single()
-        return field.source to field[Slot.TYPE]
+        return field.scope to field[Slot.TYPE]
     }
 
-    private fun acceptsNull(source: SourceFile, type: Int): Boolean {
+    private fun acceptsNull(scope: Scope, type: Int): Boolean {
         val tree = IrTree(64)
-        val node = source.file.type(type, IrDecoder(tree))
+        val node = scope.source.file.type(type, IrDecoder(tree))
         if (tree.kind(node) == NodeKind.DEFINITELY_NOT_NULL_TYPE) return false
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return true
         val isClass = SymbolReference(tree[node, Slot.SYMBOL]).kind == SymbolKind.CLASS
-        return !isClass || tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal || representation(source, type).isNullable
+        return !isClass || tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal || representation(scope, type).isNullable
     }
 
-    private fun classSymbol(source: SourceFile, type: Int): SymbolReference? {
-        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+    private fun compute(scope: Scope, type: Int): Representation {
         val tree = IrTree(64)
-        val node = source.file.type(type, IrDecoder(tree))
-        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
-        return SymbolReference(tree[node, Slot.SYMBOL]).takeIf { it.kind == SymbolKind.CLASS }
-    }
-
-    private fun compute(source: SourceFile, type: Int): Representation {
-        val tree = IrTree(64)
-        val node = source.file.type(type, IrDecoder(tree))
+        val node = scope.source.file.type(type, IrDecoder(tree))
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return Representation.REFERENCE
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
-        if (symbol.kind != SymbolKind.CLASS) return Representation.REFERENCE
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
-        val name = source.name(symbol)
+        if (symbol.kind != SymbolKind.CLASS) return ofArgument(scope.typeArgument(symbol), isNullable)
+        val name = scope.source.name(symbol)
         val primitive = primitives[name]
         if (primitive != null) return if (isNullable) Representation.REFERENCE else primitive
         if (name == VECTOR) throw UnsupportedFeatureException("Vector128")
         if (name.startsWith(SignatureName.LOCAL_PREFIX) || FunctionInterfaces.isInterface(name)) return Representation.REFERENCE
-        val declaration = resolver.find(Scope(source), symbol) ?: return Representation.REFERENCE
+        val declaration = resolver.find(scope, symbol) ?: return Representation.REFERENCE
         return if (isUnboxed(declaration)) ofValueClass(declaration, isNullable) else Representation.REFERENCE
+    }
+
+    private fun ofArgument(argument: TypeArgument?, isNullable: Boolean): Representation {
+        val representation = argument?.let { representation(it.scope, it.type) } ?: return Representation.REFERENCE
+        return when {
+            representation == Representation.NOTHING -> Representation.REFERENCE
+            !isNullable || representation == Representation.REFERENCE -> representation
+            representation.valueClass != null -> ofValueClass(representation.valueClass, isNullable = true)
+            else -> Representation.REFERENCE
+        }
     }
 
     private companion object {

@@ -37,9 +37,9 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun box(representation: Representation): ClassInfo =
         of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
 
-    fun closure(name: String, type: Declaration, closure: Closure): ClassInfo {
+    fun closure(name: String, function: Declaration, type: Declaration, closure: Closure): ClassInfo {
         val typeInfo = program.module.add(closure.shape.layout.typeInfo())
-        val typeName = TypeName(name, TypeName.NO_PACKAGE)
+        val typeName = TypeName.ofReference(function, program.resolver)
         return ClassInfo(name, listOf(type), null, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
     }
 
@@ -94,13 +94,13 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun complete() {
         for (type in classes.values) describe(type.typeInfo, type.layout, type.id, type.methods, type.symbol, type.typeName)
         for ((type, index) in descriptors) {
-            if (type !in classes) describe(index, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE), 0, emptyList(), null, TypeName.of(type))
+            if (type !in classes) describe(index, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE), 0, emptyList(), null, TypeName.of(type, program.resolver))
         }
     }
 
     private fun describe(index: Int, layout: ObjectLayout, id: Int, methods: List<Int>, symbol: String?, name: TypeName) {
         val text = if (needsNames) program.string(name.text) else null
-        program.module.replace(index, layout.typeInfo(id, methods, symbol, text, name.packageLength))
+        program.module.replace(index, layout.typeInfo(id, methods, symbol, text, name.flags))
     }
 
     private fun staticObject(name: String, type: ClassInfo, bytes: ByteArray): Int =
@@ -112,7 +112,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     private fun create(declaration: Declaration, layout: ObjectLayout): ClassInfo {
         val typeInfo = descriptors[declaration] ?: program.module.add(layout.typeInfo())
         val superclass = program.resolver.superclass(declaration)
-        val type = ClassInfo(declaration.name, listOf(declaration), superclass, layout, typeInfo, TypeName.of(declaration))
+        val type = ClassInfo(declaration.name, listOf(declaration), superclass, layout, typeInfo, TypeName.of(declaration, program.resolver))
         return type.also { add(declaration, it) }
     }
 

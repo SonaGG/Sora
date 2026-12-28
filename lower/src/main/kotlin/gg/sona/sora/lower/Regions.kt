@@ -1,6 +1,6 @@
 package gg.sona.sora.lower
 
-internal class Regions(private val context: LoweringContext, private val function: FunctionLowering) {
+internal class Regions(private val flow: Flow) {
     private val regions = ArrayList<FinallyRegion>()
 
     val depth: Int get() = regions.size
@@ -12,14 +12,14 @@ internal class Regions(private val context: LoweringContext, private val functio
     fun unwindTo(depth: Int) {
         if (regions.size <= depth) return
         val saved = regions.toList()
-        val handler = context.flow.handler
+        val handler = flow.handler
         while (regions.size > depth) {
             val region = regions.removeLast()
-            context.flow.handler = region.outerHandler
-            function.lowerStatement(region.node)
+            flow.handler = region.outerHandler
+            region.function.lowerStatement(region.node)
         }
         regions.clear()
         regions.addAll(saved)
-        context.flow.handler = handler
+        flow.handler = handler
     }
 }

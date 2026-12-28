@@ -8,8 +8,8 @@ import gg.sona.sora.klib.Slot
 internal class ControlLowering(context: LoweringContext, private val function: FunctionLowering) {
     private val tree = context.tree
     private val flow = context.flow
-    private val regions = Regions(context, function)
-    private val attempts = TryLowering(context, function, regions)
+    private val regions = context.regions
+    private val attempts = TryLowering(context, function)
     private val iterations = ForLoopLowering(context, function, this)
     private val blocks = HashMap<Int, BlockTarget>()
     private val loops = HashMap<Int, LoopTargets>()
@@ -38,9 +38,11 @@ internal class ControlLowering(context: LoweringContext, private val function: F
         return value
     }
 
+    fun openBlock(symbol: Int, representation: Representation): Join =
+        flow.join(representation).also { blocks[symbol] = BlockTarget(it, regions.depth) }
+
     private fun returnableBlock(node: Int): Int {
-        val join = flow.join(function.representation(node))
-        blocks[tree[node, Slot.SYMBOL]] = BlockTarget(join, regions.depth)
+        val join = openBlock(tree[node, Slot.SYMBOL], function.representation(node))
         flow.jump(join, block(node))
         return flow.place(join)
     }

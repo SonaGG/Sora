@@ -36,13 +36,6 @@ extern "C" {
 
 sora::String* sora_describe(sora::Object* object, sora::String* message) {
     auto* name = sora::nameOf(object);
-    if (!name->byteCount) name = nullptr;
-    if (!name) {
-        sora::Object* roots[] = {message};
-        sora::RootScope scope(roots, 1);
-        name = sora::literal("Throwable");
-        message = static_cast<sora::String*>(roots[0]);
-    }
     return message ? sora::join(name, message, [] { return sora::literal(": "); }) : name;
 }
 

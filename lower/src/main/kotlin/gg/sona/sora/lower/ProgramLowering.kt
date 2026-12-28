@@ -37,7 +37,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
         function(main)
         drain()
-        FunctionLowering(this, main.scope, module.functions[start], signature.result).thunks.main(main, collectsAlways)
+        lowering(main.scope, start, signature.result).thunks.main(main, collectsAlways)
         drain()
         classes.number()
         dispatch.complete()
@@ -70,7 +70,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal fun function(declaration: Declaration): Int = functions[declaration] ?: run {
         val signature = signature(declaration)
         val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
-        if (external == DEFAULT_TO_STRING) classes.needsNames = true
+        if (external in NEED_NAMES) classes.needsNames = true
         val index = when {
             declaration.function.isSuspend -> throw UnsupportedFeatureException("Suspending function ${declaration.name}")
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
@@ -86,7 +86,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         if (actual == expected) return function
         return bridges.getOrPut(function to expected) {
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
-            FunctionLowering(this, origin.scope, module.functions[index], expected.result).thunks.bridge(function, expected, actual)
+            lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual)
             index
         }
     }
@@ -105,9 +105,12 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
 
     internal fun lowered(name: String, signature: Signature, scope: Scope, flags: Int, body: FunctionLowering.() -> Unit): Int {
         val index = declare(name, signature, flags)
-        pending.addLast { FunctionLowering(this, scope, module.functions[index], signature.result).body() }
+        pending.addLast { lowering(scope, index, signature.result).body() }
         return index
     }
+
+    private fun lowering(scope: Scope, function: Int, result: Representation) =
+        FunctionLowering(LoweringContext(this, scope, Emission(module.functions[function], runtime)), result)
 
     private fun drain() {
         while (pending.isNotEmpty()) pending.removeFirst()()
@@ -127,7 +130,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         val hasBody = declaration[Slot.BODY] != IrTree.NONE
         if (!hasBody && intrinsic == null && external == null) throw UnsupportedFeatureException("External function ${declaration.name}")
         pending.addLast {
-            val lowering = FunctionLowering(this, declaration.scope, module.functions[index], signature.result)
+            val lowering = lowering(declaration.scope, index, signature.result)
             when {
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
                 external != null -> lowering.lowerExternal(external, signature)
@@ -140,6 +143,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal companion object {
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
+        private val NEED_NAMES = setOf(DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
         private val NATIVE_BODIES = mapOf(
             "kotlin/Any.toString" to DEFAULT_TO_STRING,
             "kotlin/Double.toString" to "sora_double_to_string",

@@ -62,7 +62,7 @@ internal class ForLoopLowering(
     }
 
     private fun overIndices(node: Int, loop: Int, variable: Int): Boolean {
-        ArrayType.of(context.program.types.className(context.source, tree[node, Slot.TYPE])) ?: return false
+        ArrayType.of(context.program.types.className(context.scope, tree[node, Slot.TYPE])) ?: return false
         val array = function.lower(node, Representation.REFERENCE)
         if (!flow.isReachable) return true
         val zero = builder.const(MirType.I32, 0)

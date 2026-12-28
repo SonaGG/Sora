@@ -66,7 +66,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
         val result = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
         flow.fail(program.throwers.of("NullPointerException"))
         flow.enterFalse(result)
-        val name = builder.objectAddress(program.string(TypeName.of(type).text))
+        val name = builder.objectAddress(program.string(TypeName.of(type, program.resolver).text))
         val message = builder.call(program.runtime.castMessage, MirType.REF, value, name)
         flow.fail(program.throwers.withMessage("ClassCastException"), message)
     }

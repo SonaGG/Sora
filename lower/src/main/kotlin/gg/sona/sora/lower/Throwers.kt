@@ -39,7 +39,7 @@ internal class Throwers(private val program: ProgramLowering) {
     }
 
     private fun accepts(constructor: Declaration, takesMessage: Boolean): Boolean {
-        val types = constructor.parameters.map { program.types.className(constructor.source, constructor.tree[it, Slot.TYPE]) }
+        val types = constructor.parameters.map { program.types.className(constructor.scope, constructor.tree[it, Slot.TYPE]) }
         return types == if (takesMessage) listOf("kotlin/String") else emptyList()
     }
 

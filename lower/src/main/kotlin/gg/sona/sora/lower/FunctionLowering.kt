@@ -8,26 +8,21 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SyntheticBodyKind
 import gg.sona.sora.klib.VariableFlags
-import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirType
 
-internal class FunctionLowering(
-    private val program: ProgramLowering,
-    scope: Scope,
-    target: MirFunction,
-    private val result: Representation,
-) {
-    private val context = LoweringContext(program, scope, target)
+internal class FunctionLowering(private val context: LoweringContext, private val result: Representation) {
+    private val program = context.program
     private val source = context.source
     private val tree = context.tree
     private val builder = context.builder
     private val flow = context.flow
     private val coercion = Coercion(context)
+    val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
     private val casts = CastLowering(context, this)
     private val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
-    private val references = ReferenceLowering(context, this, calls)
+    val references = ReferenceLowering(context, this, calls)
     private val enums = EnumLowering(context, this, members)
     private val control = ControlLowering(context, this)
     val thunks = ThunkLowering(context, this, calls)
@@ -88,12 +83,39 @@ internal class FunctionLowering(
         if (flow.isReachable) returnValue(value)
     }
 
+    fun enterInline(callee: Declaration, arguments: List<InlineArgument>) {
+        for (argument in arguments) bind(callee, argument)
+        if (callee.owner == null) program.storages.of(source).initializer?.let(members::ensure)
+    }
+
+    fun bind(callee: Declaration, argument: InlineArgument) {
+        val symbol = callee.tree[argument.parameter, Slot.SYMBOL]
+        when {
+            argument.lambda != null -> locals.bind(symbol, argument.lambda)
+            argument.parameter == callee[Slot.DISPATCH_RECEIVER] ->
+                locals.enter(checkNotNull(callee.owner), argument.value, argument.representation).also { bind(symbol, argument.value, argument.representation) }
+            else -> bind(symbol, argument.value, argument.representation)
+        }
+    }
+
+    fun lowerInline(function: Declaration, result: Representation): Int {
+        val join = control.openBlock(function[Slot.SYMBOL], result)
+        lowerStatements(function)
+        flow.jump(join)
+        return flow.place(join)
+    }
+
+    fun defaultValue(callee: Declaration, parameter: Int): Int =
+        source.file.expressionBody(callee.tree[parameter, Slot.INITIALIZER], callee.tree[parameter, Slot.START_OFFSET], IrDecoder(tree))
+
+    fun lambda(node: Int): InlineLambda? = locals.lambda(node)
+
     fun lowerStatements(initializer: Declaration) {
         val body = source.file.statementBody(initializer[Slot.BODY], initializer[Slot.START_OFFSET], IrDecoder(tree))
         tree.forEachChild(body, Slot.STATEMENTS, ::lowerStatement)
     }
 
-    fun representation(node: Int): Representation = program.types.representation(source, tree[node, Slot.TYPE])
+    fun representation(node: Int): Representation = program.types.representation(context.scope, tree[node, Slot.TYPE])
 
     fun coerce(value: Int, from: Representation, to: Representation): Int =
         if (flow.isReachable) coercion.coerce(value, from, to) else Flow.NONE

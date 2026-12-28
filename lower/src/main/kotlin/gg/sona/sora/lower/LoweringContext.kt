@@ -3,14 +3,13 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
-import gg.sona.sora.mir.MirBuilder
-import gg.sona.sora.mir.MirFunction
 
-internal class LoweringContext(val program: ProgramLowering, val scope: Scope, target: MirFunction) {
+internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission) {
     val tree = IrTree()
-    val builder = MirBuilder(target)
-    val heap = HeapEmitter(builder, program.runtime)
-    val flow = Flow(builder, heap)
+    val builder = emission.builder
+    val heap = emission.heap
+    val flow = emission.flow
+    val regions = emission.regions
     val source: SourceFile get() = scope.source
 
     fun reference(symbol: Int) = SymbolReference(symbol)

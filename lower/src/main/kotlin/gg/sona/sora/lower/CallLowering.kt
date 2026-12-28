@@ -15,6 +15,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val intrinsics = IntrinsicLowering(context)
     private val builtins = BuiltinLowering(context, function)
     private val externals = ExternalLowering(program, builder, context.heap, flow)
+    private val inlining = function.inlining
     private val atomics = AtomicLowering(context, function, externals)
 
     fun lower(node: Int): Int {
@@ -25,6 +26,8 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
+        if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
+        if (inlining.accepts(node, callee)) return inlining.lower(node, callee)
         val arguments = arguments(node, callee) ?: return Flow.NONE
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
@@ -87,7 +90,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             val representation = function.representation(argument)
             val value = function.lower(argument, representation)
             if (!flow.isReachable) return Flow.NONE
-            val isString = program.types.className(context.source, tree[argument, Slot.TYPE]) == "kotlin/String"
+            val isString = program.types.className(context.scope, tree[argument, Slot.TYPE]) == "kotlin/String"
             val text = text(value, representation, isString)
             result = if (result == Flow.NONE) text else concatenate(result, text)
         }
@@ -128,7 +131,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
 
     private fun omittedVararg(callee: Declaration, parameter: Int): ArrayType? {
         val isPlainVararg = callee.tree[parameter, Slot.VARARG_ELEMENT_TYPE] != IrTree.NONE && callee.tree[parameter, Slot.INITIALIZER] == IrTree.NONE
-        return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.source, callee.tree[parameter, Slot.TYPE])) else null
+        return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.scope, callee.tree[parameter, Slot.TYPE])) else null
     }
 
     private fun callSuper(qualifier: SymbolReference, arguments: CallArguments): Int {

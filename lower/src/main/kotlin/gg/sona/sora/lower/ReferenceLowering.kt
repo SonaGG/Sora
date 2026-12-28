@@ -17,16 +17,29 @@ internal class ReferenceLowering(
     private val flow = context.flow
 
     fun functionReference(node: Int): Int {
-        val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.TYPE]).declaration)
-        val invoke = tree[node, Slot.INVOKE_FUNCTION]
-        val bound = bound(node, invoke) ?: return Flow.NONE
-        return instantiate(program.closures.of(context.scope, tree, invoke, context.resolve(node), type, bound.size), bound)
+        val bound = bound(node) ?: return Flow.NONE
+        return functionReference(node, bound)
     }
 
     fun propertyReference(node: Int): Int {
+        val bound = bound(node) ?: return Flow.NONE
+        return propertyReference(node, bound)
+    }
+
+    fun create(node: Int, bound: IntArray): Int =
+        if (tree.kind(node) == NodeKind.RICH_FUNCTION_REFERENCE) functionReference(node, bound) else propertyReference(node, bound)
+
+    fun bound(node: Int): IntArray? = bound(node, InlineLambda.invoked(tree, node))
+
+    private fun functionReference(node: Int, bound: IntArray): Int {
+        val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.TYPE]).declaration)
+        val invoke = tree[node, Slot.INVOKE_FUNCTION]
+        return instantiate(program.closures.of(context.scope, tree, invoke, context.resolve(node), type, bound.size), bound)
+    }
+
+    private fun propertyReference(node: Int, bound: IntArray): Int {
         val getter = tree[node, Slot.GETTER_FUNCTION]
         val setter = tree[node, Slot.SETTER_FUNCTION]
-        val bound = bound(node, getter) ?: return Flow.NONE
         val arity = context.scope.declare(tree, getter).parameters.size - bound.size
         val name = builder.objectAddress(program.string(propertyName(node)))
         val arguments = arrayListOf(name, builder.nullRef(), accessor("kotlin.reflect", "KFunction$arity", getter, bound))

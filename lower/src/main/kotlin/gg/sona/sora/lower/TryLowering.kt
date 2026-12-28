@@ -3,10 +3,11 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
 
-internal class TryLowering(private val context: LoweringContext, private val function: FunctionLowering, private val regions: Regions) {
+internal class TryLowering(private val context: LoweringContext, private val function: FunctionLowering) {
     private val program = context.program
     private val tree = context.tree
     private val flow = context.flow
+    private val regions = context.regions
 
     fun lower(node: Int): Int {
         val result = flow.join(function.representation(node))
@@ -18,7 +19,7 @@ internal class TryLowering(private val context: LoweringContext, private val fun
             lowerProtected(node, catches, result, outer, depth)
         } else {
             val onFailure = flow.join()
-            regions.enter(FinallyRegion(finalizer, outer))
+            regions.enter(FinallyRegion(function, finalizer, outer))
             lowerProtected(node, catches, result, onFailure, depth)
             regions.leave()
             flow.handler = outer

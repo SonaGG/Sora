@@ -41,7 +41,7 @@ internal class ConstructionLowering(
     }
 
     fun literal(node: Int): Int {
-        val type = checkNotNull(ArrayType.ofVararg(program.types.className(context.source, tree[node, Slot.TYPE]))) { "Unknown array type" }
+        val type = checkNotNull(ArrayType.ofVararg(program.types.className(context.scope, tree[node, Slot.TYPE]))) { "Unknown array type" }
         val nodes = context.children(node, Slot.ELEMENTS)
         val values = IntArray(nodes.size) { index ->
             val element = nodes[index]

@@ -28,6 +28,6 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val index = program.lowered("closure:$name", signature, function.scope, FunctionFlag.MANAGED.mask) {
             lowerClosure(function, signature, shape, boundCount)
         }
-        return program.classes.closure(name, type, Closure(method, index, signature, shape, boundCount, captures, fields.map { it.first }))
+        return program.classes.closure(name, function, type, Closure(method, index, signature, shape, boundCount, captures, fields.map { it.first }))
     }
 }

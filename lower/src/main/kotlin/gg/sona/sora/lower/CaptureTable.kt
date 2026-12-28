@@ -41,7 +41,7 @@ internal class CaptureTable(private val types: TypeMapper) {
         val kind = tree.kind(node)
         when (kind) {
             NodeKind.VARIABLE, NodeKind.VALUE_PARAMETER -> uses.declared.add(tree[node, Slot.SYMBOL])
-            NodeKind.GET_VALUE -> uses.values.putIfAbsent(tree[node, Slot.SYMBOL], types.stored(scope.source, tree[node, Slot.TYPE]))
+            NodeKind.GET_VALUE -> uses.values.putIfAbsent(tree[node, Slot.SYMBOL], types.stored(scope, tree[node, Slot.TYPE]))
             NodeKind.FUNCTION, NodeKind.CLASS -> scope.declare(tree, node)
             NodeKind.CALL, NodeKind.CONSTRUCTOR_CALL, NodeKind.DELEGATING_CONSTRUCTOR_CALL -> {
                 val callee = scope[SymbolReference(tree[node, Slot.SYMBOL])]
