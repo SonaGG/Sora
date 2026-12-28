@@ -1,0 +1,13 @@
+[EARTH, MARS, PLUTO]
+1
+3
+0 EARTH home 1
+1 MARS red 2
+2 PLUTO far 0
+SOUTH
+true
+1
+Invalid enum value name: UP
+false
+9
+EARTH

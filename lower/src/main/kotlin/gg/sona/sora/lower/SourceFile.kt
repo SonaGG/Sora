@@ -12,6 +12,7 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val hasher = SignatureHasher()
     private val names = arrayOfNulls<String>(file.signatureCount)
     private val topLevel = arrayOfNulls<Declaration>(file.declarationCount)
+    private val forLoopOrigins = HashMap<Int, Boolean>()
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
     val packageName: String by lazy {
@@ -30,9 +31,11 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
 
     fun string(index: Int): String = file.string(index)
 
+    internal fun isForLoop(origin: Int): Boolean = origin != IrTree.NONE && forLoopOrigins.getOrPut(origin) { string(origin) == "FOR_LOOP" }
+
     private fun decode(position: Int): Declaration {
         val tree = IrTree()
-        val declaration = Declaration(this, tree, file.declaration(position, IrDecoder(tree)), null)
+        val declaration = Declaration(Scope(this), tree, file.declaration(position, IrDecoder(tree)), null)
         topLevel[position] = declaration
         register(declaration)
         return declaration

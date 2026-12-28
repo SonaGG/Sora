@@ -1,26 +1,23 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.TypeOperator
 import gg.sona.sora.mir.IntPredicate
-import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class CastLowering(
-    private val program: ProgramLowering,
-    private val function: FunctionLowering,
-    private val source: SourceFile,
-    private val builder: MirBuilder,
-    private val flow: Flow,
-) {
-    fun lower(tree: IrTree, node: Int): Int {
+internal class CastLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+    private val program = context.program
+    private val tree = context.tree
+    private val builder = context.builder
+    private val flow = context.flow
+
+    fun lower(node: Int): Int {
         val operator = TypeOperator.entries[tree[node, Slot.OPERATOR]]
         if (operator in IMPLICIT) return function.lower(tree[node, Slot.VALUE], function.representation(node))
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE
-        val type = program.types.erased(source, tree[node, Slot.OPERAND_TYPE])
+        val type = program.types.erased(context.scope, tree[node, Slot.OPERAND_TYPE])
         return when (operator) {
             TypeOperator.INSTANCEOF -> isInstance(value, type)
             TypeOperator.NOT_INSTANCEOF -> builder.binary(MirOp.XOR, isInstance(value, type), builder.const(MirType.I1, 1))
@@ -59,12 +56,19 @@ internal class CastLowering(
         val isMatch = flow.split(isInstance(value, type))
         flow.jump(done)
         flow.enterFalse(isMatch)
-        program.classes.needsNames = true
-        builder.call(program.runtime.castFailed, MirType.VOID, value, builder.objectAddress(program.string(declaration.dottedName)))
-        builder.unreachable()
-        flow.stop()
+        fail(value, declaration)
         flow.place(done)
         return value
+    }
+
+    private fun fail(value: Int, type: Declaration) {
+        program.classes.needsNames = true
+        val result = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
+        flow.fail(program.throwers.of("NullPointerException"))
+        flow.enterFalse(result)
+        val name = builder.objectAddress(program.string(TypeName.of(type).text))
+        val message = builder.call(program.runtime.castMessage, MirType.REF, value, name)
+        flow.fail(program.throwers.withMessage("ClassCastException"), message)
     }
 
     private companion object {

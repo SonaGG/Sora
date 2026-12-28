@@ -4,31 +4,28 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
-import gg.sona.sora.mir.FloatPredicate
 import gg.sona.sora.mir.IntPredicate
-import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirType
 
-internal class CallLowering(
-    private val program: ProgramLowering,
-    private val function: FunctionLowering,
-    private val source: SourceFile,
-    private val builder: MirBuilder,
-    private val flow: Flow,
-) {
-    private val intrinsics = IntrinsicLowering(builder, flow, program.runtime)
-    private val builtins = BuiltinLowering(program, function, builder, flow)
+internal class CallLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+    private val program = context.program
+    private val tree = context.tree
+    private val builder = context.builder
+    private val flow = context.flow
+    private val intrinsics = IntrinsicLowering(context)
+    private val builtins = BuiltinLowering(context, function)
+    private val externals = ExternalLowering(program, builder, context.heap, flow)
+    private val atomics = AtomicLowering(context, function, externals)
 
-    fun lower(tree: IrTree, node: Int): Int {
-        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
-        val name = source.name(symbol)
-        val nodes = buildList { tree.forEachChild(node, Slot.ARGUMENTS, ::add) }
-        if (name.startsWith(BUILTIN_PACKAGE)) {
-            if (name == NOT_NULL) return function.coerce(builtins.requireNotNull(nodes[0]), REFERENCE, function.representation(node))
-            val value = builtins.lower(name.removePrefix(BUILTIN_PACKAGE), tree, nodes)
-            return function.coerce(value, Representation.BOOLEAN, function.representation(node))
-        }
-        val callee = program.resolver.resolve(source, symbol)
-        val arguments = arguments(tree, node, callee) ?: return Flow.NONE
+    fun lower(node: Int): Int {
+        val name = context.source.name(context.symbol(node))
+        if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
+        if (name in ASSERTION_SWITCHES) return builder.const(MirType.I1, 0)
+        val callee = context.resolve(node)
+        val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
+        AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
+        AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
+        val arguments = arguments(node, callee) ?: return Flow.NONE
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
             tree[node, Slot.SUPER] != IrTree.NONE -> callSuper(SymbolReference(tree[node, Slot.SUPER]), arguments)
@@ -39,35 +36,44 @@ internal class CallLowering(
     }
 
     fun construct(arguments: CallArguments, self: Int) {
-        val target = arguments.defaults ?: program.function(arguments.callee)
-        invoke(target, arguments.signature, intArrayOf(self, *arguments.values))
+        invoke(arguments.defaults ?: program.function(arguments.callee), arguments.signature, intArrayOf(self, *arguments.values))
     }
 
-    fun arguments(tree: IrTree, node: Int, callee: Declaration): CallArguments? {
-        val nodes = buildList { tree.forEachChild(node, Slot.ARGUMENTS, ::add) }
+    fun constructValue(arguments: CallArguments): Int =
+        invoke(arguments.defaults ?: program.function(arguments.callee), arguments.signature, arguments.values)
+
+    fun arguments(node: Int, callee: Declaration): CallArguments? {
+        val nodes = context.children(node, Slot.ARGUMENTS)
         val isMissing = BooleanArray(callee.parameters.size) { it >= nodes.size || tree.kind(nodes[it]) == NodeKind.MISSING }
+        val omitted = Array(isMissing.size) { if (isMissing[it]) omittedVararg(callee, callee.parameters[it]) else null }
+        for (index in omitted.indices) if (omitted[index] != null) isMissing[index] = false
         val target = if (isMissing.any { it }) program.resolver.withDefaults(callee, isMissing) else callee
         val full = program.signature(target)
         val skipped = full.parameters.size - isMissing.size
-        val values = IntArray(isMissing.count { !it })
-        var count = 0
+        val captured = program.capturesOf(target)
+        val values = IntArray(captured.size + isMissing.count { !it })
+        captured.forEachIndexed { index, capture -> values[index] = function.captured(capture) }
+        var count = captured.size
         for (index in isMissing.indices) {
             if (isMissing[index]) continue
-            values[count++] = function.lower(nodes[index], full.parameters[index + skipped])
+            val vararg = omitted[index]
+            values[count++] = if (vararg != null) builder.objectAddress(program.arrays.empty(vararg))
+            else function.lower(nodes[index], full.parameters[index + skipped])
             if (!flow.isReachable) return null
         }
-        if (count == isMissing.size) return CallArguments(target, full, null, values)
+        if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values)
         val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || !isMissing[index - skipped] }, full.result)
         return CallArguments(target, signature, program.defaults(target, isMissing, signature), values)
     }
 
     fun target(callee: Declaration): Int = if (callee.isVirtual) program.dispatch.selector(callee).index else program.function(callee)
 
-    fun intrinsic(kind: String, arguments: IntArray, signature: Signature): Int =
-        intrinsics.lower(kind, arguments, signature.parameters.first(), signature.result)
+    fun intrinsic(kind: String, arguments: IntArray, signature: Signature): Int = intrinsics.lower(kind, arguments, signature)
+
+    fun external(name: String, arguments: IntArray): Int = externals.lower(name, arguments)
 
     fun invoke(target: Int, signature: Signature, arguments: IntArray): Int {
-        val value = builder.call(target, signature.result.type, *arguments)
+        val value = flow.call(target, signature.result.type, *arguments)
         if (signature.result == Representation.NOTHING) {
             builder.unreachable()
             flow.stop()
@@ -75,22 +81,30 @@ internal class CallLowering(
         return if (signature.result.isValue) value else Flow.NONE
     }
 
-    fun concatenate(tree: IrTree, node: Int): Int {
+    fun concatenate(node: Int): Int {
         var result = Flow.NONE
         tree.forEachChild(node, Slot.ARGUMENTS) { argument ->
             val representation = function.representation(argument)
             val value = function.lower(argument, representation)
             if (!flow.isReachable) return Flow.NONE
-            val isString = program.types.className(source, tree[argument, Slot.TYPE]) == "kotlin/String"
+            val isString = program.types.className(context.source, tree[argument, Slot.TYPE]) == "kotlin/String"
             val text = text(value, representation, isString)
-            result = if (result == Flow.NONE) text else direct(program.known.concatenate, CONCATENATION, intArrayOf(result, text))
+            result = if (result == Flow.NONE) text else concatenate(result, text)
         }
         return if (result == Flow.NONE) builder.objectAddress(program.string("")) else result
     }
 
-    private fun text(value: Int, representation: Representation, isString: Boolean = false): Int {
-        if (representation == Representation.UNIT) return text(function.coerce(value, representation, REFERENCE), REFERENCE)
-        if (representation != REFERENCE) return direct(program.known.toString(representation), Signature(listOf(representation), REFERENCE), intArrayOf(value))
+    fun concatenate(left: Int, right: Int): Int = direct(program.known.concatenate, CONCATENATION, intArrayOf(left, right))
+
+    fun text(value: Int, representation: Representation, isString: Boolean = false): Int {
+        if (!representation.isPrimitive || representation.isNullable) {
+            return textOfReference(function.coerce(value, representation, REFERENCE), isString)
+        }
+        val callee = program.known.toString(representation) ?: return textOfReference(function.coerce(value, representation, REFERENCE), false)
+        return direct(callee, Signature(listOf(representation), REFERENCE), intArrayOf(value))
+    }
+
+    private fun textOfReference(value: Int, isString: Boolean): Int {
         val result = flow.join(REFERENCE)
         val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
         flow.jump(result, builder.objectAddress(program.string("null")))
@@ -106,16 +120,19 @@ internal class CallLowering(
 
     private fun direct(callee: Declaration, signature: Signature, arguments: IntArray): Int {
         if (callee.isAbstract) throw UnsupportedFeatureException("Direct call to abstract ${callee.name}")
-        val kind = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
-        if (kind != null) return intrinsic(kind, arguments, signature)
-        if (Annotations.argument(callee, ProgramLowering.EXTERNAL_ANNOTATION) in NAN_TESTS) {
-            return builder.compare(FloatPredicate.UNE, arguments[0], arguments[0])
-        }
+        Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)?.let { return intrinsic(it, arguments, signature) }
+        val external = Annotations.argument(callee, ProgramLowering.EXTERNAL_ANNOTATION)
+        if (external != null && ExternalLowering.isInline(external)) return external(external, arguments)
         return invoke(program.function(callee), signature, arguments)
     }
 
+    private fun omittedVararg(callee: Declaration, parameter: Int): ArrayType? {
+        val isPlainVararg = callee.tree[parameter, Slot.VARARG_ELEMENT_TYPE] != IrTree.NONE && callee.tree[parameter, Slot.INITIALIZER] == IrTree.NONE
+        return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.source, callee.tree[parameter, Slot.TYPE])) else null
+    }
+
     private fun callSuper(qualifier: SymbolReference, arguments: CallArguments): Int {
-        val superclass = program.resolver.resolve(source, qualifier)
+        val superclass = program.resolver.resolve(context.scope, qualifier)
         val target = program.resolver.implementation(superclass, arguments.callee) ?: arguments.callee
         if (target === arguments.callee) return direct(target, arguments.signature, arguments.values)
         return invoke(program.bridge(target, arguments.signature), arguments.signature, arguments.values)
@@ -123,8 +140,7 @@ internal class CallLowering(
 
     private companion object {
         const val BUILTIN_PACKAGE = "kotlin.internal.ir/"
-        const val NOT_NULL = "kotlin.internal.ir/CHECK_NOT_NULL"
-        val NAN_TESTS = setOf("Kotlin_Double_isNaN", "Kotlin_Float_isNaN")
+        val ASSERTION_SWITCHES = setOf("kotlin/isAssertionThrowingErrorEnabled", "kotlin/isAssertionArgumentEvaluationEnabled")
         val REFERENCE = Representation.REFERENCE
         val CONCATENATION = Signature(listOf(REFERENCE, REFERENCE), REFERENCE)
     }

@@ -1,26 +1,30 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
-import gg.sona.sora.klib.SymbolReference
-import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class ConstructionLowering(
-    private val program: ProgramLowering,
+    private val context: LoweringContext,
     private val function: FunctionLowering,
-    private val source: SourceFile,
-    private val tree: IrTree,
-    private val builder: MirBuilder,
-    private val heap: HeapEmitter,
-    private val flow: Flow,
     private val calls: CallLowering,
 ) {
+    private val program = context.program
+    private val tree = context.tree
+    private val builder = context.builder
+    private val heap = context.heap
+    private val flow = context.flow
+
     fun create(node: Int): Int {
-        val constructor = constructor(node)
+        val constructor = context.resolve(node)
         val type = checkNotNull(constructor.owner)
-        val arguments = calls.arguments(tree, node, constructor) ?: return Flow.NONE
+        val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
+        val array = ArrayType.of(type.name)
+        if (array != null) return createArray(array, arguments)
+        if (program.types.isUnboxed(type)) {
+            return function.coerce(calls.constructValue(arguments), arguments.signature.result, function.representation(node))
+        }
         val info = program.classes.of(type)
         val instance = heap.allocate(info.typeInfo, info.layout)
         calls.construct(arguments, instance)
@@ -28,34 +32,65 @@ internal class ConstructionLowering(
     }
 
     fun delegate(node: Int, self: Int): Int {
-        val constructor = constructor(node)
-        if (constructor.name == ANY_CONSTRUCTOR) return Flow.NONE
-        val arguments = calls.arguments(tree, node, constructor) ?: return Flow.NONE
-        calls.construct(arguments, self)
+        val constructor = context.resolve(node)
+        if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) return Flow.NONE
+        val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
+        if (program.types.isUnboxed(checkNotNull(constructor.owner))) function.enterValue(calls.constructValue(arguments))
+        else calls.construct(arguments, self)
         return Flow.NONE
     }
 
-    fun fail(node: Int): Int {
-        val exception = tree[node, Slot.VALUE]
-        if (tree.kind(exception) != NodeKind.CONSTRUCTOR_CALL) throw UnsupportedFeatureException("Throwing a stored exception")
-        val constructor = constructor(exception)
-        val type = checkNotNull(constructor.owner)
-        val arguments = buildList { tree.forEachChild(exception, Slot.ARGUMENTS, ::add) }
-        val takesMessage = constructor.parameters.all { program.types.className(constructor.source, constructor.tree[it, Slot.TYPE]) == "kotlin/String" }
-        if (!type.name.startsWith("kotlin") || arguments.size > 1 || !takesMessage) {
-            throw UnsupportedFeatureException("Throwing ${type.name}")
+    fun literal(node: Int): Int {
+        val type = checkNotNull(ArrayType.ofVararg(program.types.className(context.source, tree[node, Slot.TYPE]))) { "Unknown array type" }
+        val nodes = context.children(node, Slot.ELEMENTS)
+        val values = IntArray(nodes.size) { index ->
+            val element = nodes[index]
+            val isSpread = tree.kind(element) == NodeKind.SPREAD
+            val value = if (isSpread) function.lower(tree[element, Slot.VALUE], Representation.REFERENCE) else function.lower(element, type.element)
+            if (!flow.isReachable) return Flow.NONE
+            value
         }
-        val message = arguments.firstOrNull()?.let { function.lower(it, Representation.REFERENCE) } ?: builder.nullRef()
-        if (!flow.isReachable) return Flow.NONE
-        builder.call(program.runtime.fail, MirType.VOID, builder.objectAddress(program.string(type.dottedName)), message)
-        builder.unreachable()
-        flow.stop()
-        return Flow.NONE
+        return if (nodes.any { tree.kind(it) == NodeKind.SPREAD }) spread(type, nodes, values) else fill(type, values)
     }
 
-    private fun constructor(node: Int): Declaration = program.resolver.resolve(source, SymbolReference(tree[node, Slot.SYMBOL]))
+    private fun createArray(type: ArrayType, arguments: CallArguments): Int {
+        if (arguments.values.size != 1) throw UnsupportedFeatureException("Array constructor with an initializer")
+        return flow.call(program.arrays.allocator(type), MirType.REF, arguments.values.single())
+    }
+
+    private fun fill(type: ArrayType, values: IntArray): Int {
+        if (values.isEmpty()) return builder.objectAddress(program.arrays.empty(type))
+        val array = builder.call(program.arrays.allocator(type), MirType.REF, builder.const(MirType.I32, values.size.toLong()))
+        values.forEachIndexed { index, value ->
+            val address = builder.offset(array, type.dataOffset + index * type.element.size)
+            heap.initialize(address, type.element, value, AliasGroup.elements(type.element.kind))
+        }
+        return array
+    }
+
+    private fun spread(type: ArrayType, nodes: List<Int>, values: IntArray): Int {
+        val isSpread = BooleanArray(nodes.size) { tree.kind(nodes[it]) == NodeKind.SPREAD }
+        var size = builder.const(MirType.I32, isSpread.count { !it }.toLong())
+        for (index in values.indices) if (isSpread[index]) size = add(size, heap.arrayLength(values[index]))
+        val array = flow.call(program.arrays.allocator(type), MirType.REF, size)
+        var position = builder.const(MirType.I32, 0)
+        for ((index, value) in values.withIndex()) {
+            if (isSpread[index]) {
+                builder.call(program.runtime.copyElements, MirType.VOID, value, array, position)
+                position = add(position, heap.arrayLength(value))
+            } else {
+                val address = builder.index(builder.offset(array, type.dataOffset), position, type.element.size)
+                heap.store(array, address, type.element, value, AliasGroup.elements(type.element.kind))
+                position = add(position, builder.const(MirType.I32, 1))
+            }
+        }
+        return array
+    }
+
+    private fun add(left: Int, right: Int): Int = builder.binary(MirOp.ADD, left, right)
 
     private companion object {
         const val ANY_CONSTRUCTOR = "kotlin/Any.<init>"
+        const val ENUM_CONSTRUCTOR = "kotlin/Enum.<init>"
     }
 }

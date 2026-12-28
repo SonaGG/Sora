@@ -1,0 +1,85 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.FloatPredicate
+import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
+
+internal class ExternalLowering(
+    private val program: ProgramLowering,
+    private val builder: MirBuilder,
+    private val heap: HeapEmitter,
+    private val flow: Flow,
+) {
+    fun lower(name: String, arguments: IntArray): Int {
+        val [type, operation] = ARRAY_OPERATIONS[name] ?: return lowerOther(name, arguments)
+        val array = arguments[0]
+        if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
+        val address = elementAddress(type, array, arguments[1])
+        if (operation == ArrayOperation.get) return heap.load(address, type.element, AliasGroup.elements(type.element.kind))
+        heap.store(array, address, type.element, arguments[2], AliasGroup.elements(type.element.kind))
+        return Flow.NONE
+    }
+
+    fun elementAddress(type: ArrayType, array: Int, index: Int): Int {
+        checkIndex(index, heap.arrayLength(array), "ArrayIndexOutOfBoundsException")
+        return builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
+    }
+
+    private fun lowerOther(name: String, arguments: IntArray): Int = when (name) {
+        "Kotlin_Double_isNaN", "Kotlin_Float_isNaN" -> builder.compare(FloatPredicate.UNE, arguments[0], arguments[0])
+        "Kotlin_String_getStringLength" -> stringLength(arguments[0])
+        "Kotlin_String_get" -> character(arguments[0], arguments[1])
+        "Kotlin_Any_getTypeInfo" -> heap.typeInfo(arguments[0])
+        "Kotlin_emptyArray" -> builder.objectAddress(program.arrays.empty(ArrayType.Array))
+        "Kotlin_getStackTraceStrings" -> builder.objectAddress(program.arrays.empty(ArrayType.Array))
+        "Kotlin_getCurrentStackTrace" -> builder.objectAddress(program.arrays.empty(ArrayType.NativePtrArray))
+        "Kotlin_Double_toInt", "Kotlin_Float_toInt" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I32)
+        "Kotlin_Double_toLong", "Kotlin_Float_toLong" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I64)
+        "Kotlin_native_int_bits_to_float" -> builder.convert(MirOp.BITCAST, arguments[0], MirType.F32)
+        "Kotlin_native_long_bits_to_double" -> builder.convert(MirOp.BITCAST, arguments[0], MirType.F64)
+        else -> error("$name is not lowered inline")
+    }
+
+    private fun stringLength(string: Int): Int = builder.binary(MirOp.LSHR, heap.arrayLength(string), isWide(string))
+
+    private fun isWide(string: Int): Int =
+        builder.load(MirType.I32, builder.offset(string, WIDE_OFFSET), Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.LENGTH))
+
+    private fun character(string: Int, index: Int): Int {
+        val isWide = isWide(string)
+        checkIndex(index, builder.binary(MirOp.LSHR, heap.arrayLength(string), isWide), "ArrayIndexOutOfBoundsException")
+        val result = flow.join(Representation.CHAR)
+        val data = builder.offset(string, CHARACTERS_OFFSET)
+        val isNarrow = flow.split(builder.compare(IntPredicate.EQ, isWide, builder.const(MirType.I32, 0)))
+        flow.jump(result, builder.convert(MirOp.ZEXT, builder.load(MirType.I8, builder.index(data, index, 1), 1), MirType.I16))
+        flow.enterFalse(isNarrow)
+        flow.jump(result, builder.load(MirType.I16, builder.index(data, index, 2), 2))
+        return flow.place(result)
+    }
+
+    private fun checkIndex(index: Int, length: Int, exception: String) {
+        val isInside = flow.split(builder.compare(IntPredicate.ULT, index, length))
+        val inside = flow.join()
+        flow.jump(inside)
+        flow.enterFalse(isInside)
+        flow.fail(program.throwers.of(exception))
+        flow.place(inside)
+    }
+
+    companion object {
+        private const val WIDE_OFFSET = 12
+        private const val CHARACTERS_OFFSET = 16
+        private val ARRAY_OPERATIONS = ArrayType.entries.flatMap { type ->
+            ArrayOperation.entries.map { "Kotlin_${type.name}_${it.name}" to (type to it) }
+        }.toMap()
+        private val OTHERS = setOf(
+            "Kotlin_Double_isNaN", "Kotlin_Float_isNaN", "Kotlin_String_getStringLength", "Kotlin_String_get", "Kotlin_Any_getTypeInfo",
+            "Kotlin_emptyArray", "Kotlin_getStackTraceStrings", "Kotlin_getCurrentStackTrace", "Kotlin_Double_toInt", "Kotlin_Float_toInt",
+            "Kotlin_Double_toLong", "Kotlin_Float_toLong", "Kotlin_native_int_bits_to_float", "Kotlin_native_long_bits_to_double",
+        )
+
+        fun isInline(name: String): Boolean = name in ARRAY_OPERATIONS || name in OTHERS
+    }
+}

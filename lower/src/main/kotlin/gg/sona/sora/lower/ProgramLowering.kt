@@ -4,26 +4,28 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FunctionFlag
-import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
-import gg.sona.sora.mir.MirType
 
 class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
+    internal val captures = CaptureTable(types)
     internal val dispatch = Dispatch(this)
-    internal val shapes = ShapeTable(resolver, types)
+    internal val shapes = ShapeTable(this)
     internal val classes = ClassTable(this)
+    internal val closures = ClosureTable(this)
+    internal val arrays = ArrayTable(this)
+    internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val storages = StaticStorages(this)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val externals = HashMap<String, Int>()
-    private val bridges = HashMap<Pair<Declaration, Signature>, Int>()
+    private val bridges = HashMap<Pair<Int, Signature>, Int>()
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
@@ -31,14 +33,12 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     fun lower(entry: String): MirModule {
         classes.string
         val main = EntryPoint(libraries).find(entry)
-        val signature = signature(main)
-        val start = module.add(MirFunction("sora_main", Representation.UNIT.type, emptyList(), MANAGED or FunctionFlag.EXPORTED.mask))
-        val builder = MirBuilder(module.functions[start])
-        builder.startBlock()
-        if (collectsAlways) builder.call(runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
-        builder.call(function(main), signature.result.type)
-        builder.ret()
-        while (pending.isNotEmpty()) pending.removeFirst()()
+        val signature = Signature(emptyList(), Representation.UNIT)
+        val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
+        function(main)
+        drain()
+        FunctionLowering(this, main.scope, module.functions[start], signature.result).thunks.main(main, collectsAlways)
+        drain()
         classes.number()
         dispatch.complete()
         typeTests.complete()
@@ -48,9 +48,18 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     }
 
     internal fun signature(function: Declaration): Signature {
-        val parameters = types.ofParameters(function)
-        if (function.kind == NodeKind.CONSTRUCTOR) return Signature(listOf(Representation.REFERENCE) + parameters, Representation.UNIT)
-        return Signature(parameters, types.ofReturn(function))
+        val parameters = capturesOf(function).map { it.representation } + types.ofParameters(function)
+        if (function.kind != NodeKind.CONSTRUCTOR) return Signature(parameters, types.ofReturn(function))
+        val owner = checkNotNull(function.owner)
+        if (types.isUnboxed(owner)) return Signature(parameters, types.ofValueClass(owner))
+        return Signature(listOf(Representation.REFERENCE) + parameters, Representation.UNIT)
+    }
+
+    internal fun capturesOf(function: Declaration): List<Capture> = when {
+        !function.isLocal -> emptyList()
+        function.kind == NodeKind.CONSTRUCTOR -> captures.of(checkNotNull(function.owner))
+        function.owner == null -> captures.of(function)
+        else -> emptyList()
     }
 
     internal fun string(text: String): Int = strings.getOrPut(text) { classes.string(text) }
@@ -64,54 +73,73 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         if (external == DEFAULT_TO_STRING) classes.needsNames = true
         val index = when {
             declaration.function.isSuspend -> throw UnsupportedFeatureException("Suspending function ${declaration.name}")
-            external != null -> externals.getOrPut(external) { declare(external, signature, 0) }
-            else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it) }
+            external != null && !ExternalLowering.isInline(external) -> external(external, signature)
+            else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
         }
         functions[declaration] = index
         index
     }
 
-    internal fun bridge(target: Declaration, signature: Signature): Int {
-        val actual = signature(target)
-        if (actual == signature) return function(target)
-        return bridges.getOrPut(target to signature) {
-            val index = declare("bridge:${target.name}", signature, MANAGED)
-            val callee = function(target)
-            val lowering = FunctionLowering(this, target.source, module.functions[index], signature.result)
-            lowering.lowerBridge(callee, signature, actual)
+    internal fun bridge(target: Declaration, signature: Signature): Int = adapt(function(target), signature(target), signature, target)
+
+    internal fun adapt(function: Int, actual: Signature, expected: Signature, origin: Declaration): Int {
+        if (actual == expected) return function
+        return bridges.getOrPut(function to expected) {
+            val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
+            FunctionLowering(this, origin.scope, module.functions[index], expected.result).thunks.bridge(function, expected, actual)
             index
         }
     }
 
     internal fun defaults(target: Declaration, isMissing: BooleanArray, signature: Signature): Int =
         defaults.getOrPut(target to isMissing.toList()) {
-            val index = declare("defaults:${target.name}", signature, MANAGED)
-            pending.addLast {
-                FunctionLowering(this, target.source, module.functions[index], signature.result).lowerDefaults(target, isMissing)
-            }
-            index
+            lowered("defaults:${target.name}", signature, target.scope, MANAGED) { lowerDefaults(target, isMissing) }
         }
 
-    internal fun initializer(name: String, source: SourceFile, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
+    internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
-        val index = declare("initialize:$name", Signature(emptyList(), Representation.UNIT), flags)
-        pending.addLast { FunctionLowering(this, source, module.functions[index], Representation.UNIT).body(flag) }
+        val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
         return LazyInitializer(flag, index)
     }
 
-    private fun define(declaration: Declaration, signature: Signature, index: Int) {
+    internal fun lowered(name: String, signature: Signature, scope: Scope, flags: Int, body: FunctionLowering.() -> Unit): Int {
+        val index = declare(name, signature, flags)
+        pending.addLast { FunctionLowering(this, scope, module.functions[index], signature.result).body() }
+        return index
+    }
+
+    private fun drain() {
+        while (pending.isNotEmpty()) pending.removeFirst()()
+    }
+
+    private fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {
+        for (symbol in RuntimeRequirements.of(name)) {
+            val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
+            if (type != null) classes.array(type).symbol = symbol
+            else if (symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
+        }
+        declare(name, signature, 0)
+    }
+
+    private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {
         val intrinsic = Annotations.argument(declaration, INTRINSIC_ANNOTATION)
         val hasBody = declaration[Slot.BODY] != IrTree.NONE
-        if (!hasBody && intrinsic == null) throw UnsupportedFeatureException("External function ${declaration.name}")
+        if (!hasBody && intrinsic == null && external == null) throw UnsupportedFeatureException("External function ${declaration.name}")
         pending.addLast {
-            val lowering = FunctionLowering(this, declaration.source, module.functions[index], signature.result)
-            if (hasBody) lowering.lowerBody(declaration, signature) else lowering.lowerIntrinsic(checkNotNull(intrinsic), signature)
+            val lowering = FunctionLowering(this, declaration.scope, module.functions[index], signature.result)
+            when {
+                declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
+                external != null -> lowering.lowerExternal(external, signature)
+                hasBody -> lowering.lowerBody(declaration, signature)
+                else -> lowering.lowerIntrinsic(checkNotNull(intrinsic), signature)
+            }
         }
     }
 
     internal companion object {
         private const val ANY_TO_STRING = "kotlin/Any.toString"
+        private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"

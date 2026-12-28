@@ -1,6 +1,6 @@
 package gg.sona.sora.lower
 
-internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<Declaration?, Representation>>) {
+internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<Any, Representation>>) {
     val own: List<FieldSlot>
     val layout: ObjectLayout
     private val end: Int
@@ -15,20 +15,24 @@ internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<D
                     offset++
                     continue
                 }
-                val (declaration, representation) = remaining.removeAt(index)
-                add(FieldSlot(declaration, representation, offset))
+                val (key, representation) = remaining.removeAt(index)
+                add(FieldSlot(key, representation, offset, AliasGroup.field(name, offset)))
                 offset += representation.size
             }
         }
         end = offset
-        val references = own.filter { it.representation == Representation.REFERENCE }.map { it.offset }
+        val references = own.filter { it.representation.isReference }.map { it.offset }
         val size = offset + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
         layout = ObjectLayout(name, size, parent?.layout?.referenceOffsets.orEmpty() + references)
     }
 
-    private val slots = own.associateBy { it.declaration }
+    val all: List<FieldSlot> = parent?.all.orEmpty() + own
 
-    val outer: FieldSlot? get() = slots[null]
+    private val slots = own.associateBy { it.key }
 
-    fun slot(field: Declaration): FieldSlot = slots.getValue(field)
+    val outer: FieldSlot? get() = slots[OuterInstance]
+
+    fun slot(key: Any): FieldSlot = slots.getValue(key)
+
+    fun find(key: Any): FieldSlot? = slots[key]
 }

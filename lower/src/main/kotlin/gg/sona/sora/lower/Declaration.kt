@@ -11,12 +11,35 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
-class Declaration internal constructor(val source: SourceFile, val tree: IrTree, val node: Int, val parent: Declaration?) {
+class Declaration internal constructor(
+    internal val scope: Scope,
+    val tree: IrTree,
+    val node: Int,
+    val parent: Declaration?,
+    private val isLocalRoot: Boolean = false,
+    private val syntheticName: String? = null,
+) {
+    val source: SourceFile get() = scope.source
+
     val kind: NodeKind get() = tree.kind(node)
 
     val symbol: SymbolReference get() = SymbolReference(this[Slot.SYMBOL])
 
-    val name: String get() = source.name(symbol)
+    val isLocal: Boolean = isLocalRoot || parent?.isLocal == true
+
+    val isSynthetic: Boolean get() = syntheticName != null
+
+    val name: String by lazy {
+        when {
+            syntheticName == null -> source.name(symbol)
+            parent == null -> syntheticName
+            else -> "$syntheticName.invoke"
+        }
+    }
+
+    val simpleName: String get() = source.string(this[Slot.NAME])
+
+    val uniqueName: String get() = if (isLocal) "$name#$node" else name
 
     val memberPath: String get() = name.removePrefix("${checkNotNull(owner).name}.")
 
@@ -28,7 +51,7 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
 
     val dottedName: String get() = name.replace('/', '.').removePrefix(".")
 
-    val owner: Declaration? get() = if (parent?.kind == NodeKind.PROPERTY) parent.parent else parent
+    val owner: Declaration? get() = if (parent?.kind == NodeKind.PROPERTY || parent?.kind == NodeKind.ENUM_ENTRY) parent.parent else parent
 
     val isAbstract: Boolean get() = function.modality == Modality.ABSTRACT
 
@@ -60,6 +83,7 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
             NodeKind.CLASS -> buildList { tree.forEachChild(node, Slot.DECLARATIONS) { add(child(it)) } }
             NodeKind.PROPERTY -> listOf(Slot.BACKING_FIELD, Slot.GETTER_FUNCTION, Slot.SETTER_FUNCTION)
                 .map(::get).filter { it != IrTree.NONE }.map(::child)
+            NodeKind.ENUM_ENTRY -> listOf(this[Slot.CORRESPONDING_CLASS]).filter { it != IrTree.NONE }.map(::child)
             else -> emptyList()
         }
     }
@@ -88,5 +112,5 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
 
     override fun toString(): String = name
 
-    private fun child(node: Int) = Declaration(source, tree, node, this)
+    private fun child(node: Int) = Declaration(scope, tree, node, this, syntheticName = syntheticName)
 }

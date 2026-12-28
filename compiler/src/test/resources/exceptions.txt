@@ -1,0 +1,26 @@
+finally 0
+ok 0
+finally 1
+runtime one
+finally 2
+problem 2 two
+body 0
+leaving 0
+leaving 1
+body 2
+leaving 2
+leaving 3
+3
+abcone7
+replaced
+10
+state 2
+true
+5
+true
+class kotlin.String cannot be cast to class kotlin.Int
+null
+zero
+exceptions.Problem: shown
+kotlin.IllegalStateException: inner
+10000

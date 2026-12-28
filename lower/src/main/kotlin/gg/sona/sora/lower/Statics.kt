@@ -8,32 +8,61 @@ import java.nio.ByteOrder
 
 internal class Statics(private val program: ProgramLowering) {
     private val roots = ArrayList<Int>()
+    private val references = ArrayList<Relocation>()
 
-    fun instance(name: String, typeInfo: Int, shape: ClassShape): Int {
+    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap()): Int {
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
-        val holdsReferences = layout.referenceOffsets.isNotEmpty()
-        if (holdsReferences) bytes.putInt(Int.SIZE_BYTES, UNLOGGED)
-        for (slot in shape.own) {
+        for (slot in shape.all) {
             val constant = slot.declaration?.constant ?: continue
             if (constant.isStorable(slot.representation)) store(bytes, slot, constant.bits)
         }
-        val relocations = listOf(Relocation(0, typeInfo, RelocationKind.GLOBAL_32))
-        val index = program.module.add(
-            MirGlobal(name, bytes.array(), ObjectLayout.ALIGNMENT, shape.own.isEmpty(), isExported = false, relocations, isObject = true),
-        )
-        if (holdsReferences) roots.add(index)
-        return index
+        for ((slot, value) in values) if (!slot.representation.isReference) store(bytes, slot, value.bits)
+        val targets = values.filterKeys { it.representation.isReference }.map { (slot, value) -> slot.offset to value.bits.toInt() }
+        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), shape.own.isEmpty() && targets.isEmpty())
+    }
+
+    fun array(name: String, elements: List<Int>): Int {
+        val type = ArrayType.Array
+        val size = type.dataOffset + elements.size * Int.SIZE_BYTES + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
+        val bytes = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).putInt(ArrayType.LENGTH_OFFSET, elements.size)
+        val targets = elements.mapIndexed { index, element -> type.dataOffset + index * Int.SIZE_BYTES to element }
+        return add(name, bytes, program.classes.array(type).typeInfo, targets, holdsReferences = true, isConstant = elements.isEmpty())
     }
 
     fun flag(name: String): Int =
         program.module.add(MirGlobal("initialized:$name", ByteArray(1), alignment = 1, isConstant = false, isExported = false))
 
     fun complete() {
-        if (roots.isEmpty()) return
-        val bytes = ByteBuffer.allocate((roots.size + 1) * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(roots.size)
-        val relocations = roots.mapIndexed { index, root -> Relocation((index + 1) * Int.SIZE_BYTES, root, RelocationKind.GLOBAL_32) }
-        program.module.add(MirGlobal(TABLE, bytes.array(), Int.SIZE_BYTES, isConstant = true, isExported = true, relocations))
+        table(ROOTS, roots.map { Relocation(0, it) })
+        table(REFERENCES, references)
+    }
+
+    private fun add(
+        name: String,
+        bytes: ByteBuffer,
+        typeInfo: Int,
+        targets: List<Pair<Int, Int>>,
+        holdsReferences: Boolean,
+        isConstant: Boolean,
+    ): Int {
+        if (holdsReferences) bytes.putInt(Int.SIZE_BYTES, UNLOGGED)
+        val fields = targets.sortedBy { it.first }.map { (offset, target) -> Relocation(offset, target, RelocationKind.GLOBAL_32) }
+        val relocations = listOf(Relocation(0, typeInfo, RelocationKind.GLOBAL_32)) + fields
+        val index = program.module.add(
+            MirGlobal(name, bytes.array(), ObjectLayout.ALIGNMENT, isConstant, isExported = false, relocations, isObject = true),
+        )
+        if (holdsReferences) roots.add(index)
+        targets.mapTo(references) { (offset, _) -> Relocation(offset, index) }
+        return index
+    }
+
+    private fun table(name: String, entries: List<Relocation>) {
+        if (entries.isEmpty()) return
+        val bytes = ByteBuffer.allocate((entries.size + 1) * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(entries.size)
+        for (entry in entries) bytes.putInt(entry.offset)
+        val relocations = entries.mapIndexed { index, entry -> Relocation((index + 1) * Int.SIZE_BYTES, entry.target, RelocationKind.GLOBAL_32) }
+        program.module.add(MirGlobal(name, bytes.array(), Int.SIZE_BYTES, isConstant = true, isExported = true, relocations))
     }
 
     private fun store(bytes: ByteBuffer, slot: FieldSlot, bits: Long) {
@@ -46,7 +75,8 @@ internal class Statics(private val program: ProgramLowering) {
     }
 
     private companion object {
-        const val TABLE = "sora_static_objects"
+        const val ROOTS = "sora_static_objects"
+        const val REFERENCES = "sora_static_references"
         const val UNLOGGED = 2
     }
 }

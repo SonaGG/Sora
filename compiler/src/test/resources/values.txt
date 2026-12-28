@@ -1,0 +1,29 @@
+Meters(amount=7)
+3
+Meters(amount=5)
+true
+5
+true
+false
+9
+null
+t
+none
+true
+2 m
+Meters(amount=2005)
+negative -1
+4000000000
+1333333333
+true
+705032704
+18446744073709551615
+6
+two
+3.5
+0.1
+1.0E100
+3.0
+NaN
+-Infinity
+33.333333333333336

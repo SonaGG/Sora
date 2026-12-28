@@ -2,32 +2,33 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.MirType
 
-enum class Representation(val type: MirType, val className: String? = null) {
-    BOOLEAN(MirType.I1, "Boolean"),
-    CHAR(MirType.I16, "Char"),
-    BYTE(MirType.I8, "Byte"),
-    SHORT(MirType.I16, "Short"),
-    INT(MirType.I32, "Int"),
-    LONG(MirType.I64, "Long"),
-    FLOAT(MirType.F32, "Float"),
-    DOUBLE(MirType.F64, "Double"),
-    UNIT(MirType.VOID, "Unit"),
-    NOTHING(MirType.VOID, "Nothing"),
-    REFERENCE(MirType.REF),
-    ;
+data class Representation(val kind: ValueKind, val valueClass: Declaration? = null, val isNullable: Boolean = false) {
+    val type: MirType get() = kind.type
 
-    val isPrimitive: Boolean get() = this < UNIT
+    val size: Int get() = kind.size
 
-    val isValue: Boolean get() = isPrimitive || this == REFERENCE
+    val isPrimitive: Boolean get() = kind < ValueKind.UNIT
 
-    val isFloating: Boolean get() = this == FLOAT || this == DOUBLE
+    val isReference: Boolean get() = kind == ValueKind.REFERENCE
 
-    val size: Int
-        get() = when (type) {
-            MirType.I1, MirType.I8 -> 1
-            MirType.I16 -> 2
-            MirType.I32, MirType.F32, MirType.REF -> 4
-            MirType.I64, MirType.F64 -> 8
-            MirType.VOID, MirType.PTR -> 0
-        }
+    val isValue: Boolean get() = isPrimitive || isReference
+
+    val isFloating: Boolean get() = kind == ValueKind.FLOAT || kind == ValueKind.DOUBLE
+
+    val isPlain: Boolean get() = valueClass == null
+
+    companion object {
+        val BOOLEAN = Representation(ValueKind.BOOLEAN)
+        val CHAR = Representation(ValueKind.CHAR)
+        val BYTE = Representation(ValueKind.BYTE)
+        val SHORT = Representation(ValueKind.SHORT)
+        val INT = Representation(ValueKind.INT)
+        val LONG = Representation(ValueKind.LONG)
+        val FLOAT = Representation(ValueKind.FLOAT)
+        val DOUBLE = Representation(ValueKind.DOUBLE)
+        val POINTER = Representation(ValueKind.POINTER)
+        val UNIT = Representation(ValueKind.UNIT)
+        val NOTHING = Representation(ValueKind.NOTHING)
+        val REFERENCE = Representation(ValueKind.REFERENCE)
+    }
 }

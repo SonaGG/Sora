@@ -5,8 +5,13 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 
-internal class ControlLowering(private val function: FunctionLowering, private val tree: IrTree, private val flow: Flow) {
-    private val blocks = HashMap<Int, Join>()
+internal class ControlLowering(context: LoweringContext, private val function: FunctionLowering) {
+    private val tree = context.tree
+    private val flow = context.flow
+    private val regions = Regions(context, function)
+    private val attempts = TryLowering(context, function, regions)
+    private val iterations = ForLoopLowering(context, function, this)
+    private val blocks = HashMap<Int, BlockTarget>()
     private val loops = HashMap<Int, LoopTargets>()
 
     fun lower(node: Int): Int = when (tree.kind(node)) {
@@ -15,10 +20,12 @@ internal class ControlLowering(private val function: FunctionLowering, private v
         NodeKind.WHILE -> whileLoop(node)
         NodeKind.DO_WHILE -> doWhileLoop(node)
         NodeKind.RETURN -> leave(node)
+        NodeKind.TRY -> attempts.lower(node)
         else -> leaveLoop(node)
     }
 
     fun block(node: Int): Int {
+        if (tree.kind(node) == NodeKind.BLOCK && iterations.lower(node)) return Flow.NONE
         val representation = function.representation(node)
         var value = Flow.NONE
         tree.forEachChild(node, Slot.STATEMENTS) { statement ->
@@ -33,7 +40,7 @@ internal class ControlLowering(private val function: FunctionLowering, private v
 
     private fun returnableBlock(node: Int): Int {
         val join = flow.join(function.representation(node))
-        blocks[tree[node, Slot.SYMBOL]] = join
+        blocks[tree[node, Slot.SYMBOL]] = BlockTarget(join, regions.depth)
         flow.jump(join, block(node))
         return flow.place(join)
     }
@@ -61,6 +68,11 @@ internal class ControlLowering(private val function: FunctionLowering, private v
     private fun whileLoop(node: Int): Int {
         val targets = targets(node)
         val loop = flow.openLoop()
+        if (isTrue(tree[node, Slot.CONDITION])) {
+            body(node, targets)
+            flow.closeLoop(loop)
+            return flow.place(targets.onBreak)
+        }
         val condition = function.lower(tree[node, Slot.CONDITION], Representation.BOOLEAN)
         if (flow.isReachable) {
             val exit = flow.split(condition)
@@ -78,6 +90,10 @@ internal class ControlLowering(private val function: FunctionLowering, private v
         val targets = targets(node)
         val loop = flow.openLoop()
         body(node, targets)
+        if (isTrue(tree[node, Slot.CONDITION])) {
+            flow.closeLoop(loop)
+            return flow.place(targets.onBreak)
+        }
         val condition = function.lower(tree[node, Slot.CONDITION], Representation.BOOLEAN)
         if (flow.isReachable) {
             val exit = flow.split(condition)
@@ -90,7 +106,7 @@ internal class ControlLowering(private val function: FunctionLowering, private v
         return flow.place(targets.onBreak)
     }
 
-    private fun targets(node: Int) = LoopTargets(flow.join(), flow.openJoin()).also { loops[tree[node, Slot.LOOP_ID]] = it }
+    fun targets(node: Int) = LoopTargets(flow.join(), flow.openJoin(), regions.depth).also { loops[tree[node, Slot.LOOP_ID]] = it }
 
     private fun body(node: Int, targets: LoopTargets) {
         val body = tree[node, Slot.LOOP_BODY]
@@ -102,15 +118,20 @@ internal class ControlLowering(private val function: FunctionLowering, private v
     private fun leave(node: Int): Int {
         val block = blocks[tree[node, Slot.SYMBOL]]
         if (block == null) {
-            function.returnFrom(tree[node, Slot.VALUE])
+            val value = function.lowerResult(tree[node, Slot.VALUE])
+            regions.unwindTo(0)
+            function.returnValue(value)
         } else {
-            flow.jump(block, function.lower(tree[node, Slot.VALUE], block.representation))
+            val value = function.lower(tree[node, Slot.VALUE], block.join.representation)
+            regions.unwindTo(block.depth)
+            flow.jump(block.join, value)
         }
         return Flow.NONE
     }
 
     private fun leaveLoop(node: Int): Int {
         val targets = loops.getValue(tree[node, Slot.LOOP_ID])
+        regions.unwindTo(targets.depth)
         flow.jump(if (tree.kind(node) == NodeKind.BREAK) targets.onBreak else targets.onContinue)
         return Flow.NONE
     }

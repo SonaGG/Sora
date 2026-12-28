@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.CityHash
 import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.Fingerprint
 import gg.sona.sora.klib.IrDecoder
@@ -10,27 +11,48 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
 
-class Resolver(private val libraries: List<Library>) {
+internal class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
     private val superclasses = HashMap<Declaration, List<Declaration>>()
     private val ancestors = HashMap<Declaration, Set<Declaration>>()
     private val inherited = HashMap<Fingerprint, Declaration>()
+    private val inheritedLocally = HashMap<Pair<Scope, SymbolReference>, Declaration>()
+    private val mangler = Mangler(this)
+    private val functionInterfaces = FunctionInterfaces(this)
 
-    fun resolve(source: SourceFile, symbol: SymbolReference): Declaration {
+    fun resolve(scope: Scope, symbol: SymbolReference): Declaration {
+        scope[symbol]?.let { return it }
+        inheritedLocally[scope to symbol]?.let { return it }
+        val source = scope.source
         hasher.hash(source.file, symbol.signature)
         val signature = hasher.fingerprint()
         val candidates = if (hasher.isPublic) libraries else listOf(source.library)
         (candidates.firstNotNullOfOrNull { it.declarations[signature] } ?: inherited[signature])?.let { return it }
         if (hasher.hashTopLevel(source.file, symbol.signature)) find(candidates, hasher.fingerprint(), signature)?.let { return it }
-        val member = if (symbol.kind == SymbolKind.FUNCTION) inheritedMember(source, symbol) else null
+        if (symbol.kind == SymbolKind.CLASS || symbol.kind == SymbolKind.FUNCTION) functionInterfaces.find(source.name(symbol))?.let { return it }
+        val member = if (symbol.kind == SymbolKind.FUNCTION) inheritedMember(source, symbol) ?: localMember(scope, symbol) else null
         return member?.also { inherited[signature] = it } ?: throw UnresolvedSymbolException(source.name(symbol))
     }
 
+    fun find(scope: Scope, symbol: SymbolReference): Declaration? =
+        try {
+            resolve(scope, symbol)
+        } catch (_: UnresolvedSymbolException) {
+            null
+        }
+
     fun classNamed(packageName: String, name: String): Declaration {
+        functionInterfaces.find("$packageName/$name")?.let { return it }
         val topLevel = fingerprint(packageName, name.substringBefore('.'))
         val signature = fingerprint(packageName, name)
         return libraries.firstNotNullOfOrNull { it.declarations[signature] } ?: find(libraries, topLevel, signature)
             ?: throw UnresolvedSymbolException("$packageName/$name")
+    }
+
+    fun functionNamed(name: String): Declaration? = functionInterfaces.find(name)
+
+    fun define(type: Declaration, supertypes: List<Declaration>) {
+        superclasses[type] = supertypes
     }
 
     fun implementation(type: Declaration, base: Declaration): Declaration? {
@@ -63,9 +85,25 @@ class Resolver(private val libraries: List<Library>) {
         return overridden(function).firstNotNullOfOrNull { findDefaults(it, isMissing) }
     }
 
+    private fun localMember(scope: Scope, symbol: SymbolReference): Declaration? {
+        val member = LocalMemberSignature.read(scope.source, symbol.signature) ?: return null
+        val owner = member.owners.firstNotNullOfOrNull { scope[it] } ?: return null
+        val prefix = mangler.prefix(scope, owner.symbol.signature)
+        val arguments = mangler.typeArguments(owner)
+        val inherited = ancestors(owner).flatMap { it.functions } + classNamed("kotlin", "Any").functions
+        val matches = inherited.filter {
+            CityHash.of(prefix + mangler.substitute(mangler.signature(it), arguments[it.owner].orEmpty())) == member.hash
+        }
+        val specific = matches.filter { candidate -> matches.none { it !== candidate && overrides(it, candidate) } }
+        val result = specific.firstOrNull { !it.isAbstract } ?: specific.firstOrNull()
+            ?: throw UnsupportedFeatureException("Inherited member of local class ${owner.name}")
+        inheritedLocally[scope to symbol] = result
+        return result
+    }
+
     private fun inheritedMember(source: SourceFile, symbol: SymbolReference): Declaration? {
         val member = MemberSignature.read(source, symbol.signature) ?: return null
-        val owner = classNamed(member.packageName, member.owner)
+        val owner = functionInterfaces.find("${member.packageName}/${member.owner}") ?: classNamed(member.packageName, member.owner)
         return inheritedMember(owner, member) ?: substitutedMember(owner, member)
     }
 
@@ -87,14 +125,14 @@ class Resolver(private val libraries: List<Library>) {
         return specific.firstOrNull()
     }
 
-    private fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {
+    fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {
         val block = type[Slot.SUPER_TYPES]
         val tree = IrTree(64)
         val decoder = IrDecoder(tree)
         val result = List(type.tree.count(block)) { index ->
             val node = type.source.file.type(type.tree.element(block, index), decoder)
             check(tree.kind(node) == NodeKind.SIMPLE_TYPE) { "Supertype of ${type.name} is not a class" }
-            resolve(type.source, SymbolReference(tree[node, Slot.SYMBOL]))
+            resolve(type.scope, SymbolReference(tree[node, Slot.SYMBOL]))
         }
         superclasses[type] = result
         result
@@ -102,7 +140,7 @@ class Resolver(private val libraries: List<Library>) {
 
     private fun overridden(function: Declaration): List<Declaration> {
         val block = function[Slot.OVERRIDDEN]
-        return List(function.tree.count(block)) { resolve(function.source, SymbolReference(function.tree.element(block, it))) }
+        return List(function.tree.count(block)) { resolve(function.scope, SymbolReference(function.tree.element(block, it))) }
     }
 
     private fun fingerprint(packageName: String, name: String): Fingerprint {

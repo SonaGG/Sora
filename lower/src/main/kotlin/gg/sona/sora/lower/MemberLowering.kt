@@ -5,19 +5,15 @@ import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
-import gg.sona.sora.klib.SymbolReference
-import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirType
 
-internal class MemberLowering(
-    private val program: ProgramLowering,
-    private val function: FunctionLowering,
-    private val source: SourceFile,
-    private val tree: IrTree,
-    private val builder: MirBuilder,
-    private val heap: HeapEmitter,
-    private val flow: Flow,
-) {
+internal class MemberLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+    private val program = context.program
+    private val tree = context.tree
+    private val builder = context.builder
+    private val heap = context.heap
+    private val flow = context.flow
+
     fun get(node: Int): Int {
         val field = field(node)
         val constant = field.constant
@@ -25,6 +21,7 @@ internal class MemberLowering(
         if (isStatic && field.field.isFinal && constant?.isImmediate(program.types.ofField(field)) == true) {
             return convert(immediate(field, constant), field, node)
         }
+        if (!isStatic && program.types.isUnboxed(checkNotNull(field.owner))) return underlying(field, node)
         val holder = holder(field, node)
         if (!flow.isReachable) return Flow.NONE
         return convert(load(holder, slot(field)), field, node)
@@ -40,7 +37,7 @@ internal class MemberLowering(
     }
 
     fun instance(node: Int): Int {
-        val type = program.resolver.resolve(source, symbol(node))
+        val type = context.resolve(node)
         val storage = program.storages.ofObject(type)
         storage.initializer?.let(::ensure)
         return builder.objectAddress(storage.global)
@@ -51,22 +48,15 @@ internal class MemberLowering(
         val isPending = flow.split(heap.isInitialized(initializer.flag))
         flow.jump(done)
         flow.enterFalse(isPending)
-        builder.call(initializer.function, MirType.VOID)
+        flow.call(initializer.function, MirType.VOID)
         flow.jump(done)
         flow.place(done)
     }
 
-    fun load(holder: Int, slot: FieldSlot): Int = when (slot.representation) {
-        Representation.REFERENCE -> heap.loadReference(holder, slot.offset)
-        else -> builder.load(slot.representation.type, builder.offset(holder, slot.offset), slot.representation.size)
-    }
+    fun load(holder: Int, slot: FieldSlot): Int = heap.load(builder.offset(holder, slot.offset), slot.representation, slot.aliasGroup)
 
-    fun store(holder: Int, slot: FieldSlot, value: Int) {
-        when (slot.representation) {
-            Representation.REFERENCE -> heap.storeReference(holder, slot.offset, value)
-            else -> builder.store(builder.offset(holder, slot.offset), value, slot.representation.size)
-        }
-    }
+    fun store(holder: Int, slot: FieldSlot, value: Int) =
+        heap.store(holder, builder.offset(holder, slot.offset), slot.representation, value, slot.aliasGroup)
 
     fun initialize(type: Declaration, self: Int) {
         val shape = program.shapes.of(type)
@@ -84,17 +74,23 @@ internal class MemberLowering(
     }
 
     fun initialize(holder: Int, slot: FieldSlot) {
-        val field = checkNotNull(slot.declaration)
-        val body = field[Slot.INITIALIZER]
-        if (body == IrTree.NONE) return
-        val expression = source.file.expressionBody(body, field[Slot.START_OFFSET], IrDecoder(tree))
-        val value = function.lower(expression, slot.representation)
+        val value = initialValue(checkNotNull(slot.declaration), slot.representation) ?: return
         if (flow.isReachable) store(holder, slot, value)
     }
 
-    private fun symbol(node: Int) = SymbolReference(tree[node, Slot.SYMBOL])
+    fun initialValue(field: Declaration, representation: Representation): Int? {
+        val body = field[Slot.INITIALIZER]
+        if (body == IrTree.NONE) return null
+        return function.lower(context.source.file.expressionBody(body, field[Slot.START_OFFSET], IrDecoder(tree)), representation)
+    }
 
-    private fun field(node: Int): Declaration = program.resolver.resolve(source, symbol(node))
+    private fun underlying(field: Declaration, node: Int): Int {
+        val owner = program.types.ofValueClass(checkNotNull(field.owner))
+        val value = function.lower(tree[node, Slot.RECEIVER], owner)
+        return convert(value, field, node)
+    }
+
+    private fun field(node: Int): Declaration = context.resolve(node)
 
     private fun slot(field: Declaration): FieldSlot =
         if (field.field.isStatic) program.storages.of(field.source).shape.slot(field) else program.shapes.of(checkNotNull(field.owner)).slot(field)

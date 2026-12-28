@@ -7,25 +7,56 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 internal class ClassTable(private val program: ProgramLowering) {
-    private val classes = LinkedHashMap<Declaration, ClassInfo>()
-    private val boxes = arrayOfNulls<ClassInfo>(Representation.entries.size)
+    private val classes = LinkedHashMap<Any, ClassInfo>()
+    private val descriptors = LinkedHashMap<Declaration, Int>()
+    private val references = HashMap<Declaration, Int>()
 
-    val string: ClassInfo by lazy { create("String", ObjectLayout("kotlin/String", 16, elementSize = 1), STRING_SYMBOL) }
+    val string: ClassInfo by lazy {
+        of(program.resolver.classNamed("kotlin", "String")).also { it.symbol = STRING_SYMBOL }
+    }
 
     val unitObject: Int by lazy {
-        val type = create("Unit", ObjectLayout("kotlin/Unit", ObjectLayout.HEADER_SIZE))
-        staticObject("kotlin/Unit", type, ByteArray(ObjectLayout.HEADER_SIZE))
+        val type = of(program.resolver.classNamed("kotlin", "Unit"))
+        staticObject("kotlin/Unit", type, ByteArray(BOX_SIZE))
     }
+
+    val classReference: Declaration by lazy { program.resolver.classNamed("kotlin.native.internal", "KClassImpl") }
 
     val instantiated: Collection<ClassInfo> get() = classes.values
 
     var needsNames = false
 
-    fun of(type: Declaration): ClassInfo = classes[type] ?: create(type, program.shapes.of(type).layout)
+    fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
+        STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
+        in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
+        else -> create(type, ArrayType.of(type.name)?.layout ?: program.shapes.of(type).layout)
+    }
 
-    fun box(representation: Representation): ClassInfo = boxes[representation.ordinal] ?: run {
-        val name = checkNotNull(representation.className)
-        create(name, ObjectLayout("kotlin/$name", BOX_SIZE)).also { boxes[representation.ordinal] = it }
+    fun array(type: ArrayType): ClassInfo = of(program.resolver.classNamed(type.className.substringBefore('/'), type.name))
+
+    fun box(representation: Representation): ClassInfo =
+        of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
+
+    fun closure(name: String, type: Declaration, closure: Closure): ClassInfo {
+        val typeInfo = program.module.add(closure.shape.layout.typeInfo())
+        val typeName = TypeName(name, TypeName.NO_PACKAGE)
+        return ClassInfo(name, listOf(type), null, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
+    }
+
+    fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {
+        needsNames = true
+        program.module.add(ObjectLayout(type.name, ObjectLayout.HEADER_SIZE).typeInfo())
+    }
+
+    fun reference(type: Declaration): Int = references.getOrPut(type) {
+        needsNames = true
+        val shape = program.shapes.of(classReference)
+        val bytes = ByteBuffer.allocate(shape.layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
+        val relocations = listOf(
+            Relocation(0, of(classReference).typeInfo, RelocationKind.GLOBAL_32),
+            Relocation(shape.own.single().offset, descriptor(type), RelocationKind.GLOBAL_64),
+        )
+        program.module.add(staticObject("class:${type.name}", bytes.array(), relocations))
     }
 
     fun string(text: String): Int {
@@ -38,18 +69,21 @@ internal class ClassTable(private val program: ProgramLowering) {
         return staticObject("string", string, bytes.array())
     }
 
+    fun emptyArray(type: ArrayType): Int = staticObject("empty:${type.name}", array(type), ByteArray(EMPTY_ARRAY_SIZE))
+
     fun number() {
-        val children = HashMap<Declaration?, LinkedHashSet<Declaration>>()
-        for (type in classes.keys) {
-            var current: Declaration? = type
+        val children = HashMap<Any?, LinkedHashSet<Any>>()
+        for ((key, type) in classes) {
+            var current: Any? = key
+            var parent = type.superclass
             while (current != null) {
-                val parent = program.resolver.superclass(current)
                 children.getOrPut(parent, ::LinkedHashSet).add(current)
                 current = parent
+                parent = parent?.let(program.resolver::superclass)
             }
         }
         var next = 1
-        fun visit(type: Declaration) {
+        fun visit(type: Any) {
             classes[type]?.id = next
             if (type in classes) next++
             children[type]?.forEach(::visit)
@@ -58,35 +92,42 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     fun complete() {
-        for (type in classes.values) {
-            val symbol = if (type === string) STRING_SYMBOL else null
-            val name = if (needsNames) program.string(type.declaration.dottedName) else null
-            program.module.replace(type.typeInfo, type.layout.typeInfo(type.id, type.methods, symbol, name))
+        for (type in classes.values) describe(type.typeInfo, type.layout, type.id, type.methods, type.symbol, type.typeName)
+        for ((type, index) in descriptors) {
+            if (type !in classes) describe(index, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE), 0, emptyList(), null, TypeName.of(type))
         }
     }
 
-    private fun staticObject(name: String, type: ClassInfo, bytes: ByteArray): Int {
-        val relocations = listOf(Relocation(0, type.typeInfo, RelocationKind.GLOBAL_32))
-        return program.module.add(
-            MirGlobal(name, bytes, ObjectLayout.ALIGNMENT, isConstant = true, isExported = false, relocations, isObject = true),
-        )
+    private fun describe(index: Int, layout: ObjectLayout, id: Int, methods: List<Int>, symbol: String?, name: TypeName) {
+        val text = if (needsNames) program.string(name.text) else null
+        program.module.replace(index, layout.typeInfo(id, methods, symbol, text, name.packageLength))
     }
 
-    private fun create(name: String, layout: ObjectLayout, symbol: String? = null): ClassInfo =
-        create(program.resolver.classNamed("kotlin", name), layout, symbol)
+    private fun staticObject(name: String, type: ClassInfo, bytes: ByteArray): Int =
+        program.module.add(staticObject(name, bytes, listOf(Relocation(0, type.typeInfo, RelocationKind.GLOBAL_32))))
 
-    private fun create(declaration: Declaration, layout: ObjectLayout, symbol: String? = null): ClassInfo {
-        val typeInfo = program.module.add(layout.typeInfo(symbol = symbol))
-        val type = ClassInfo(declaration, layout, typeInfo)
-        classes[declaration] = type
+    private fun staticObject(name: String, bytes: ByteArray, relocations: List<Relocation>) =
+        MirGlobal(name, bytes, ObjectLayout.ALIGNMENT, isConstant = true, isExported = false, relocations, isObject = true)
+
+    private fun create(declaration: Declaration, layout: ObjectLayout): ClassInfo {
+        val typeInfo = descriptors[declaration] ?: program.module.add(layout.typeInfo())
+        val superclass = program.resolver.superclass(declaration)
+        val type = ClassInfo(declaration.name, listOf(declaration), superclass, layout, typeInfo, TypeName.of(declaration))
+        return type.also { add(declaration, it) }
+    }
+
+    private fun add(key: Any, type: ClassInfo) {
+        classes[key] = type
         program.dispatch.add(type)
-        return type
     }
 
     private companion object {
+        const val STRING = "kotlin/String"
         const val STRING_SYMBOL = "sora_string_type"
         const val BOX_SIZE = 16
+        const val EMPTY_ARRAY_SIZE = 16
         const val STRING_HEADER_SIZE = 16
         const val LATIN_LIMIT = 0xFF
+        val PRIMITIVES = ValueKind.entries.mapNotNull { it.className }.mapTo(HashSet()) { "kotlin/$it" }
     }
 }

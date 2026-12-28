@@ -13,11 +13,12 @@ class ObjectLayout(
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
 ) {
-    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null): MirGlobal {
+    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null, packageLength: Int = 0): MirGlobal {
         val words = methods.size + referenceOffsets.size
         val bytes = ByteBuffer.allocate(TABLE_OFFSET + words * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-        bytes.putInt(id).putInt(instanceSize).putInt(elementSize)
-        bytes.putInt(if (elementsAreReferences) 1 else 0).putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
+        bytes.putInt(id).putInt(instanceSize)
+        bytes.put(elementSize.toByte()).put(if (elementsAreReferences) 1 else 0).putShort(packageLength.toShort())
+        bytes.putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
         repeat(methods.size) { bytes.putInt(0) }
         referenceOffsets.forEach(bytes::putInt)
         val name = listOfNotNull(nameObject?.let { Relocation(NAME_OFFSET, it, RelocationKind.GLOBAL_32) })
@@ -30,8 +31,8 @@ class ObjectLayout(
     companion object {
         const val ALIGNMENT = 8
         const val HEADER_SIZE = 8
-        const val TABLE_OFFSET = 28
-        private const val NAME_OFFSET = 24
+        const val TABLE_OFFSET = 24
+        private const val NAME_OFFSET = 20
         const val NO_METHOD = -1
     }
 }

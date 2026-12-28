@@ -1,11 +1,14 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirType
 
 internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitter) {
     private var variables = IntArray(8)
     private var types = arrayOfNulls<Representation>(8)
     private var count = 0
+
+    var handler: Join? = null
 
     var isReachable = false
         private set
@@ -62,7 +65,7 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
         val edges = join.edges
         if (edges.isEmpty()) return NONE
         start()
-        for (edge in edges) builder.retarget(edge.branch, heap.block)
+        for (edge in edges) connect(edge)
         restore(edges.first())
         count = minOf(join.variableCount, edges.minOf { it.variables.size })
         for (variable in 0..<count) variables[variable] = merge(edges, checkNotNull(types[variable])) { it.variables[variable] }
@@ -92,6 +95,25 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
         builder.branch(loop.header)
         phis.forEach { (variable, phi) -> builder.setIncoming(phi, 1, heap.block, variables[variable]) }
         isReachable = false
+    }
+
+    fun call(callee: Int, returnType: MirType, vararg arguments: Int): Int {
+        val target = handler ?: return builder.call(callee, returnType, *arguments)
+        val invoke = builder.invoke(callee, returnType, *arguments)
+        target.edges.add(Edge(invoke, heap.block, variables.copyOf(count), NONE, isUnwind = true))
+        start()
+        builder.retargetInvoke(invoke, isUnwind = false, heap.block)
+        return invoke
+    }
+
+    fun fail(thrower: Int, vararg arguments: Int) {
+        call(thrower, MirType.VOID, *arguments)
+        builder.unreachable()
+        stop()
+    }
+
+    private fun connect(edge: Edge) {
+        if (edge.isUnwind) builder.retargetInvoke(edge.branch, isUnwind = true, heap.block) else builder.retarget(edge.branch, heap.block)
     }
 
     private fun edge(branch: Int, value: Int) = Edge(branch, heap.block, variables.copyOf(count), value)

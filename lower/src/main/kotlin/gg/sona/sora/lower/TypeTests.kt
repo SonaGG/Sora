@@ -15,12 +15,12 @@ internal class TypeTests(private val program: ProgramLowering) {
 
     fun test(type: Declaration): Int = tests.getOrPut(type) {
         val flags = FunctionFlag.MANAGED.mask or FunctionFlag.ALWAYS_INLINE.mask
-        program.declare("is:${type.name}", Signature(listOf(Representation.REFERENCE), Representation.BOOLEAN), flags)
+        program.declare("is:${type.uniqueName}", Signature(listOf(Representation.REFERENCE), Representation.BOOLEAN), flags)
     }
 
     fun complete() {
         for ((type, function) in tests) {
-            val matches = program.classes.instantiated.filter { program.resolver.isSubclass(it.declaration, type) }
+            val matches = program.classes.instantiated.filter { it.supertypes.any { supertype -> program.resolver.isSubclass(supertype, type) } }
             val builder = MirBuilder(program.module.functions[function])
             builder.startBlock()
             builder.ret(emit(builder, type, matches))
@@ -29,8 +29,8 @@ internal class TypeTests(private val program: ProgramLowering) {
 
     private fun emit(builder: MirBuilder, type: Declaration, matches: List<ClassInfo>): Int {
         if (matches.isEmpty()) return builder.const(MirType.I1, 0)
-        if (matches.size == program.classes.instantiated.size) return builder.const(MirType.I1, 1)
-        val actual = builder.toPointer(builder.load(MirType.I32, builder.parameter(0), Int.SIZE_BYTES))
+        if (type.name == ANY) return builder.const(MirType.I1, 1)
+        val actual = builder.toPointer(builder.load(MirType.I32, builder.parameter(0), Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         if (matches.size == 1) return builder.compare(IntPredicate.EQ, actual, builder.globalAddress(matches.single().typeInfo))
         val id = builder.load(MirType.I32, actual, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask)
         val ranges = ranges(matches.map { it.id }.sorted())
@@ -65,5 +65,6 @@ internal class TypeTests(private val program: ProgramLowering) {
 
     private companion object {
         const val MAXIMUM_RANGES = 2
+        const val ANY = "kotlin/Any"
     }
 }

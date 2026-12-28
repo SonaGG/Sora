@@ -70,6 +70,21 @@ class CompilerTest {
     fun defaults() = checkRecorded("defaults")
 
     @Test
+    fun arrays() = checkRecorded("arrays")
+
+    @Test
+    fun closures() = checkRecorded("closures")
+
+    @Test
+    fun enums() = checkRecorded("enums")
+
+    @Test
+    fun exceptions() = checkRecorded("exceptions")
+
+    @Test
+    fun values() = checkRecorded("values")
+
+    @Test
     fun uncaughtFailuresAreReported() {
         checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
         checkFailure("castsNull", "kotlin.NullPointerException")
@@ -89,13 +104,13 @@ class CompilerTest {
     fun divisionByZeroStopsTheProgram() {
         val (code, output) = run(compile("failures/divides", OptimizationLevel.RELEASE))
         assertEquals(134, code)
-        assertEquals("before\r\ndivision by zero\n", output)
+        assertEquals("before\r\nUncaught Kotlin exception: kotlin.ArithmeticException\r\n", output)
     }
 
     @Test
     fun unsupportedCodeIsRejected() {
-        val local = assertFailsWith<UnsupportedFeatureException> { compile("failures/local", OptimizationLevel.DEBUG) }
-        assertContains(local.message.orEmpty(), "Local CLASS")
+        val vector = assertFailsWith<UnsupportedFeatureException> { compile("failures/vector", OptimizationLevel.DEBUG) }
+        assertContains(vector.message.orEmpty(), "Vector128")
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 

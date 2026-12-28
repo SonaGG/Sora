@@ -1,7 +1,6 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ConstKind
-import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FloatPredicate
@@ -10,34 +9,52 @@ import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class BuiltinLowering(
-    private val program: ProgramLowering,
-    private val function: FunctionLowering,
-    private val builder: MirBuilder,
-    private val flow: Flow,
-) {
-    fun requireNotNull(argument: Int): Int {
-        val value = function.lower(argument, Representation.REFERENCE)
-        if (!flow.isReachable) return Flow.NONE
-        val done = flow.join()
-        val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
-        val exception = builder.objectAddress(program.string("kotlin.NullPointerException"))
-        builder.call(program.runtime.fail, MirType.VOID, exception, builder.nullRef())
-        builder.unreachable()
-        flow.enterFalse(isNull)
-        flow.jump(done)
-        flow.place(done)
-        return value
+internal class BuiltinLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+    private val program = context.program
+    private val tree = context.tree
+    private val builder = context.builder
+    private val flow = context.flow
+
+    fun lower(name: String, node: Int): Int {
+        val arguments = context.children(node, Slot.ARGUMENTS)
+        val result = function.representation(node)
+        return when (name) {
+            "CHECK_NOT_NULL" -> requireNotNull(arguments[0], result)
+            "noWhenBranchMatchedException" -> fail("NoWhenBranchMatchedException")
+            "THROW_CCE" -> fail("ClassCastException")
+            "THROW_ISE" -> fail("IllegalStateException")
+            else -> function.coerce(comparison(name, arguments), Representation.BOOLEAN, result)
+        }
     }
 
-    fun lower(name: String, tree: IrTree, arguments: List<Int>): Int = when (name) {
+    private fun fail(exception: String): Int {
+        flow.fail(program.throwers.of(exception))
+        return Flow.NONE
+    }
+
+    private fun requireNotNull(argument: Int, result: Representation): Int {
+        val representation = function.representation(argument)
+        val value = function.lower(argument, representation)
+        if (!flow.isReachable) return Flow.NONE
+        if (representation.isValue && (representation.isReference || representation.isNullable)) {
+            val done = flow.join()
+            val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef(representation.type)))
+            fail("NullPointerException")
+            flow.enterFalse(isNull)
+            flow.jump(done)
+            flow.place(done)
+        }
+        return function.coerce(value, representation, result)
+    }
+
+    private fun comparison(name: String, arguments: List<Int>): Int = when (name) {
         "less" -> compare(IntPredicate.SLT, FloatPredicate.OLT, arguments)
         "lessOrEqual" -> compare(IntPredicate.SLE, FloatPredicate.OLE, arguments)
         "greater" -> compare(IntPredicate.SGT, FloatPredicate.OGT, arguments)
         "greaterOrEqual" -> compare(IntPredicate.SGE, FloatPredicate.OGE, arguments)
         "ieee754equals" -> compare(IntPredicate.EQ, FloatPredicate.OEQ, arguments)
-        "EQEQ" -> equality(tree, arguments, byIdentity = false)
-        "EQEQEQ" -> equality(tree, arguments, byIdentity = true)
+        "EQEQ" -> equality(arguments, byIdentity = false)
+        "EQEQEQ" -> equality(arguments, byIdentity = true)
         else -> throw UnsupportedFeatureException("Built-in $name")
     }
 
@@ -55,20 +72,32 @@ internal class BuiltinLowering(
         }
     }
 
-    private fun equality(tree: IrTree, arguments: List<Int>, byIdentity: Boolean): Int {
-        val representation = function.representation(arguments[0])
-        val isPrimitive = representation.isPrimitive && representation == function.representation(arguments[1])
-        val operand = if (isPrimitive) representation else Representation.REFERENCE
-        val left = function.lower(arguments[0], operand)
-        val right = function.lower(arguments[1], operand)
+    private fun equality(arguments: List<Int>, byIdentity: Boolean): Int {
+        val representations = arguments.map(function::representation)
+        val isNull = arguments.map(::isNull)
+        val shared = when {
+            isNull[1] && representations[0].isNullable -> representations[0]
+            isNull[0] && representations[1].isNullable -> representations[1]
+            representations[0] == representations[1] && representations[0].isValue -> representations[0]
+            else -> Representation.REFERENCE
+        }
+        val left = operand(arguments[0], shared, isNull[0])
+        val right = operand(arguments[1], shared, isNull[1])
         if (!flow.isReachable) return Flow.NONE
-        if (isPrimitive && operand.isFloating) return totalEquality(left, right, operand)
-        if (byIdentity || isPrimitive || arguments.any { isNull(tree, it) }) return builder.compare(IntPredicate.EQ, left, right)
+        if (shared.isFloating) return totalEquality(left, right, shared)
+        val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
+        if (byIdentity || shared.isPrimitive || isEntry || isNull.any { it }) return builder.compare(IntPredicate.EQ, left, right)
         return structuralEquality(left, right)
     }
 
+    private fun operand(node: Int, representation: Representation, isNull: Boolean): Int = when {
+        isNull -> builder.nullRef(representation.type)
+        tree.kind(node) == NodeKind.GET_ENUM_VALUE -> function.enumEntry(node)
+        else -> function.lower(node, representation)
+    }
+
     private fun totalEquality(left: Int, right: Int, operand: Representation): Int {
-        val bits = if (operand == Representation.DOUBLE) MirType.I64 else MirType.I32
+        val bits = if (operand.kind == ValueKind.DOUBLE) MirType.I64 else MirType.I32
         val leftBits = builder.convert(MirOp.BITCAST, left, bits)
         val isSame = builder.compare(IntPredicate.EQ, leftBits, builder.convert(MirOp.BITCAST, right, bits))
         val isUnordered = builder.binary(MirOp.AND, builder.compare(FloatPredicate.UNE, left, left), builder.compare(FloatPredicate.UNE, right, right))
@@ -80,10 +109,10 @@ internal class BuiltinLowering(
         val isNull = flow.split(builder.compare(IntPredicate.EQ, left, builder.nullRef()))
         flow.jump(result, builder.compare(IntPredicate.EQ, right, builder.nullRef()))
         flow.enterFalse(isNull)
-        flow.jump(result, builder.call(program.dispatch.selector(program.known.equals).index, MirType.I1, left, right))
+        flow.jump(result, flow.call(program.dispatch.selector(program.known.equals).index, MirType.I1, left, right))
         return flow.place(result)
     }
 
-    private fun isNull(tree: IrTree, node: Int): Boolean =
+    private fun isNull(node: Int): Boolean =
         tree.kind(node) == NodeKind.CONST && tree[node, Slot.CONST_KIND] == ConstKind.NULL.ordinal
 }

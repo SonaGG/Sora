@@ -27,8 +27,8 @@ internal class SignatureName(private val file: IrFile) {
         }
     }
 
-    private companion object {
-        const val PRIVATE_MARK = '#'
+    companion object {
+        private const val PRIVATE_MARK = '#'
         const val LOCAL_PREFIX = "local#"
     }
 }

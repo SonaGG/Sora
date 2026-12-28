@@ -37,7 +37,12 @@ internal class Dispatch(private val program: ProgramLowering) {
 
     private fun connect(type: ClassInfo, selector: Selector) {
         if (type in selector.targets) return
-        val implementation = program.resolver.implementation(type.declaration, selector.declaration) ?: return
+        val closure = type.closure
+        if (closure != null && program.resolver.overrides(closure.method, selector.declaration)) {
+            selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration)
+            return
+        }
+        val implementation = type.supertypes.firstNotNullOfOrNull { program.resolver.implementation(it, selector.declaration) } ?: return
         selector.targets[type] = program.bridge(implementation, selector.signature)
     }
 
@@ -60,7 +65,7 @@ internal class Dispatch(private val program: ProgramLowering) {
         val builder = MirBuilder(selector.thunk)
         builder.startBlock()
         val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
-        val type = builder.toPointer(builder.load(MirType.I32, arguments[0], Int.SIZE_BYTES))
+        val type = builder.toPointer(builder.load(MirType.I32, arguments[0], Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         val address = builder.offset(type, ObjectLayout.TABLE_OFFSET + slot * Int.SIZE_BYTES)
         val method = builder.toPointer(builder.load(MirType.I32, address, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask))
         finish(builder, selector, builder.callIndirect(method, selector.signature.result.type, *arguments))

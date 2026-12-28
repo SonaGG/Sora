@@ -6,8 +6,15 @@ import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class IntrinsicLowering(private val builder: MirBuilder, private val flow: Flow, private val runtime: RuntimeSymbols) {
-    fun lower(kind: String, arguments: IntArray, operand: Representation, result: Representation): Int {
+internal class IntrinsicLowering(context: LoweringContext) {
+    private val program = context.program
+    private val builder = context.builder
+    private val flow = context.flow
+
+    fun lower(kind: String, arguments: IntArray, signature: Signature): Int {
+        val result = signature.result
+        if (arguments.isEmpty()) return constant(kind, result)
+        val operand = signature.parameters.first()
         val left = arguments[0]
         val right = arguments.getOrElse(1) { left }
         return when (kind) {
@@ -39,8 +46,20 @@ internal class IntrinsicLowering(private val builder: MirBuilder, private val fl
             "SIGNED_TO_FLOAT" -> builder.convert(MirOp.SITOFP, left, result.type)
             "FLOAT_EXTEND" -> builder.convert(MirOp.FPEXT, left, result.type)
             "FLOAT_TRUNCATE" -> builder.convert(MirOp.FPTRUNC, left, result.type)
+            "UNSIGNED_TO_FLOAT" -> builder.convert(MirOp.UITOFP, left, result.type)
+            "INTEROP_BITS_TO_FLOAT", "INTEROP_BITS_TO_DOUBLE" -> builder.convert(MirOp.BITCAST, left, result.type)
+            "INTEROP_NATIVE_PTR_PLUS_LONG" -> builder.index(left, right, 1)
+            "INTEROP_NATIVE_PTR_TO_LONG" -> builder.addressBits(left)
             else -> throw UnsupportedFeatureException("Intrinsic $kind")
         }
+    }
+
+    private fun constant(kind: String, result: Representation): Int = when (kind) {
+        "INTEROP_GET_NATIVE_NULL_PTR" -> builder.nullRef(result.type)
+        "INTEROP_GET_POINTER_SIZE" -> builder.const(result.type, Long.SIZE_BYTES.toLong())
+        "CREATE_EMPTY_STRING" -> builder.objectAddress(program.string(""))
+        "THE_UNIT_INSTANCE" -> if (result.isValue) builder.objectAddress(program.classes.unitObject) else Flow.NONE
+        else -> throw UnsupportedFeatureException("Intrinsic $kind")
     }
 
     private fun zero(like: Int): Int = builder.const(builder.type(like), 0)
@@ -51,8 +70,7 @@ internal class IntrinsicLowering(private val builder: MirBuilder, private val fl
     private fun divide(left: Int, right: Int, isRemainder: Boolean): Int {
         val type = builder.type(left)
         val isZero = flow.split(builder.compare(IntPredicate.EQ, right, zero(right)))
-        builder.call(runtime.divideByZero, MirType.VOID)
-        builder.unreachable()
+        flow.fail(program.throwers.of("ArithmeticException"))
         flow.enterFalse(isZero)
         val isNegation = builder.compare(IntPredicate.EQ, right, builder.const(type, -1))
         val divisor = builder.select(isNegation, builder.const(type, 1), right)

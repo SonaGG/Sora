@@ -1,6 +1,7 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MemoryFlag
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
@@ -17,15 +18,9 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun allocate(typeInfo: Int, layout: ObjectLayout): Int {
         val size = layout.instanceSize + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
         val type = builder.globalAddress(typeInfo)
-        val thread = builder.thread()
-        val top = builder.load(MirType.REF, thread, POINTER_SIZE)
-        val limit = builder.load(MirType.REF, builder.offset(thread, LIMIT_OFFSET), POINTER_SIZE)
-        val next = builder.offset(top, size)
         val fast = builder.nextBlock
-        builder.branch(builder.compare(IntPredicate.ULE, next, limit), fast, fast + 1)
-        startBlock()
-        builder.store(thread, next, POINTER_SIZE)
-        builder.store(top, builder.addressBits(type), ObjectLayout.ALIGNMENT)
+        val top = reserve(fast, fast + 1) { builder.offset(it, size) }
+        storeType(top, type)
         builder.branch(fast + 2)
         startBlock()
         val slow = builder.call(runtime.allocate, MirType.REF, type, builder.const(MirType.I32, 0))
@@ -37,18 +32,64 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         return result
     }
 
-    fun exception(): Int = builder.load(MirType.REF, builder.offset(builder.thread(), EXCEPTION_OFFSET), POINTER_SIZE)
-
-    fun loadReference(holder: Int, offset: Int): Int =
-        builder.decode(builder.load(MirType.I32, builder.offset(holder, offset), COMPRESSED_SIZE))
-
-    fun initializeReference(holder: Int, offset: Int, value: Int) {
-        builder.store(builder.offset(holder, offset), builder.encode(value), COMPRESSED_SIZE)
+    fun allocateArray(typeInfo: Int, layout: ObjectLayout, count: Int, failure: Int) {
+        val type = builder.globalAddress(typeInfo)
+        val first = builder.nextBlock
+        val isLarge = builder.compare(IntPredicate.UGT, count, builder.const(MirType.I32, MAXIMUM_INLINE_BYTES / layout.elementSize))
+        builder.branch(isLarge, first + 2, first)
+        startBlock()
+        val wide = builder.convert(MirOp.ZEXT, count, MirType.I64)
+        val elements = builder.binary(MirOp.MUL, wide, builder.const(MirType.I64, layout.elementSize.toLong()))
+        val padding = layout.instanceSize + ObjectLayout.ALIGNMENT - 1L
+        val padded = builder.binary(MirOp.ADD, elements, builder.const(MirType.I64, padding))
+        val size = builder.binary(MirOp.AND, padded, builder.const(MirType.I64, -ObjectLayout.ALIGNMENT.toLong()))
+        val top = reserve(first + 1, first + 2) { builder.index(it, size, 1) }
+        storeType(top, type)
+        builder.store(builder.offset(top, ArrayType.LENGTH_OFFSET), count, COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.LENGTH))
+        builder.ret(top)
+        startBlock()
+        builder.branch(builder.compare(IntPredicate.SLT, count, builder.const(MirType.I32, 0)), first + 3, first + 4)
+        startBlock()
+        builder.call(failure, MirType.VOID)
+        builder.unreachable()
+        startBlock()
+        builder.ret(builder.call(runtime.allocate, MirType.REF, type, count))
     }
 
-    fun storeReference(holder: Int, offset: Int, value: Int) {
-        initializeReference(holder, offset, value)
-        val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE)
+    fun arrayLength(array: Int): Int =
+        builder.load(MirType.I32, builder.offset(array, ArrayType.LENGTH_OFFSET), COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.LENGTH))
+
+    fun typeInfo(reference: Int): Int =
+        builder.toPointer(builder.load(MirType.I32, reference, COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.TYPE)))
+
+    fun exception(): Int = builder.load(MirType.REF, builder.offset(builder.thread(), EXCEPTION_OFFSET), POINTER_SIZE)
+
+    fun loadReference(holder: Int, offset: Int): Int = load(builder.offset(holder, offset), Representation.REFERENCE, 0)
+
+    fun initializeReference(holder: Int, offset: Int, value: Int) =
+        initialize(builder.offset(holder, offset), Representation.REFERENCE, value, 0)
+
+    fun storeReference(holder: Int, offset: Int, value: Int) =
+        store(holder, builder.offset(holder, offset), Representation.REFERENCE, value, 0)
+
+    fun load(address: Int, representation: Representation, aliasGroup: Int, isVolatile: Boolean = false): Int {
+        val flags = AliasGroup.mask(aliasGroup) or volatility(isVolatile)
+        if (representation.isReference) return builder.decode(builder.load(MirType.I32, address, COMPRESSED_SIZE, flags))
+        return builder.load(representation.type, address, representation.size, flags)
+    }
+
+    fun initialize(address: Int, representation: Representation, value: Int, aliasGroup: Int, isVolatile: Boolean = false) {
+        val stored = if (representation.isReference) builder.encode(value) else value
+        builder.store(address, stored, representation.size, AliasGroup.mask(aliasGroup) or volatility(isVolatile))
+    }
+
+    fun store(holder: Int, address: Int, representation: Representation, value: Int, aliasGroup: Int, isVolatile: Boolean = false) {
+        initialize(address, representation, value, aliasGroup, isVolatile)
+        if (representation.isReference) remember(holder)
+    }
+
+    fun remember(holder: Int) {
+        val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.STATE))
         val unlogged = builder.binary(MirOp.AND, state, builder.const(MirType.I32, UNLOGGED))
         val logging = builder.nextBlock
         builder.branch(builder.compare(IntPredicate.EQ, unlogged, builder.const(MirType.I32, 0)), logging + 1, logging)
@@ -58,6 +99,24 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         startBlock()
     }
 
+    private inline fun reserve(fast: Int, slow: Int, end: (Int) -> Int): Int {
+        val flags = AliasGroup.mask(AliasGroup.THREAD)
+        val thread = builder.thread()
+        val top = builder.load(MirType.REF, thread, POINTER_SIZE, flags)
+        val limit = builder.load(MirType.REF, builder.offset(thread, LIMIT_OFFSET), POINTER_SIZE, flags)
+        val next = end(top)
+        builder.branch(builder.compare(IntPredicate.ULE, next, limit), fast, slow)
+        startBlock()
+        builder.store(thread, next, POINTER_SIZE, flags)
+        return top
+    }
+
+    private fun volatility(isVolatile: Boolean): Int = if (isVolatile) MemoryFlag.VOLATILE.mask else 0
+
+    private fun storeType(address: Int, type: Int) {
+        builder.store(address, builder.addressBits(type), ObjectLayout.ALIGNMENT, AliasGroup.mask(AliasGroup.TYPE))
+    }
+
     private companion object {
         const val POINTER_SIZE = 8
         const val COMPRESSED_SIZE = 4
@@ -65,5 +124,6 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         const val EXCEPTION_OFFSET = 24
         const val STATE_OFFSET = 4
         const val UNLOGGED = 2L
+        const val MAXIMUM_INLINE_BYTES = 65536L
     }
 }

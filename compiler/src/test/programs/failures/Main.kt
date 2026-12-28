@@ -1,10 +1,13 @@
 package failures
 
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.vectorOf
+
 lateinit var missing: String
 
-fun local() {
-    class Inside
-    println(Inside().hashCode() == 0)
+@OptIn(ExperimentalForeignApi::class)
+fun vector() {
+    println(vectorOf(1, 2, 3, 4))
 }
 
 fun box(value: Int): Any? = if (value == 0) null else Box(value)

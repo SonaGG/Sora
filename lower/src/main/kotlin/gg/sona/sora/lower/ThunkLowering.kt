@@ -1,0 +1,41 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.MirType
+
+internal class ThunkLowering(context: LoweringContext, private val function: FunctionLowering, private val calls: CallLowering) {
+    private val program = context.program
+    private val builder = context.builder
+    private val heap = context.heap
+    private val flow = context.flow
+
+    fun bridge(callee: Int, signature: Signature, actual: Signature) {
+        flow.start()
+        val arguments = IntArray(signature.parameters.size) {
+            function.coerce(builder.parameter(it), signature.parameters[it], actual.parameters[it])
+        }
+        val value = calls.invoke(callee, actual, arguments)
+        if (flow.isReachable) function.returnValue(function.coerce(value, actual.result, signature.result))
+    }
+
+    fun describe() {
+        flow.start()
+        val getter = program.dispatch.selector(program.known.throwableMessage)
+        val message = calls.invoke(getter.index, getter.signature, intArrayOf(builder.parameter(0)))
+        function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
+    }
+
+    fun main(main: Declaration, isStressed: Boolean) {
+        flow.start()
+        if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
+        val onFailure = if (program.runtime.throwsExceptions) flow.join() else null
+        flow.handler = onFailure
+        calls.invoke(program.function(main), program.signature(main), IntArray(0))
+        flow.handler = null
+        function.returnValue(Flow.NONE)
+        if (onFailure == null) return
+        flow.place(onFailure)
+        val toString = program.dispatch.selector(program.known.toString)
+        val text = calls.invoke(toString.index, toString.signature, intArrayOf(heap.exception()))
+        flow.fail(program.runtime.reportUncaught, text)
+    }
+}
