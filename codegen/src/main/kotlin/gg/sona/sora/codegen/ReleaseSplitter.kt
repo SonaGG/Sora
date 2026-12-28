@@ -7,10 +7,10 @@ import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.RelocationKind
 
-internal class ReleaseSplitter(private val module: MirModule) {
+internal class ReleaseSplitter(private val module: MirModule, largestUnit: Int) {
     private val names = LinkNames(module)
     private val calls = CallGraph(module)
-    private val partition = ProgramPartition(module, names, calls)
+    private val partition = ProgramPartition(module, names, calls, largestUnit)
     private val functionUnits = partition.functionUnits
     private val globalUnits = partition.globalUnits
     private val sharedFunctions = BooleanArray(module.functions.size)

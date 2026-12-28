@@ -77,14 +77,14 @@ class IncrementalBuildTest {
     }
 
     @Test
-    fun releaseEditsRebuildOnlyTheProgram() {
+    fun releaseEditsRebuildTheProgramAndItsCallers() {
         for (target in TARGETS) {
-            val compiler = Compiler.fromSystemProperties(ObjectCache(directory.resolve("cache-$target")), smallestSplit = 0)
+            val compiler = divided(ObjectCache(directory.resolve("cache-$target")))
             val all = build(compiler, "original", target, OptimizationLevel.RELEASE).second.compiledUnits
-            assertTrue(all.size > 3, "$all")
+            assertTrue(all.size > 40, "${all.size}")
             for (edit in EDITS) {
                 val rebuilt = build(compiler, edit, target, OptimizationLevel.RELEASE).second.compiledUnits
-                assertEquals(1, rebuilt.size, "$target, $edit, $rebuilt of $all")
+                assertTrue("$UNIT/Failures.kt" in rebuilt && rebuilt.size <= RELEASE_LIMITS.getValue(edit), "$target, $edit, $rebuilt")
             }
         }
     }
@@ -92,8 +92,8 @@ class IncrementalBuildTest {
     @Test
     fun dividedReleaseBuildsMatchCleanBuilds() {
         for (target in TARGETS) {
-            val clean = Compiler.fromSystemProperties(smallestSplit = 0)
-            val compiler = Compiler.fromSystemProperties(ObjectCache(store), smallestSplit = 0)
+            val clean = divided()
+            val compiler = divided(ObjectCache(store))
             for (edit in listOf("original") + EDITS) {
                 val expected = build(clean, edit, target, OptimizationLevel.RELEASE).first.readBytes()
                 assertContentEquals(expected, build(compiler, edit, target, OptimizationLevel.RELEASE).first.readBytes(), "$target, $edit")
@@ -183,6 +183,8 @@ class IncrementalBuildTest {
         assertEquals(listOf("aa1", "cc3", "dd4"), entries().map { it.fileName.toString() }.sorted())
     }
 
+    private fun divided(cache: ObjectCache? = null) = Compiler.fromSystemProperties(cache, smallestSplit = 0, largestUnit = 150)
+
     private fun entries(): List<Path> = Files.walk(store).use { files -> files.filter { it.isRegularFile() }.toList() }
 
     private fun klibs(edit: String, target: Target): List<Path> =
@@ -202,6 +204,7 @@ class IncrementalBuildTest {
     private companion object {
         const val UNIT = "programs/edits"
         val EDITS = listOf("body", "text", "addition")
+        val RELEASE_LIMITS = mapOf("body" to 2, "text" to 2, "addition" to 3)
         val TARGETS = listOf(Target.WINDOWS_X64, Target.LINUX_X64)
         val LEVELS = listOf(OptimizationLevel.DEBUG, OptimizationLevel.RELEASE)
         val STANDARD_LIBRARY: Path = Path.of(System.getProperty("sora.test.stdlib"))

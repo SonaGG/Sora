@@ -64,7 +64,7 @@ internal class UnitImports(private val module: MirModule, private val partition:
     }
 
     private companion object {
-        const val LARGEST_IMPORT = 150
+        const val LARGEST_IMPORT = 80
         const val LARGEST_COPY = 24
         const val LARGEST_FORCED = 2_000
         const val LARGEST_DATA = 1_024

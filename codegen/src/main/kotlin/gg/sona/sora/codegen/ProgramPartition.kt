@@ -6,7 +6,12 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.RelocationKind
 import java.util.TreeMap
 
-internal class ProgramPartition(private val module: MirModule, private val names: LinkNames, private val calls: CallGraph) {
+internal class ProgramPartition(
+    private val module: MirModule,
+    private val names: LinkNames,
+    private val calls: CallGraph,
+    private val largestUnit: Int,
+) {
     val keys = ArrayList<String>()
     val functionUnits = IntArray(module.functions.size) { NONE }
     val globalUnits = IntArray(module.globals.size) { NONE }
@@ -23,14 +28,14 @@ internal class ProgramPartition(private val module: MirModule, private val names
         }
         val files = groups.keys.sorted().flatMap { divided(UnitGroup(it, groups.getValue(it), weight(groups.getValue(it)))) }
         val (foreign, others) = files.partition { it.key == FOREIGN }
-        for (unit in GroupPacking(LARGEST_UNIT).pack(others) + foreign.map(::listOf)) {
+        for (unit in GroupPacking(largestUnit).pack(others) + foreign.map(::listOf)) {
             keys.add(unit.first().key)
             for (group in unit) for (position in 0..<group.members.size) functionUnits[group.members[position]] = keys.lastIndex
         }
     }
 
     private fun divided(group: UnitGroup): List<UnitGroup> {
-        if (group.weight <= LARGEST_UNIT || group.key == FOREIGN) return listOf(group)
+        if (group.weight <= largestUnit || group.key == FOREIGN) return listOf(group)
         val parts = TreeMap<String, IntBuffer>()
         for (position in 0..<group.members.size) {
             val function = group.members[position]
@@ -92,7 +97,6 @@ internal class ProgramPartition(private val module: MirModule, private val names
         private const val DATA = "~static"
         private const val SHARED = "~shared:"
         private const val SHARED_BUCKETS = 8
-        private const val LARGEST_UNIT = 12_000
         private const val LARGEST_PRIVATE = 200
     }
 }

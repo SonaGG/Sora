@@ -20,6 +20,7 @@ class UnitPlan internal constructor(
 
     companion object {
         const val SMALLEST_SPLIT = 24_000L
+        const val LARGEST_UNIT = 8_000
 
         fun single(module: MirModule): UnitPlan {
             val functions = module.functions
@@ -38,9 +39,9 @@ class UnitPlan internal constructor(
 
         fun split(module: MirModule): UnitPlan = UnitSplitter(module).split()
 
-        fun optimized(module: MirModule, smallestSplit: Long): UnitPlan {
+        fun optimized(module: MirModule, smallestSplit: Long = SMALLEST_SPLIT, largestUnit: Int = LARGEST_UNIT): UnitPlan {
             val weight = module.functions.sumOf { it.heads.size.toLong() }
-            return if (weight >= smallestSplit) ReleaseSplitter(module).split() else single(module)
+            return if (weight >= smallestSplit) ReleaseSplitter(module, largestUnit).split() else single(module)
         }
     }
 }
