@@ -8,7 +8,12 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
 
-class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false, internal val checksCasts: Boolean = false) {
+class ProgramLowering(
+    private val libraries: List<Library>,
+    private val collectsAlways: Boolean = false,
+    internal val checksCasts: Boolean = false,
+    internal val checksAssertions: Boolean = false,
+) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val resolver = Resolver(libraries)

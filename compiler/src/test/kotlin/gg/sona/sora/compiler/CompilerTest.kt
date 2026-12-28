@@ -131,6 +131,15 @@ class CompilerTest {
     )
 
     @Test
+    fun assertionsAreCheckedOnRequest() {
+        val executable = directory.resolve("asserts.exe")
+        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE)
+        assertEquals("evaluated 0\r\n", run(executable).second)
+        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE, checksAssertions = true)
+        assertContains(run(executable).second, "kotlin.AssertionError: evaluated 1")
+    }
+
+    @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
         println("hello world: $size bytes")

@@ -41,7 +41,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private fun builtin(node: Int): Int? {
         val name = context.source.name(context.symbol(node))
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
-        return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, 0) else null
+        return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, if (program.checksAssertions) 1 else 0) else null
     }
 
     private fun special(node: Int, callee: Declaration): Int? {

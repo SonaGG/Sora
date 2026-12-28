@@ -11,11 +11,18 @@ import gg.sona.sora.lower.ProgramLowering
 import java.nio.file.Path
 
 class Compiler(private val codegen: NativeCodegen, private val linker: WindowsLinker) {
-    fun compile(klibs: List<Path>, entry: String, output: Path, level: OptimizationLevel, collectsAlways: Boolean = false) {
+    fun compile(
+        klibs: List<Path>,
+        entry: String,
+        output: Path,
+        level: OptimizationLevel,
+        collectsAlways: Boolean = false,
+        checksAssertions: Boolean = false,
+    ) {
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
-            val module = ProgramLowering(opened.map(::Library), collectsAlways, checksCasts = level == OptimizationLevel.DEBUG).lower(entry)
+            val module = ProgramLowering(opened.map(::Library), collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions).lower(entry)
             linker.link(listOf(codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level))), output)
         } finally {
             opened.forEach(Klib::close)

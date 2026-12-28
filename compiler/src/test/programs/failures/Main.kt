@@ -51,3 +51,10 @@ fun castsGenerically() {
     check(listOf("three", "one").sortedWith(::compareLengths).first() == "one")
     println(forged<String>(Box(1)).length)
 }
+
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+fun asserts() {
+    var evaluations = 0
+    assert(++evaluations == 0) { "evaluated $evaluations" }
+    println("evaluated $evaluations")
+}

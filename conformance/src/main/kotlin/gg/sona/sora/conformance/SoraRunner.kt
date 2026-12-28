@@ -27,7 +27,7 @@ class SoraRunner(
         try {
             val name = test.test.id.replace(Regex("[^A-Za-z0-9]"), "_").takeLast(MAX_NAME) + "_" + test.test.id.hashCode().toHexString()
             val executable = directory.resolve("$name.exe")
-            compiler.compile(executable, test.entry, test.klibs + listOf(standardLibrary))?.let { return it }
+            compiler.compile(executable, test.entry, test.test.checksAssertions, test.klibs + listOf(standardLibrary))?.let { return it }
             return execute(executable, directory.resolve("$name.txt"))
         } finally {
             idle.add(compiler)
