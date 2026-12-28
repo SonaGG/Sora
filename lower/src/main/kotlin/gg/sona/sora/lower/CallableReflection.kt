@@ -1,12 +1,18 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.FunctionInterfaceBuilder
 import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
 internal class CallableReflection(private val context: LoweringContext) {
     private val program = context.program
     private val tree = context.tree
+    private val unitType by lazy {
+        val constructor = program.resolver.classNamed("kotlin", "Unit").members.first { it.kind == NodeKind.CONSTRUCTOR }
+        ReflectedType(constructor.scope, constructor[Slot.TYPE], constructor)
+    }
 
     fun ofFunction(node: Int, boundCount: Int): Reflection? {
         val target = tree[node, Slot.REFLECTION_TARGET]
@@ -38,7 +44,9 @@ internal class CallableReflection(private val context: LoweringContext) {
     private fun create(boundCount: Int, invoke: Int, name: String, identity: List<Any>): Reflection {
         val function = context.scope.declare(tree, invoke)
         val shape = listOf(function.isSuspend, function.parameters.size, boundCount)
-        return Reflection(identity + shape, boundCount, name, ReflectedType(context.scope, tree[invoke, Slot.TYPE], context.container))
+        val type = tree[invoke, Slot.TYPE]
+        val returned = if (type == FunctionInterfaceBuilder.UNIT_TYPE) unitType else ReflectedType(context.scope, type, context.container)
+        return Reflection(identity + shape, boundCount, name, returned)
     }
 
     private companion object {

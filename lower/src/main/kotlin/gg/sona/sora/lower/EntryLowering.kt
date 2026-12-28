@@ -50,7 +50,7 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
 
     private fun parameters(declaration: Declaration, signature: Signature, first: Int) {
         declaration.parameters.forEachIndexed { index, parameter ->
-            function.bind(declaration.tree[parameter, Slot.SYMBOL], builder.parameter(index + first), signature.parameters[index + first])
+            locals.bind(declaration, parameter, builder.parameter(index + first), signature.parameters[index + first])
         }
     }
 

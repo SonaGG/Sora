@@ -23,12 +23,13 @@ internal class InlineLambda(
         val values = bound + arguments
         function.parameters.forEachIndexed { index, parameter ->
             val representation = context.program.types.ofParameter(function, parameter)
-            owner.bind(function.tree[parameter, Slot.SYMBOL], values[index], representation)
+            owner.locals.bind(function, parameter, values[index], representation)
         }
         return owner.lowerInline(function, result)
     }
 
     fun returnedReference(): ReturnedReference? {
+        if (function[Slot.BODY] == IrTree.NONE) return null
         val tree = context.tree
         val returned = returned(tree, context.statements(function)) ?: return null
         return ReturnedReference(owner, context, returned).takeIf { isLambda(tree, returned) }

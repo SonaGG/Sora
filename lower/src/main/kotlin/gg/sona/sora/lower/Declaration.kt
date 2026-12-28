@@ -38,7 +38,7 @@ class Declaration internal constructor(
         }
     }
 
-    val simpleName: String get() = source.string(this[Slot.NAME])
+    val simpleName: String get() = if (this[Slot.NAME] == IrTree.NONE) UNNAMED else source.string(this[Slot.NAME])
 
     val uniqueName: String get() = if (isLocal) "$name#$node" else name
 
@@ -124,6 +124,7 @@ class Declaration internal constructor(
     private fun child(node: Int) = Declaration(scope, tree, node, this, syntheticName = syntheticName)
 
     private companion object {
+        const val UNNAMED = "<no name provided>"
         val GENERIC = setOf(NodeKind.CLASS, NodeKind.FUNCTION, NodeKind.CONSTRUCTOR)
     }
 }

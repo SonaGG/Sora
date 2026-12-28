@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ParameterFlags
 import gg.sona.sora.klib.Slot
 
 internal class LocalTable(private val context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
@@ -13,6 +14,13 @@ internal class LocalTable(private val context: LoweringContext, private val func
 
     fun bind(symbol: Int, value: Int, representation: Representation) {
         locals[symbol] = Local(value, isMutable = false, representation, program.sharedVariables.contains(source, symbol))
+    }
+
+    fun bind(owner: Declaration, parameter: Int, value: Int, representation: Representation) {
+        val symbol = owner.tree[parameter, Slot.SYMBOL]
+        if (!ParameterFlags(owner.tree[parameter, Slot.FLAGS]).isAssignable) return bind(symbol, value, representation)
+        program.sharedVariables.prepare(owner)
+        declare(symbol, value, isMutable = true, representation)
     }
 
     fun bind(symbol: Int, lambda: InlineLambda) {
@@ -62,7 +70,7 @@ internal class LocalTable(private val context: LoweringContext, private val func
         var instance = self
         while (owner != null && !program.types.isUnboxed(owner)) {
             val shape = program.shapes.of(owner)
-            shape.find(symbol)?.let { return Local(members.load(instance, it), isMutable = false, it.representation) }
+            shape.find(symbol)?.let { return Local(members.load(instance, it), isMutable = false, it.representation, program.sharedVariables.contains(source, symbol)) }
             val outer = shape.outer ?: return null
             instance = members.load(instance, outer)
             owner = owner.owner

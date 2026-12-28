@@ -79,7 +79,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         return InlineArgument(parameter, value, representation).takeIf { flow.isReachable }
     }
 
-    private fun lambda(node: Int): InlineLambda? {
+    fun lambda(node: Int): InlineLambda? {
         val expression = withoutCasts(node)
         if (!InlineLambda.isLambda(tree, expression)) return passedLambda(expression)
         val bound = function.references.bound(expression) ?: IntArray(0)

@@ -23,6 +23,7 @@ class FunctionInterfaceBuilder {
 
     companion object {
         const val ANY_TYPE = -2
+        const val UNIT_TYPE = -3
         private val ABSTRACT = Modality.ABSTRACT.ordinal shl 4
     }
 }
