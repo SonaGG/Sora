@@ -14,6 +14,8 @@ internal class Schema(
 
     fun rule(field: Int): Int = if (field < rules.size) rules[field] else Action.UNKNOWN
 
+    fun rules(): List<Int> = rules.filter { it != Action.UNKNOWN }
+
     fun check(seen: Long) {
         if (seen and required != required) {
             throw MalformedKlibException("$message lacks required field ${(required and seen.inv()).countTrailingZeroBits()}")

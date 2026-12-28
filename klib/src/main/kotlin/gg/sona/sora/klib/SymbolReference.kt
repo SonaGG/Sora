@@ -6,10 +6,12 @@ value class SymbolReference(val code: Int) {
 
     val kind: SymbolKind get() = SymbolKind.entries[code and KIND_MASK]
 
-    internal companion object {
-        const val KIND_BITS = 8
-        const val KIND_MASK = 0xFF
-        const val MAX_SIGNATURE = 0xFFFFFFL
-        val KIND_COUNT = SymbolKind.entries.size
+    companion object {
+        internal const val KIND_BITS = 8
+        internal const val KIND_MASK = 0xFF
+        internal const val MAX_SIGNATURE = 0xFFFFFFL
+        internal val KIND_COUNT = SymbolKind.entries.size
+
+        fun of(kind: SymbolKind, signature: Int): SymbolReference = SymbolReference(signature shl KIND_BITS or kind.ordinal)
     }
 }
