@@ -1,0 +1,33 @@
+package flint.link
+
+import flint.codegen.NativeCodegen
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.extension
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.writeBytes
+
+class WindowsLinker(
+    private val codegen: NativeCodegen,
+    private val runtimeDirectory: Path,
+    private val sysroot: Path,
+) {
+    fun link(objects: List<ByteArray>, output: Path) {
+        val inputs = objects.map { contents -> Files.createTempFile("flint", ".o").apply { writeBytes(contents) } }
+        try {
+            val runtime = runtimeDirectory.listDirectoryEntries().filter { it.extension == "o" }.sorted()
+            codegen.link(arguments(output, inputs + runtime))
+        } finally {
+            inputs.forEach(Path::deleteIfExists)
+        }
+    }
+
+    private fun arguments(output: Path, inputs: List<Path>): List<String> = buildList {
+        addAll(listOf("ld.lld", "-m", "i386pep", "-o", output.toString()))
+        addAll(listOf("--entry=flint_start", "--subsystem=console", "--image-base=0x10000000"))
+        addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--strip-all", "--no-insert-timestamp"))
+        inputs.mapTo(this, Path::toString)
+        addAll(listOf("-L", sysroot.resolve("x86_64-w64-mingw32/lib").toString(), "-lkernel32"))
+    }
+}

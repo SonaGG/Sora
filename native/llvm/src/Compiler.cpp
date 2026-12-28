@@ -1,6 +1,4 @@
-#include <cstdlib>
-#include <cstring>
-
+#include "Artifact.h"
 #include "Format.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
@@ -13,14 +11,6 @@
 namespace flint {
 
 namespace {
-
-void publish(FlintArtifact& artifact, llvm::StringRef contents, bool failed) {
-    artifact.data = static_cast<uint8_t*>(std::malloc(contents.size() + 1));
-    std::memcpy(artifact.data, contents.data(), contents.size());
-    artifact.data[contents.size()] = 0;
-    artifact.size = contents.size();
-    artifact.failed = failed;
-}
 
 std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind kind, llvm::SmallVectorImpl<char>& output) {
     llvm::raw_svector_ostream stream(output);
@@ -75,9 +65,4 @@ void flint_compile_bitcode(const uint8_t* bitcode, uint64_t size, const FlintOpt
         error = llvm::toString(module.takeError());
         return std::unique_ptr<llvm::Module>();
     });
-}
-
-void flint_release(FlintArtifact* artifact) {
-    std::free(artifact->data);
-    artifact->data = nullptr;
 }

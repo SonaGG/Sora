@@ -14,6 +14,10 @@ class NativeCodegen(directory: Path) {
     private val symbols = SymbolLookup.libraryLookup(directory.resolve(System.mapLibraryName("flint_llvm")), Arena.global())
     private val compile = compileFunction("flint_compile")
     private val compileBitcode = compileFunction("flint_compile_bitcode")
+    private val link = bind(
+        "flint_link",
+        FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS),
+    )
     private val release = bind("flint_release", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS))
 
     fun compile(module: MirModule, options: CompileOptions): ByteArray = Arena.ofConfined().use { arena ->
@@ -24,9 +28,24 @@ class NativeCodegen(directory: Path) {
         invoke(compileBitcode, arena.allocateFrom(ValueLayout.JAVA_BYTE, *bitcode), options, arena)
     }
 
-    private fun invoke(function: MethodHandle, input: MemorySegment, options: CompileOptions, arena: Arena): ByteArray {
+    fun link(arguments: List<String>) {
+        Arena.ofConfined().use { arena ->
+            val pointers = arena.allocate(ValueLayout.ADDRESS, arguments.size.toLong())
+            arguments.forEachIndexed { index, argument ->
+                pointers.setAtIndex(ValueLayout.ADDRESS, index.toLong(), arena.allocateFrom(argument))
+            }
+            collect(arena) { artifact -> link.invokeExact(pointers, arguments.size, artifact) as Unit }
+        }
+    }
+
+    private fun invoke(function: MethodHandle, input: MemorySegment, options: CompileOptions, arena: Arena): ByteArray =
+        collect(arena) { artifact ->
+            function.invokeExact(input, input.byteSize(), nativeOptions(options, arena), artifact) as Unit
+        }
+
+    private inline fun collect(arena: Arena, call: (MemorySegment) -> Unit): ByteArray {
         val artifact = arena.allocate(ARTIFACT_SIZE, ValueLayout.ADDRESS.byteAlignment())
-        function.invokeExact(input, input.byteSize(), nativeOptions(options, arena), artifact) as Unit
+        call(artifact)
         try {
             val size = artifact.get(ValueLayout.JAVA_LONG, ARTIFACT_LENGTH)
             val bytes = artifact.get(ValueLayout.ADDRESS, 0).reinterpret(size).toArray(ValueLayout.JAVA_BYTE)
