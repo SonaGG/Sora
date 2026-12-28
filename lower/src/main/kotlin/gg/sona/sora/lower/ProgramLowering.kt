@@ -191,7 +191,7 @@ class ProgramLowering(
             else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
             else if (!runtimeCalls.export(symbol) && symbol != STRING_TYPE) throwers.export(symbol)
         }
-        declare(name, signature, 0)
+        declare(name, signature, RuntimeFunctions.flags(name))
     }
 
     private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {

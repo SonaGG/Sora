@@ -127,6 +127,11 @@ class MirBuilder(private val function: MirFunction) {
 
     fun type(value: Int): MirType = function.type(value)
 
+    fun constantOf(value: Int): Long? {
+        if (function.op(value) != MirOp.CONST) return null
+        return function.first[value].toLong() and UInt.MAX_VALUE.toLong() or (function.second[value].toLong() shl Int.SIZE_BITS)
+    }
+
     val nextBlock: Int get() = function.blockStarts.size
 
     fun suspend(): Int = function.append(MirOp.SUSPEND, MirType.REF, 0, 0, 0, 0)

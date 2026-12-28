@@ -89,10 +89,14 @@ internal class Dispatch(private val program: ProgramLowering) {
 
     private fun isTiny(index: Int, depth: Int): Boolean {
         val function = program.module.functions[index]
-        if (function.blockStarts.size != 1 || function.heads.size > TINY_SIZE) return false
-        return (0 until function.heads.size).all {
-            !function.op(it).isCall || function.op(it) == MirOp.CALL && depth > 0 && isTiny(function.first[it], depth - 1)
-        }
+        if (function.isDeclaration || function.blockStarts.size > TINY_BLOCKS || function.heads.size > TINY_SIZE) return false
+        return (0 until function.heads.size).all { !function.op(it).isCall || isTinyCall(function, it, depth) }
+    }
+
+    private fun isTinyCall(function: MirFunction, call: Int, depth: Int): Boolean {
+        if (function.op(call) != MirOp.CALL) return false
+        val callee = function.first[call]
+        return program.module.functions[callee].flags and FunctionFlag.NO_RETURN.mask != 0 || depth > 0 && isTiny(callee, depth - 1)
     }
 
     private fun emitComparisons(selector: Selector) {
@@ -132,6 +136,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private companion object {
         const val MAXIMUM_COMPARED = 4
         const val TINY_SIZE = 24
+        const val TINY_BLOCKS = 3
         const val MAXIMUM_DEPTH = 2
     }
 }

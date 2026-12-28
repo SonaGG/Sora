@@ -2,9 +2,11 @@
 
 #include "Conversions.h"
 #include "FrameTables.h"
+#include "InlineCredits.h"
 #include "LengthHoisting.h"
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
+#include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -51,6 +53,8 @@ std::string verify(llvm::Module& module) {
 
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
     if (auto message = verify(module); !message.empty()) return message;
+    expandRuntimeCalls(module);
+    if (level != 0) creditCheapCalls(module);
     llvm::LoopAnalysisManager loops;
     llvm::FunctionAnalysisManager functions;
     llvm::CGSCCAnalysisManager components;

@@ -80,12 +80,15 @@ internal class IntrinsicLowering(context: LoweringContext) {
 
     private fun divide(left: Int, right: Int, isRemainder: Boolean): Int {
         val type = builder.type(left)
+        val op = if (isRemainder) MirOp.SREM else MirOp.SDIV
+        val constant = builder.constantOf(right)
+        if (constant != null && constant != 0L && constant != -1L) return builder.binary(op, left, right)
         val isZero = flow.split(builder.compare(IntPredicate.EQ, right, zero(right)))
         flow.fail(program.throwers.of("ArithmeticException"))
         flow.enterFalse(isZero)
         val isNegation = builder.compare(IntPredicate.EQ, right, builder.const(type, -1))
         val divisor = builder.select(isNegation, builder.const(type, 1), right)
-        val quotient = builder.binary(if (isRemainder) MirOp.SREM else MirOp.SDIV, left, divisor)
+        val quotient = builder.binary(op, left, divisor)
         return if (isRemainder) quotient else builder.select(isNegation, builder.binary(MirOp.SUB, zero(left), left), quotient)
     }
 
