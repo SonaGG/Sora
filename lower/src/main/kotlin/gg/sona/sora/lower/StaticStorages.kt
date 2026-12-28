@@ -10,6 +10,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private val classes = HashMap<Declaration, StaticStorage>()
     private val objects = HashMap<Declaration, StaticStorage>()
     private val locals = HashMap<SourceFile, StaticStorage>()
+    private val purity = Purity(program)
     private val enums = HashMap<Declaration, EnumStorage>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
@@ -43,7 +44,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val initializer = if (pending.isEmpty()) null else program.initializer(name, scope) { flag ->
             initializers.fields(flag, owner, fields.filter { it in pending })
         }
-        return StaticStorage(global, shape, initializer)
+        return StaticStorage(global, shape, initializer, isDeferred = owner == null && pending.all(purity::ofInitializer))
     }
 
     fun eagerInitializer(source: SourceFile): Int {

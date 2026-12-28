@@ -45,8 +45,10 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         return holder(storage)
     }
 
-    fun holder(storage: StaticStorage): Int =
-        if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
+    fun holder(storage: StaticStorage): Int {
+        if (storage.isDeferred) storage.initializer?.let(::ensure)
+        return if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
+    }
 
     private fun ensureOwner(owner: Declaration) {
         val storage = if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer

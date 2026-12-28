@@ -41,7 +41,7 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
     fun statics(declaration: Declaration) {
         if (declaration.isLocal || declaration.isSynthetic || declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) return
         val storage = declaration.owner?.let(program.storages::of) ?: program.storages.of(source)
-        storage.initializer?.let(members::ensure)
+        if (!storage.isDeferred) storage.initializer?.let(members::ensure)
     }
 
     fun captures(captures: List<Capture>, first: Int) {

@@ -77,6 +77,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun initialization() = checkRecorded("initialization")
 
     @Test
+    fun deferral() = checkRecorded("deferral")
+
+    @Test
     fun associations() = checkRecorded("associations")
 
     @Test
