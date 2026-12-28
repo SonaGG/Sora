@@ -43,6 +43,10 @@ class MirFunction(
         locations = body.locations
     }
 
+    fun redirect(call: Int, callee: Int) {
+        first[call] = callee
+    }
+
     fun trace(table: SourceTable) {
         sources = table
         locations = IntBuffer(64)

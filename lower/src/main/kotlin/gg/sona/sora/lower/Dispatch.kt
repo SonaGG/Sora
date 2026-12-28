@@ -1,6 +1,7 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.mir.FunctionFlag
+import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MemoryFlag
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
@@ -10,6 +11,8 @@ internal class Dispatch(private val program: ProgramLowering) {
     private val classes = ArrayList<ClassInfo>()
     private val selectors = LinkedHashMap<Declaration, Selector>()
     private var acceptsUnsuspending = false
+
+    val all: Collection<Selector> get() = selectors.values
 
     fun selector(function: Declaration): Selector = selectors[function] ?: run {
         val signature = program.signature(function)
@@ -37,7 +40,7 @@ internal class Dispatch(private val program: ProgramLowering) {
             when (selector.targets.values.distinct().size) {
                 0 -> emitUnreachable(selector)
                 1 -> emitDirect(selector)
-                else -> emitTable(selector)
+                else -> if (isTiny(selector)) emitComparisons(selector) else emitTable(selector)
             }
         }
     }
@@ -78,6 +81,32 @@ internal class Dispatch(private val program: ProgramLowering) {
         finish(builder, selector, builder.call(selector.targets.values.first(), selector.signature.result.type, *arguments))
     }
 
+    private fun isTiny(selector: Selector): Boolean {
+        if (program.checksCasts || selector.targets.size > MAXIMUM_COMPARED) return false
+        return selector.targets.values.all { index ->
+            val function = program.module.functions[index]
+            function.blockStarts.size == 1 && function.heads.size <= TINY_SIZE && (0 until function.heads.size).none { function.op(it).isCall }
+        }
+    }
+
+    private fun emitComparisons(selector: Selector) {
+        val builder = MirBuilder(selector.thunk)
+        val heap = HeapEmitter(builder, program.runtime)
+        heap.startBlock()
+        val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
+        val type = heap.typeInfo(arguments[0])
+        val entries = selector.targets.entries.toList()
+        entries.forEachIndexed { index, (candidate, function) ->
+            if (index < entries.lastIndex) {
+                val matches = builder.compare(IntPredicate.EQ, type, builder.globalAddress(candidate.typeInfo))
+                builder.branch(matches, builder.nextBlock, builder.nextBlock + 1)
+                heap.startBlock()
+            }
+            finish(builder, selector, builder.call(function, selector.signature.result.type, *arguments))
+            if (index < entries.lastIndex) heap.startBlock()
+        }
+    }
+
     private fun emitTable(selector: Selector) {
         val slot = generateSequence(0) { it + 1 }.first { slot -> selector.targets.keys.all { it.isFree(slot) } }
         selector.targets.forEach { (type, function) -> type.setMethod(slot, function) }
@@ -92,5 +121,10 @@ internal class Dispatch(private val program: ProgramLowering) {
 
     private fun finish(builder: MirBuilder, selector: Selector, value: Int) {
         if (selector.signature.result.type == MirType.VOID) builder.ret() else builder.ret(value)
+    }
+
+    private companion object {
+        const val MAXIMUM_COMPARED = 4
+        const val TINY_SIZE = 24
     }
 }

@@ -72,6 +72,7 @@ class ProgramLowering(
         statics.complete()
         threadStorages.complete()
         classes.complete()
+        if (!checksCasts) TypeFlow(module, runtime.allocate, dispatch.all).run()
         return module
     }
 

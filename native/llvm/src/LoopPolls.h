@@ -26,7 +26,8 @@ private:
         llvm::BasicBlock* header;
         llvm::BasicBlock* preheader;
         llvm::BasicBlock* exit;
-        llvm::APInt step;
+        llvm::Value* step;
+        bool isIncreasing;
         llvm::CmpInst::Predicate continues;
     };
 
