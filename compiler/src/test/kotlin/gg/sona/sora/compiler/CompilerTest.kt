@@ -50,6 +50,27 @@ class CompilerTest {
     }
 
     @Test
+    fun classes() = checkRecorded("classes")
+
+    @Test
+    fun inheritance() = checkRecorded("inheritance")
+
+    @Test
+    fun objects() = checkRecorded("objects")
+
+    @Test
+    fun defaults() = checkRecorded("defaults")
+
+    @Test
+    fun uncaughtFailuresAreReported() {
+        checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
+        checkFailure("castsNull", "kotlin.NullPointerException")
+        checkFailure("readsTooEarly", "kotlin.UninitializedPropertyAccessException: lateinit property missing has not been initialized")
+        checkFailure("comparesNumbers", "kotlin.IllegalStateException: true false -262144")
+        checkFailure("throws", "kotlin.IllegalStateException: state 3")
+    }
+
+    @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
         println("hello world: $size bytes")
@@ -65,11 +86,18 @@ class CompilerTest {
 
     @Test
     fun unsupportedCodeIsRejected() {
-        val constructor = assertFailsWith<UnsupportedFeatureException> { compile("failures/constructs", OptimizationLevel.DEBUG) }
-        assertContains(constructor.message.orEmpty(), "CONSTRUCTOR_CALL")
-        val initializer = assertFailsWith<UnsupportedFeatureException> { compile("initialized/main", OptimizationLevel.DEBUG) }
-        assertContains(initializer.message.orEmpty(), "initialization")
+        val local = assertFailsWith<UnsupportedFeatureException> { compile("failures/local", OptimizationLevel.DEBUG) }
+        assertContains(local.message.orEmpty(), "Local CLASS")
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
+    }
+
+    private fun checkRecorded(name: String) =
+        check(name, *checkNotNull(javaClass.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
+
+    private fun checkFailure(name: String, message: String) {
+        val (code, output) = run(compile("failures/$name", OptimizationLevel.RELEASE))
+        assertEquals(134, code)
+        assertEquals("Uncaught Kotlin exception: $message\r\n", output)
     }
 
     private fun check(name: String, vararg lines: String) {

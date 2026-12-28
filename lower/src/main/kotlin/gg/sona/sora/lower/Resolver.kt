@@ -13,6 +13,7 @@ import gg.sona.sora.klib.SymbolReference
 class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
     private val superclasses = HashMap<Declaration, List<Declaration>>()
+    private val ancestors = HashMap<Declaration, Set<Declaration>>()
     private val inherited = HashMap<Fingerprint, Declaration>()
 
     fun resolve(source: SourceFile, symbol: SymbolReference): Declaration {
@@ -41,12 +42,31 @@ class Resolver(private val libraries: List<Library>) {
         return defaults.firstOrNull { candidate -> defaults.all { overrides(candidate, it) } }
     }
 
+    fun superclass(type: Declaration): Declaration? =
+        supertypes(type).firstOrNull { it.classFlags.kind != ClassKind.INTERFACE && it.name != ANY }
+
+    fun isSubclass(type: Declaration, base: Declaration): Boolean = base.name == ANY || base in ancestors(type)
+
+    fun withDefaults(function: Declaration, isMissing: BooleanArray): Declaration = findDefaults(function, isMissing)
+        ?: throw UnsupportedFeatureException("Omitted argument in a call to ${function.name}")
+
     fun overrides(function: Declaration, base: Declaration): Boolean =
         function === base || overridden(function).any { overrides(it, base) }
 
+    private fun ancestors(type: Declaration): Set<Declaration> =
+        ancestors[type] ?: supertypes(type).flatMapTo(hashSetOf(type), ::ancestors).also { ancestors[type] = it }
+
+    private fun findDefaults(function: Declaration, isMissing: BooleanArray): Declaration? {
+        val providesAll = isMissing.indices.all { !isMissing[it] || function.tree[function.parameters[it], Slot.INITIALIZER] != IrTree.NONE }
+        if (providesAll) return function
+        if (function.kind != NodeKind.FUNCTION) return null
+        return overridden(function).firstNotNullOfOrNull { findDefaults(it, isMissing) }
+    }
+
     private fun inheritedMember(source: SourceFile, symbol: SymbolReference): Declaration? {
         val member = MemberSignature.read(source, symbol.signature) ?: return null
-        return inheritedMember(classNamed(member.packageName, member.owner), member)
+        val owner = classNamed(member.packageName, member.owner)
+        return inheritedMember(owner, member) ?: substitutedMember(owner, member)
     }
 
     private fun inheritedMember(type: Declaration, member: MemberSignature): Declaration? {
@@ -57,6 +77,14 @@ class Resolver(private val libraries: List<Library>) {
             inheritedMember(supertype, member)?.let { return it }
         }
         return null
+    }
+
+    private fun substitutedMember(owner: Declaration, member: MemberSignature): Declaration? {
+        val named = ancestors(owner).flatMap { it.functions }.filter { it.memberPath == member.member }
+        val candidates = named.filter { member.parameterCount == null || it.regularParameterCount == member.parameterCount }
+        val specific = candidates.filter { candidate -> candidates.none { it !== candidate && overrides(it, candidate) } }
+        if (specific.size > 1 && specific.any { !it.isAbstract }) throw UnsupportedFeatureException("Choosing between inherited overloads of ${specific.first().name}")
+        return specific.firstOrNull()
     }
 
     private fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {
@@ -87,5 +115,9 @@ class Resolver(private val libraries: List<Library>) {
             if (library.load(topLevel)) library.declarations[signature]?.let { return it }
         }
         return null
+    }
+
+    private companion object {
+        const val ANY = "kotlin/Any"
     }
 }

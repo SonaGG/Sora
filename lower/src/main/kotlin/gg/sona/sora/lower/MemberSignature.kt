@@ -11,6 +11,7 @@ internal class MemberSignature(
     val member: String,
     val hash: Long?,
     val flags: Int,
+    val parameterCount: Int?,
 ) {
     companion object {
         fun read(source: SourceFile, signature: Int): MemberSignature? {
@@ -30,7 +31,23 @@ internal class MemberSignature(
                 if (isAccessor) "$name.${file.string(tree[node, Slot.ACCESSOR_NAME])}" else name,
                 if (tree[node, Slot.HAS_HASH] != 0) tree.long(node, Slot.HASH_LOW) else null,
                 tree[node, Slot.FLAGS],
+                file.signatureDescription(tree[node, Slot.DEBUG_INFO])?.let(::countParameters),
             )
+        }
+
+        private fun countParameters(description: String): Int {
+            var depth = 0
+            var count = 0
+            for (character in description.substringAfter('(')) {
+                when (character) {
+                    '(', '<' -> depth++
+                    '>' -> depth--
+                    ')' -> if (depth-- == 0) return count
+                    ';' -> if (depth == 0) count++
+                    else -> if (count == 0) count = 1
+                }
+            }
+            return count
         }
     }
 }

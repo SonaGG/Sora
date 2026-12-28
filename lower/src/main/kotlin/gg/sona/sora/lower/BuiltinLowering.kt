@@ -7,6 +7,7 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FloatPredicate
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class BuiltinLowering(
@@ -15,6 +16,20 @@ internal class BuiltinLowering(
     private val builder: MirBuilder,
     private val flow: Flow,
 ) {
+    fun requireNotNull(argument: Int): Int {
+        val value = function.lower(argument, Representation.REFERENCE)
+        if (!flow.isReachable) return Flow.NONE
+        val done = flow.join()
+        val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
+        val exception = builder.objectAddress(program.string("kotlin.NullPointerException"))
+        builder.call(program.runtime.fail, MirType.VOID, exception, builder.nullRef())
+        builder.unreachable()
+        flow.enterFalse(isNull)
+        flow.jump(done)
+        flow.place(done)
+        return value
+    }
+
     fun lower(name: String, tree: IrTree, arguments: List<Int>): Int = when (name) {
         "less" -> compare(IntPredicate.SLT, FloatPredicate.OLT, arguments)
         "lessOrEqual" -> compare(IntPredicate.SLE, FloatPredicate.OLE, arguments)
@@ -44,12 +59,20 @@ internal class BuiltinLowering(
         val representation = function.representation(arguments[0])
         val isPrimitive = representation.isPrimitive && representation == function.representation(arguments[1])
         val operand = if (isPrimitive) representation else Representation.REFERENCE
-        if (isPrimitive && operand.isFloating) throw UnsupportedFeatureException("Total equality of floating-point numbers")
         val left = function.lower(arguments[0], operand)
         val right = function.lower(arguments[1], operand)
         if (!flow.isReachable) return Flow.NONE
+        if (isPrimitive && operand.isFloating) return totalEquality(left, right, operand)
         if (byIdentity || isPrimitive || arguments.any { isNull(tree, it) }) return builder.compare(IntPredicate.EQ, left, right)
         return structuralEquality(left, right)
+    }
+
+    private fun totalEquality(left: Int, right: Int, operand: Representation): Int {
+        val bits = if (operand == Representation.DOUBLE) MirType.I64 else MirType.I32
+        val leftBits = builder.convert(MirOp.BITCAST, left, bits)
+        val isSame = builder.compare(IntPredicate.EQ, leftBits, builder.convert(MirOp.BITCAST, right, bits))
+        val isUnordered = builder.binary(MirOp.AND, builder.compare(FloatPredicate.UNE, left, left), builder.compare(FloatPredicate.UNE, right, right))
+        return builder.binary(MirOp.OR, isSame, isUnordered)
     }
 
     private fun structuralEquality(left: Int, right: Int): Int {

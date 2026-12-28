@@ -95,6 +95,16 @@ bool Kotlin_String_equals(sora::String* string, sora::Object* other) {
            !__builtin_memcmp(string->narrow(), right->narrow(), string->byteCount);
 }
 
+int32_t Kotlin_String_compareTo(sora::String* left, sora::String* right) {
+    size_t leftLength = left->length();
+    size_t rightLength = right->length();
+    size_t shared = leftLength < rightLength ? leftLength : rightLength;
+    for (size_t index = 0; index < shared; ++index) {
+        if (left->at(index) != right->at(index)) return left->at(index) < right->at(index) ? -1 : 1;
+    }
+    return leftLength == rightLength ? 0 : leftLength < rightLength ? -1 : 1;
+}
+
 sora::String* Kotlin_String_plusImpl(sora::String* left, sora::String* right) {
     if (!right->byteCount) return left;
     if (!left->byteCount) return right;

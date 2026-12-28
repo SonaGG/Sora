@@ -17,6 +17,12 @@ internal class ClassTable(private val program: ProgramLowering) {
         staticObject("kotlin/Unit", type, ByteArray(ObjectLayout.HEADER_SIZE))
     }
 
+    val instantiated: Collection<ClassInfo> get() = classes.values
+
+    var needsNames = false
+
+    fun of(type: Declaration): ClassInfo = classes[type] ?: create(type, program.shapes.of(type).layout)
+
     fun box(representation: Representation): ClassInfo = boxes[representation.ordinal] ?: run {
         val name = checkNotNull(representation.className)
         create(name, ObjectLayout("kotlin/$name", BOX_SIZE)).also { boxes[representation.ordinal] = it }
@@ -32,10 +38,30 @@ internal class ClassTable(private val program: ProgramLowering) {
         return staticObject("string", string, bytes.array())
     }
 
+    fun number() {
+        val children = HashMap<Declaration?, LinkedHashSet<Declaration>>()
+        for (type in classes.keys) {
+            var current: Declaration? = type
+            while (current != null) {
+                val parent = program.resolver.superclass(current)
+                children.getOrPut(parent, ::LinkedHashSet).add(current)
+                current = parent
+            }
+        }
+        var next = 1
+        fun visit(type: Declaration) {
+            classes[type]?.id = next
+            if (type in classes) next++
+            children[type]?.forEach(::visit)
+        }
+        children[null]?.forEach(::visit)
+    }
+
     fun complete() {
         for (type in classes.values) {
             val symbol = if (type === string) STRING_SYMBOL else null
-            program.module.replace(type.typeInfo, type.layout.typeInfo(type.id, type.methods, symbol))
+            val name = if (needsNames) program.string(type.declaration.dottedName) else null
+            program.module.replace(type.typeInfo, type.layout.typeInfo(type.id, type.methods, symbol, name))
         }
     }
 
@@ -46,10 +72,12 @@ internal class ClassTable(private val program: ProgramLowering) {
         )
     }
 
-    private fun create(name: String, layout: ObjectLayout, symbol: String? = null): ClassInfo {
-        val declaration = program.resolver.classNamed("kotlin", name)
+    private fun create(name: String, layout: ObjectLayout, symbol: String? = null): ClassInfo =
+        create(program.resolver.classNamed("kotlin", name), layout, symbol)
+
+    private fun create(declaration: Declaration, layout: ObjectLayout, symbol: String? = null): ClassInfo {
         val typeInfo = program.module.add(layout.typeInfo(symbol = symbol))
-        val type = ClassInfo(declaration, layout, typeInfo, classes.size + 1)
+        val type = ClassInfo(declaration, layout, typeInfo)
         classes[declaration] = type
         program.dispatch.add(type)
         return type

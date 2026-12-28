@@ -1,0 +1,24 @@
+init first
+main
+2
+20
+50
+label
+initial+
+late
+registry
+100
+4950
+98
+8
+9
+Empty
+init companion
+service 1
+1
+service 2
+2
+svc
+watched
+hello!
+hello

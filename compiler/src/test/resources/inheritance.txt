@@ -1,0 +1,31 @@
+S1-
+-
+S1-
+-4
+S1-
+-
+S1-
+S1B42Q
+S3B43QTblue
+B2
+-4
+-6
+-L
+-L
+square: 4
+Base20
+tile blue: 4
+Base20
+round circle: 12
+Base1
+300
+null
+square
+6
+null
+20
+hey!!
+9
+4
+abd
+1

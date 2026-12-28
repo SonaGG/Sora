@@ -20,12 +20,18 @@ class RuntimeSymbols(module: MirModule) {
     val setStress by lazy {
         module.add(MirFunction("sora_set_stress", MirType.VOID, listOf(MirType.I1), FunctionFlag.NO_SAFEPOINT.mask))
     }
+    val castFailed by lazy { module.add(MirFunction("sora_cast_failed", MirType.VOID, listOf(MirType.REF, MirType.REF), FAILURE)) }
+    val fail by lazy { module.add(MirFunction("sora_throw", MirType.VOID, listOf(MirType.REF, MirType.REF), FAILURE)) }
     val divideByZero = module.add(
         MirFunction(
             "sora_divide_by_zero",
             MirType.VOID,
             emptyList(),
-            FunctionFlag.COLD.mask or FunctionFlag.NO_RETURN.mask or FunctionFlag.NO_SAFEPOINT.mask,
+            FAILURE,
         ),
     )
+
+    private companion object {
+        val FAILURE = FunctionFlag.COLD.mask or FunctionFlag.NO_RETURN.mask or FunctionFlag.NO_SAFEPOINT.mask
+    }
 }

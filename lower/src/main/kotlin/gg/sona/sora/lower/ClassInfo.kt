@@ -1,6 +1,7 @@
 package gg.sona.sora.lower
 
-internal class ClassInfo(val declaration: Declaration, val layout: ObjectLayout, val typeInfo: Int, val id: Int) {
+internal class ClassInfo(val declaration: Declaration, val layout: ObjectLayout, val typeInfo: Int) {
+    var id = 0
     val methods = ArrayList<Int>()
 
     fun setMethod(slot: Int, function: Int) {

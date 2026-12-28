@@ -1,11 +1,13 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ClassFlags
+import gg.sona.sora.klib.ConstKind
+import gg.sona.sora.klib.FieldFlags
 import gg.sona.sora.klib.FunctionFlags
+import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Modality
 import gg.sona.sora.klib.NodeKind
-import gg.sona.sora.klib.PropertyFlags
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
@@ -16,11 +18,15 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
 
     val name: String get() = source.name(symbol)
 
+    val memberPath: String get() = name.removePrefix("${checkNotNull(owner).name}.")
+
     val function: FunctionFlags get() = FunctionFlags(this[Slot.FLAGS])
 
     val classFlags: ClassFlags get() = ClassFlags(this[Slot.FLAGS])
 
-    val isConstProperty: Boolean get() = PropertyFlags(this[Slot.FLAGS]).isConst
+    val field: FieldFlags get() = FieldFlags(this[Slot.FLAGS])
+
+    val dottedName: String get() = name.replace('/', '.').removePrefix(".")
 
     val owner: Declaration? get() = if (parent?.kind == NodeKind.PROPERTY) parent.parent else parent
 
@@ -42,6 +48,13 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
         }
     }
 
+    val regularParameterCount: Int
+        get() {
+            var count = 0
+            tree.forEachChild(node, Slot.PARAMETERS) { count++ }
+            return count
+        }
+
     val members: List<Declaration> by lazy {
         when (kind) {
             NodeKind.CLASS -> buildList { tree.forEachChild(node, Slot.DECLARATIONS) { add(child(it)) } }
@@ -49,6 +62,22 @@ class Declaration internal constructor(val source: SourceFile, val tree: IrTree,
                 .map(::get).filter { it != IrTree.NONE }.map(::child)
             else -> emptyList()
         }
+    }
+
+    val fields: List<Declaration> by lazy {
+        members.flatMap { if (it.kind == NodeKind.PROPERTY) it.members else listOf(it) }
+            .filter { it.kind == NodeKind.FIELD && !it.field.isStatic }
+    }
+
+    internal val constant: ConstantValue? by lazy {
+        val body = this[Slot.INITIALIZER]
+        if (body == IrTree.NONE) return@lazy null
+        val expression = IrTree(64)
+        val value = source.file.expressionBody(body, this[Slot.START_OFFSET], IrDecoder(expression))
+        if (expression.kind(value) != NodeKind.CONST) return@lazy null
+        val kind = ConstKind.entries[expression[value, Slot.CONST_KIND]]
+        val bits = if (kind == ConstKind.STRING) expression[value, Slot.CONST_LOW].toLong() else expression.long(value, Slot.CONST_LOW)
+        ConstantValue(kind, if (kind == ConstKind.NULL) 0 else bits)
     }
 
     val functions: List<Declaration> by lazy {

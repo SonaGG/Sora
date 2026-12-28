@@ -32,6 +32,7 @@ internal class IntrinsicLowering(private val builder: MirBuilder, private val fl
             "UNSIGNED_COMPARE_TO" -> compareTo(IntPredicate.ULT, operand, left, right)
             "ARE_EQUAL_BY_VALUE" -> builder.compare(IntPredicate.EQ, left, right)
             "IEEE_754_EQUALS" -> builder.compare(FloatPredicate.OEQ, left, right)
+            "REINTERPRET" -> if (operand.type == result.type) left else builder.convert(MirOp.BITCAST, left, result.type)
             "SIGN_EXTEND" -> builder.convert(MirOp.SEXT, left, result.type)
             "ZERO_EXTEND" -> builder.convert(MirOp.ZEXT, left, result.type)
             "INT_TRUNCATE" -> builder.convert(MirOp.TRUNC, left, result.type)

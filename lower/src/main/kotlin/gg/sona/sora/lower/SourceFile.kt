@@ -19,7 +19,9 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         file.qualifiedName(tree, tree[file.header(IrDecoder(tree)), Slot.PACKAGE_NAME])
     }
 
-    val hasInitializers: Boolean by lazy { topLevel.indices.any { initializes(declaration(it)) } }
+    internal val staticFields: List<Declaration> by lazy {
+        topLevel.indices.map(::declaration).filter { it.kind == NodeKind.PROPERTY }.flatMap { it.members }.filter { it.kind == NodeKind.FIELD }
+    }
 
     fun declaration(position: Int): Declaration = topLevel[position] ?: decode(position)
 
@@ -40,11 +42,5 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         hasher.hash(file, declaration.symbol.signature)
         library.declarations.putIfAbsent(hasher.fingerprint(), declaration)
         declaration.members.forEach(::register)
-    }
-
-    private fun initializes(declaration: Declaration): Boolean {
-        if (declaration.kind != NodeKind.PROPERTY) return false
-        val field = declaration[Slot.BACKING_FIELD]
-        return field != IrTree.NONE && declaration.tree[field, Slot.INITIALIZER] != IrTree.NONE && !declaration.isConstProperty
     }
 }

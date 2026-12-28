@@ -23,6 +23,26 @@ internal class TypeMapper(private val resolver: Resolver) {
             representation(function.source, function.tree[it, Slot.TYPE]).takeIf(Representation::isValue) ?: Representation.REFERENCE
         }
 
+    fun ofField(field: Declaration): Representation =
+        representation(field.source, field[Slot.TYPE]).takeIf(Representation::isValue) ?: Representation.REFERENCE
+
+    fun className(source: SourceFile, type: Int): String? {
+        tree.clear()
+        val node = source.file.type(type, decoder)
+        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
+        return SymbolReference(tree[node, Slot.SYMBOL]).takeIf { it.kind == SymbolKind.CLASS }?.let(source::name)
+    }
+
+    fun erased(source: SourceFile, type: Int): ErasedType {
+        tree.clear()
+        val node = source.file.type(type, decoder)
+        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return ErasedType(null, acceptsNull = false)
+        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
+        val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
+        if (symbol.kind != SymbolKind.CLASS) return ErasedType(null, acceptsNull = true)
+        return ErasedType(resolver.resolve(source, symbol), isNullable)
+    }
+
     private fun compute(source: SourceFile, type: Int): Representation {
         tree.clear()
         val node = source.file.type(type, decoder)
