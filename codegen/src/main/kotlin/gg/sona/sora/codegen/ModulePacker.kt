@@ -89,6 +89,6 @@ internal class ModulePacker(private val module: MirModule) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }

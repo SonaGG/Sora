@@ -55,4 +55,8 @@ enum class MirOp {
     TO_POINTER,
     INVOKE,
     INVOKE_INDIRECT,
+    UITOFP,
+    ATOMIC_EXCHANGE,
+    ATOMIC_ADD,
+    COMPARE_EXCHANGE,
 }

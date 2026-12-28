@@ -7,4 +7,9 @@ enum class MemoryFlag {
     ;
 
     val mask: Int get() = 1 shl ordinal
+
+    companion object {
+        const val ALIAS_SHIFT = 3
+        const val ALIAS_LIMIT = 1 shl 13
+    }
 }

@@ -41,6 +41,14 @@ class MirBuilder(private val function: MirFunction) {
     fun store(address: Int, value: Int, alignment: Int, flags: Int = 0): Int =
         function.append(MirOp.STORE, MirType.VOID, flags, address, value, alignment)
 
+    fun atomicExchange(address: Int, value: Int): Int =
+        function.append(MirOp.ATOMIC_EXCHANGE, function.type(value), 0, address, value, 0)
+
+    fun atomicAdd(address: Int, value: Int): Int = function.append(MirOp.ATOMIC_ADD, function.type(value), 0, address, value, 0)
+
+    fun compareExchange(address: Int, expected: Int, value: Int): Int =
+        function.append(MirOp.COMPARE_EXCHANGE, function.type(value), 0, address, expected, value)
+
     fun decode(compressed: Int): Int = function.append(MirOp.DECODE, MirType.REF, 0, compressed, 0, 0)
 
     fun encode(reference: Int): Int = function.append(MirOp.ENCODE, MirType.I32, 0, reference, 0, 0)

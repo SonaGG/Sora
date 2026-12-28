@@ -22,6 +22,7 @@ public:
     llvm::Function* encode() const { return encode_; }
     llvm::GlobalVariable* thread();
     llvm::Function* personality();
+    llvm::MDNode* aliasTag(uint32_t group);
 
 private:
     void declareIntrinsics();
@@ -42,6 +43,8 @@ private:
     llvm::Function* encode_ = nullptr;
     llvm::GlobalVariable* thread_ = nullptr;
     llvm::Function* personality_ = nullptr;
+    llvm::MDNode* aliasRoot_ = nullptr;
+    llvm::DenseMap<uint32_t, llvm::MDNode*> aliasTags_;
 };
 
 }

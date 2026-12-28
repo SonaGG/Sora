@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 3;
+constexpr uint32_t kFormatVersion = 4;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
 
@@ -17,7 +17,8 @@ enum class Op : uint8_t {
     Trunc, ZExt, SExt, SIToFP, FPToSI, FPExt, FPTrunc, BitCast,
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
-    Thread, AddressBits, ToPointer, Invoke, InvokeIndirect,
+    Thread, AddressBits, ToPointer, Invoke, InvokeIndirect, UIToFP,
+    AtomicExchange, AtomicAdd, CompareExchange,
 };
 
 enum FunctionFlag : uint32_t {
@@ -47,6 +48,7 @@ enum class RelocationKind : uint32_t { Global64, Global32, Function32 };
 
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
+constexpr uint32_t kAliasShift = 3;
 constexpr unsigned kManagedAddressSpace = 1;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";

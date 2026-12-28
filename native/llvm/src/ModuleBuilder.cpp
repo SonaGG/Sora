@@ -2,6 +2,8 @@
 
 #include "FunctionBuilder.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/MDBuilder.h"
+#include "llvm/Support/Endian.h"
 
 namespace sora {
 
@@ -70,6 +72,17 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
     return thread_;
 }
 
+llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
+    auto*& tag = aliasTags_[group];
+    if (!tag) {
+        llvm::MDBuilder builder(context_);
+        if (!aliasRoot_) aliasRoot_ = builder.createTBAARoot("sora");
+        auto* type = builder.createTBAAScalarTypeNode(std::to_string(group), aliasRoot_);
+        tag = builder.createTBAAStructTagNode(type, type, 0);
+    }
+    return tag;
+}
+
 llvm::Function* ModuleBuilder::personality() {
     if (!personality_) {
         auto* signature = llvm::FunctionType::get(type(Type::I32), true);
@@ -103,6 +116,8 @@ llvm::Constant* ModuleBuilder::initializer(const GlobalRecord& record) {
                                      : globals_[relocation.target];
         if (relocation.isShort()) {
             target = llvm::ConstantExpr::getPtrToInt(target, type(Type::I64));
+            uint32_t addend = llvm::support::endian::read32le(record.bytes.data() + relocation.offset);
+            target = llvm::ConstantExpr::getAdd(target, llvm::ConstantInt::get(type(Type::I64), addend));
             target = llvm::ConstantExpr::getTrunc(target, type(Type::I32));
         }
         fields.push_back(target);

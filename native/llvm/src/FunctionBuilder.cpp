@@ -53,6 +53,9 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         }
         case Op::Load: return emitLoad(index);
         case Op::Store: return emitStore(index);
+        case Op::AtomicExchange:
+        case Op::AtomicAdd:
+        case Op::CompareExchange: return emitAtomic(index);
         case Op::Decode: return builder_.CreateCall(module_.decode(), first(index));
         case Op::Encode: return builder_.CreateCall(module_.encode(), first(index));
         case Op::Select: return builder_.CreateSelect(first(index), second(index), third(index));
@@ -108,6 +111,7 @@ llvm::Value* FunctionBuilder::emitConversion(uint32_t index) {
         case Op::ZExt: return builder_.CreateZExt(value, target);
         case Op::SExt: return builder_.CreateSExt(value, target);
         case Op::SIToFP: return builder_.CreateSIToFP(value, target);
+        case Op::UIToFP: return builder_.CreateUIToFP(value, target);
         case Op::FPToSI: return builder_.CreateIntrinsic(llvm::Intrinsic::fptosi_sat, {target, value->getType()}, {value});
         case Op::FPExt: return builder_.CreateFPExt(value, target);
         case Op::FPTrunc: return builder_.CreateFPTrunc(value, target);
@@ -131,6 +135,7 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
     auto* empty = llvm::MDNode::get(function_.getContext(), {});
     if (flags & kVolatile) load->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
     if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
+    if (flags >> kAliasShift) load->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(flags >> kAliasShift));
     if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);
     return load;
 }
@@ -138,6 +143,7 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
 llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
     bool isVolatile = record_.detail(index) & kVolatile;
     auto* store = builder_.CreateAlignedStore(second(index), first(index), llvm::Align(record_.third[index]), isVolatile);
+    if (auto group = record_.detail(index) >> kAliasShift) store->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(group));
     if (isVolatile) store->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
     return store;
 }
@@ -156,6 +162,20 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
     }
     if (op == Op::Call || op == Op::CallIndirect) return builder_.CreateCall(callee, arguments);
     return emitInvoke(index, callee, arguments);
+}
+
+llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
+    constexpr auto kOrder = llvm::AtomicOrdering::SequentiallyConsistent;
+    auto* address = first(index);
+    auto op = record_.op(index);
+    auto* value = second(index);
+    llvm::Align alignment(function_.getDataLayout().getTypeStoreSize(value->getType()));
+    if (op == Op::CompareExchange) {
+        auto* result = builder_.CreateAtomicCmpXchg(address, value, third(index), alignment, kOrder, kOrder);
+        return builder_.CreateExtractValue(result, 0);
+    }
+    auto operation = op == Op::AtomicAdd ? llvm::AtomicRMWInst::Add : llvm::AtomicRMWInst::Xchg;
+    return builder_.CreateAtomicRMW(operation, address, value, alignment, kOrder);
 }
 
 llvm::Value* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
