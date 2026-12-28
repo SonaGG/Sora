@@ -22,7 +22,7 @@ void Cleaners::add(Object* cleaner) {
 
 void Cleaners::update(Heap& heap) {
     auto& cleaners = heap.cleaners();
-    if (heap.isFull()) cleaners.updateOld(heap);
+    if (heap.examinesOld()) cleaners.updateOld(heap);
     cleaners.updateYoung(heap);
     cleaners.startCollected();
 }

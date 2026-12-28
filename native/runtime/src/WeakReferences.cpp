@@ -20,6 +20,12 @@ extern "C" {
 
 extern sora::TypeInfo sora_weak_reference_type;
 
+sora::Object* sora_weak_target(sora::WeakReference* reference) {
+    auto* target = reference->target;
+    if (sora_marking) sora::heap.keep(target);
+    return target;
+}
+
 sora::Object* Konan_getWeakReferenceImpl(sora::Object* target) {
     sora::heap.afterMarking(sora::Heap::kWeakReferences, update);
     sora::RootScope scope(&target, 1);

@@ -28,7 +28,7 @@ Object* Tracer::forward(Object* object) {
     if (heap.isYoung(object)) return evacuate(object);
     if (!heap.isFull()) return object;
     if (heap.oldSpace().isCondemned(object)) return evacuate(object);
-    if (heap.oldSpace().isLarge(object)) mark(object);
+    if (heap.oldSpace().staysInPlace(object)) markInPlace(object);
     return object;
 }
 
@@ -41,14 +41,39 @@ Object* Tracer::evacuate(Object* object) {
         return object;
     }
     size_t size = object->size(header.typeInfo());
-    if (size > static_cast<size_t>(limit_ - top_)) replaceChunk();
+    if (size >= kBigSize) return evacuateBig(object, header, size);
+    if (size > static_cast<size_t>(limit_ - top_)) refill(size);
     auto* copy = reinterpret_cast<Object*>(top_);
     copyWords(top_, reinterpret_cast<const uint8_t*>(object), size);
     copy->setHeader(header);
-    if (!heap.tracing().queue().isShared()) object->setHeader(ObjectHeader::forwarding(copy));
-    else if (!object->replaceHeader(header, ObjectHeader::forwarding(copy))) return header.forwardee();
+    if (!replace(object, header, copy)) return header.forwardee();
     top_ += size;
     return copy;
+}
+
+Object* Tracer::evacuateBig(Object* object, ObjectHeader header, size_t size) {
+    auto* begin = heap.oldSpace().allocate(size);
+    auto* copy = reinterpret_cast<Object*>(begin);
+    __builtin_memcpy(begin, object, size);
+    copy->setHeader(header);
+    if (!replace(object, header, copy)) return header.forwardee();
+    heap.tracing().queue().push({begin, begin + size, TraceRange::kObjects});
+    return copy;
+}
+
+bool Tracer::replace(Object* object, ObjectHeader& header, Object* copy) {
+    if (heap.tracing().queue().isShared()) return object->replaceHeader(header, ObjectHeader::forwarding(copy));
+    object->setHeader(ObjectHeader::forwarding(copy));
+    return true;
+}
+
+void Tracer::markInPlace(Object* object) {
+    auto& marks = heap.oldSpace().marks();
+    if (!marks.mark(object)) return;
+    auto* begin = reinterpret_cast<uint8_t*>(object);
+    size_t size = object->size();
+    if (!heap.oldSpace().isLarge(object)) marks.markLines(object, size);
+    heap.tracing().queue().push({begin, begin + size, TraceRange::kObjects});
 }
 
 void Tracer::mark(Object* object) {
@@ -107,17 +132,41 @@ TraceRange Tracer::takeOpen() {
     return range;
 }
 
-void Tracer::replaceChunk() {
-    close();
+void Tracer::refill(size_t size) {
     if (open_ != top_) heap.tracing().queue().push(takeOpen());
-    chunk_ = heap.oldSpace().addChunk();
-    top_ = open_ = chunk_->begin();
-    limit_ = chunk_->end();
+    while (holed_ || (holed_ = heap.oldSpace().takeWithHoles())) {
+        if (enterHole(size)) return;
+        holed_ = nullptr;
+        line_ = 0;
+    }
+    auto* chunk = heap.oldSpace().addChunk();
+    use(chunk->begin(), chunk->end());
 }
 
-void Tracer::close() {
-    if (chunk_) chunk_->top = top_;
-    else top_ = open_ = limit_ = nullptr;
+bool Tracer::enterHole(size_t size) {
+    constexpr size_t kLines = Chunk::kUnit / MarkMap::kLineSize;
+    auto* lines = heap.oldSpace().marks().linesOf(holed_);
+    auto* base = reinterpret_cast<uint8_t*>(holed_);
+    while (line_ < kLines) {
+        while (line_ < kLines && lines[line_]) ++line_;
+        auto start = line_;
+        while (line_ < kLines && !lines[line_]) ++line_;
+        if ((line_ - start) * MarkMap::kLineSize < size) continue;
+        use(base + start * MarkMap::kLineSize, base + line_ * MarkMap::kLineSize);
+        return true;
+    }
+    return false;
+}
+
+void Tracer::use(uint8_t* begin, uint8_t* end) {
+    top_ = open_ = begin;
+    limit_ = end;
+}
+
+void Tracer::abandonChunk() {
+    holed_ = nullptr;
+    line_ = 0;
+    use(nullptr, nullptr);
 }
 
 }

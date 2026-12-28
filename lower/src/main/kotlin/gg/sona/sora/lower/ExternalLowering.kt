@@ -37,7 +37,6 @@ internal class ExternalLowering(
         "Kotlin_Double_toInt", "Kotlin_Float_toInt" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I32)
         "Kotlin_Double_toLong", "Kotlin_Float_toLong" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I64)
         "Kotlin_native_int_bits_to_float" -> builder.convert(MirOp.BITCAST, arguments[0], MirType.F32)
-        "sora_weak_target" -> builder.load(MirType.REF, builder.offset(arguments[0], ObjectLayout.HEADER_SIZE), Long.SIZE_BYTES)
         "Kotlin_Worker_invokeCFunction" -> flow.callIndirect(arguments[0], MirType.REF, arguments[1])
         "Kotlin_native_long_bits_to_double" -> builder.convert(MirOp.BITCAST, arguments[0], MirType.F64)
         else -> error("$name is not lowered inline")
@@ -81,7 +80,7 @@ internal class ExternalLowering(
             "Kotlin_Double_isNaN", "Kotlin_Float_isNaN", "Kotlin_String_getStringLength", "Kotlin_String_get", "Kotlin_Any_getTypeInfo",
             "Kotlin_emptyArray", "Kotlin_Double_toInt", "Kotlin_Float_toInt",
             "Kotlin_Double_toLong", "Kotlin_Float_toLong", "Kotlin_native_int_bits_to_float", "Kotlin_native_long_bits_to_double",
-            "sora_weak_target", "Kotlin_Worker_invokeCFunction",
+            "Kotlin_Worker_invokeCFunction",
         )
 
         fun isInline(name: String): Boolean = name in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS

@@ -4,17 +4,8 @@
 
 namespace sora {
 
-void Tracing::begin(bool isFull) {
-    queue_.begin();
-    for (uint32_t index = 0; index <= helpers_; ++index) {
-        if (isFull) tracers_[index].abandonChunk();
-        tracers_[index].close();
-    }
-}
-
-void Tracing::run() {
-    leader().run(queue_.round());
-    for (uint32_t index = 0; index <= helpers_; ++index) tracers_[index].close();
+void Tracing::abandonChunks() {
+    for (uint32_t index = 0; index <= helpers_; ++index) tracers_[index].abandonChunk();
 }
 
 void Tracing::share(const TraceRange& range) {

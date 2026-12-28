@@ -2,6 +2,7 @@
 
 #include "ChunkSpace.h"
 #include "Cleaners.h"
+#include "Marker.h"
 #include "Nursery.h"
 #include "PinTable.h"
 #include "ReferenceTable.h"
@@ -17,6 +18,7 @@ public:
     void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
     void remember(Object* object);
+    void keep(Object* object) { marker_.add(object); }
     Object* pin(Object* object);
     void unpin(Object* object);
     ReferenceTable& references() { return references_; }
@@ -28,6 +30,11 @@ public:
     void retain(Object* object);
     bool isYoung(const void* address) const { return nursery_.contains(address); }
     bool isFull() const { return full_; }
+    bool examinesOld() const { return full_ || sweeping_; }
+    void addMarkedWeak(Object* object) {
+        MutexGuard guard(retainedMutex_);
+        markedWeak_.push(object);
+    }
 
     enum Step { kWeakReferences, kCleaners, kSteps };
     void afterMarking(Step step, void (*action)(Heap&)) { __atomic_store_n(&afterMarking_[step], action, __ATOMIC_RELAXED); }
@@ -47,15 +54,29 @@ private:
     static constexpr size_t kSharedListSize = 4096;
     static constexpr size_t kPinnedNurseryLimit = Nursery::kShare / 8;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
+    static constexpr size_t kMinimumHeadroom = size_t{128} << 20;
+    static constexpr size_t kConcurrentMinimum = size_t{96} << 20;
 
     uint8_t* allocateYoung(size_t size);
     Object* allocateOld(size_t size);
     void releasePins();
     void collect();
     void collectStopped();
+    void prepareFull();
+    void finishFull();
+    void collectNursery();
+    void advanceMarking();
+    void startMarking();
+    void finishMarking();
+    void examine();
+    bool shouldCompact() const;
+    size_t headroom() const { return fullThreshold_ / 2 > kMinimumHeadroom ? fullThreshold_ / 2 : kMinimumHeadroom; }
+    size_t limit() const { return marker_.isActive() ? fullThreshold_ + headroom() : fullThreshold_; }
+    void resetThreshold();
     void visitRoots();
     void visitRemembered();
-    void scanStatics();
+    template <typename Visit>
+    void visitStatics(Visit visit);
     bool contains(const void* address) const {
         return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
     }
@@ -67,6 +88,8 @@ private:
     RememberedSet remembered_;
     ObjectList retained_;
     Tracing tracing_;
+    Marker marker_;
+    ObjectList markedWeak_;
     PinTable pins_;
     Nursery nursery_;
     ReferenceTable references_;
@@ -79,9 +102,11 @@ private:
     uint32_t hashSeed_;
     int64_t youngCollections_;
     int64_t fullCollections_;
+    int64_t compactions_;
     bool full_;
     bool fullRequested_;
     bool stress_;
+    bool sweeping_;
 };
 
 extern Heap heap;

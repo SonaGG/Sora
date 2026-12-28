@@ -8,6 +8,7 @@ void ChunkSpace::initialize(uint8_t* base, size_t size) {
     base_ = base;
     unitCount_ = size / Chunk::kUnit;
     if (unitCount_ > kMaxUnits) fail("the heap reservation is too large");
+    marks_.initialize(base, size);
 }
 
 uint8_t* ChunkSpace::allocate(size_t size) {
@@ -26,8 +27,8 @@ Object* ChunkSpace::allocateLarge(size_t size) {
     MutexGuard guard(mutex_);
     auto* chunk = acquire((size + Chunk::kHeaderSize + Chunk::kUnit - 1) / Chunk::kUnit, kLarge);
     chunk->next = large_;
-    chunk->top += size;
     large_ = chunk;
+    if (isMarking_) marks_.mark(chunk->begin());
     return reinterpret_cast<Object*>(chunk->begin());
 }
 
@@ -40,11 +41,11 @@ Chunk* ChunkSpace::addChunk() {
 
 Chunk* ChunkSpace::takePooled() {
     auto* chunk = pool_;
-    if (!chunk) return acquire(1, kUsed);
+    if (!chunk) return acquire(1, stateOfNew());
     pool_ = chunk->next;
     --pooledUnits_;
     ++usedUnits_;
-    states_[unitOf(chunk)] = kUsed;
+    states_[unitOf(chunk)] = stateOfNew();
     chunk->top = chunk->begin();
     return chunk;
 }
@@ -58,20 +59,21 @@ void ChunkSpace::recycle(Chunk* chunk) {
 }
 
 void ChunkSpace::trimPool() {
-    size_t limit = usedUnits_ > kMinimumPool ? usedUnits_ : kMinimumPool;
-    while (pooledUnits_ > limit) {
-        auto* chunk = pool_;
-        pool_ = chunk->next;
-        --pooledUnits_;
-        ++usedUnits_;
-        release(chunk);
-    }
+    size_t limit = usedUnits_ > kMinimumPool ? usedUnits_ * 2 : kMinimumPool;
+    if (pooledUnits_ <= limit) return;
+    auto* chunk = pool_;
+    pool_ = chunk->next;
+    --pooledUnits_;
+    ++usedUnits_;
+    release(chunk);
 }
 
 Chunk* ChunkSpace::acquire(size_t units, State state) {
     size_t start = findUnits(units);
     auto* chunk = reinterpret_cast<Chunk*>(base_ + start * Chunk::kUnit);
     if (!commit(chunk, units * Chunk::kUnit)) fail("out of memory");
+    marks_.cover(chunk, Chunk::kUnit);
+    marks_.clear(chunk, Chunk::kUnit);
     for (size_t index = start; index < start + units; ++index) states_[index] = state;
     usedUnits_ += units;
     searchStart_ = start + units;
@@ -109,14 +111,50 @@ void ChunkSpace::add(Chunk* chunk) {
     first_ = chunk;
 }
 
+Chunk* ChunkSpace::takeWithHoles() {
+    MutexGuard guard(mutex_);
+    auto* chunk = withHoles_;
+    if (!chunk) return nullptr;
+    withHoles_ = chunk->nextWithHoles;
+    freeBytes_ -= chunk->freeBytes;
+    return chunk;
+}
+
+void ChunkSpace::clearMarks() {
+    withHoles_ = current_ = nullptr;
+    freeBytes_ = 0;
+    for (auto* chunk = first_; chunk; chunk = chunk->next) marks_.clear(chunk, Chunk::kUnit);
+    for (auto* chunk = large_; chunk; chunk = chunk->next) marks_.clear(chunk, Chunk::kUnit);
+}
+
+void ChunkSpace::beginMarking() {
+    clearMarks();
+    isMarking_ = true;
+}
+
+void ChunkSpace::cancelMarking() {
+    isMarking_ = false;
+    for (auto* chunk = first_; chunk; chunk = chunk->next) states_[unitOf(chunk)] = kUsed;
+}
+
+void ChunkSpace::finishMarking() {
+    isMarking_ = false;
+    sweep();
+    sweepLarge();
+}
+
+void ChunkSpace::beginFullCollection() {
+    clearMarks();
+    condemn();
+}
+
 void ChunkSpace::condemn() {
     auto* chunk = first_;
-    first_ = current_ = condemned_ = nullptr;
+    first_ = condemned_ = nullptr;
     while (chunk) {
         auto* next = chunk->next;
         auto& state = states_[unitOf(chunk)];
         if (state == kRetained) {
-            state = kUsed;
             add(chunk);
         } else {
             state = kCondemned;
@@ -134,18 +172,46 @@ void ChunkSpace::finishFullCollection() {
         chunk = next;
     }
     condemned_ = nullptr;
-    auto** link = &large_;
-    while (auto* chunk = *link) {
-        auto* object = reinterpret_cast<Object*>(chunk->begin());
-        if (object->state & Object::kMarked) {
-            object->state &= ~Object::kMarked;
+    for (auto* chunk = first_; chunk; chunk = chunk->next) {
+        auto& state = states_[unitOf(chunk)];
+        state = state == kRetained ? kUsed : kFresh;
+    }
+    sweep();
+    sweepLarge();
+}
+
+void ChunkSpace::sweep() {
+    for (auto** link = &first_; auto* chunk = *link;) {
+        auto& state = states_[unitOf(chunk)];
+        size_t usedLines = 0;
+        auto* lines = marks_.linesOf(chunk);
+        for (size_t line = 0; line < Chunk::kUnit / MarkMap::kLineSize; ++line) usedLines += lines[line];
+        if (state == kUsed && !usedLines) {
+            *link = chunk->next;
+            recycle(chunk);
+            continue;
+        }
+        lines[0] = 1;
+        chunk->freeBytes = Chunk::kUnit - usedLines * MarkMap::kLineSize;
+        if (state == kUsed && chunk->freeBytes >= kMinimumHoles) {
+            chunk->nextWithHoles = withHoles_;
+            withHoles_ = chunk;
+            freeBytes_ += chunk->freeBytes;
+        }
+        state = kUsed;
+        link = &chunk->next;
+    }
+}
+
+void ChunkSpace::sweepLarge() {
+    for (auto** link = &large_; auto* chunk = *link;) {
+        if (marks_.isMarked(chunk->begin())) {
             link = &chunk->next;
         } else {
             *link = chunk->next;
             release(chunk);
         }
     }
-    trimPool();
 }
 
 }

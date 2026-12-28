@@ -23,6 +23,13 @@ public:
         }
     }
 
+    template <typename Keep>
+    void retain(Keep keep) {
+        for (size_t index = 0; index < objects_.size(); ++index) {
+            if (objects_[index] && !keep(objects_[index])) objects_[index] = nullptr;
+        }
+    }
+
     Object** entries() { return &objects_[0]; }
     size_t size() const { return objects_.size(); }
     void clear() { objects_.clear(); }

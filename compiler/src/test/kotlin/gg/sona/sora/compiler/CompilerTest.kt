@@ -160,6 +160,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun threadLocals() = checkRecorded("threadlocals")
 
     @Test
+    fun marking() = check("marking", "[637500, 637500, 637500, 637500]", collections = NORMAL)
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test
@@ -244,9 +247,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
         assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))
     }
 
-    private fun check(name: String, vararg lines: String) {
+    private fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true) {
         for (level in OptimizationLevel.entries) {
-            for (collectsAlways in listOf(false, true)) {
+            for (collectsAlways in collections) {
                 val (code, output) = run(compile("$name/main", level, collectsAlways))
                 assertEquals(0, code, "$level, $collectsAlways: $output")
                 assertEquals(lines(lines.asList()), output, "$level, $collectsAlways")
@@ -265,6 +268,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
 
     private companion object {
+        val NORMAL = listOf(false)
         val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

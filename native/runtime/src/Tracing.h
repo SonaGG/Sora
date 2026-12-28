@@ -10,8 +10,9 @@ public:
     void initialize() { queue_.initialize(); }
     TraceQueue& queue() { return queue_; }
     Tracer& leader() { return tracers_[0]; }
-    void begin(bool isFull);
-    void run();
+    void begin() { queue_.begin(); }
+    void run() { leader().run(queue_.round()); }
+    void abandonChunks();
     [[gnu::noinline]] void share(const TraceRange& range);
     void shareList(Object** objects, size_t count);
 

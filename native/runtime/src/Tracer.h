@@ -14,22 +14,29 @@ public:
     Object* forward(Object* object);
     [[gnu::noinline]] void scan(Object* object);
     void run(uint32_t round);
-    void close();
-    void abandonChunk() { chunk_ = nullptr; }
+    void abandonChunk();
 
 private:
+    static constexpr size_t kBigSize = size_t{8} << 10;
+
     [[gnu::noinline]] Object* evacuate(Object* object);
+    [[gnu::noinline]] void markInPlace(Object* object);
     [[gnu::noinline]] void mark(Object* object);
     void drain();
     void scan(const TraceRange& range);
     [[gnu::always_inline]] void share();
-    [[gnu::noinline]] void replaceChunk();
+    [[gnu::noinline]] void refill(size_t size);
+    bool enterHole(size_t size);
+    void use(uint8_t* begin, uint8_t* end);
+    [[gnu::noinline]] Object* evacuateBig(Object* object, ObjectHeader header, size_t size);
+    bool replace(Object* object, ObjectHeader& header, Object* copy);
     TraceRange takeOpen();
 
     uint8_t* top_;
     uint8_t* limit_;
     uint8_t* open_;
-    Chunk* chunk_;
+    Chunk* holed_;
+    size_t line_;
     bool sawPinned_;
 };
 
