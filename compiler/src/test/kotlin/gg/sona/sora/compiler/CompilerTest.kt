@@ -136,9 +136,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     }
 
     @Test
-    fun relocation() {
-        for (level in OptimizationLevel.entries) assertEquals(lines(listOf("0")), run(compile("relocation/main", level)).output, "$level")
-    }
+    fun relocation() = check("relocation", "0")
 
     @Test
     fun traces() = checkRecorded("traces")
