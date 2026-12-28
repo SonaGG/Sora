@@ -85,6 +85,7 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Switch: return emitSwitch(index);
         case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
         case Op::Unreachable: return builder_.CreateUnreachable();
+        case Op::ByValue: return first(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
         case Op::ToPointer:
@@ -164,8 +165,9 @@ llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
 }
 
 llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
+    auto operands = record_.extra.slice(record_.second[index], record_.third[index]);
     llvm::SmallVector<llvm::Value*, 8> arguments;
-    for (uint32_t operand : record_.extra.slice(record_.second[index], record_.third[index])) arguments.push_back(values_[operand]);
+    for (uint32_t operand : operands) arguments.push_back(values_[operand]);
     auto op = record_.op(index);
     llvm::FunctionCallee callee;
     if (op == Op::Call || op == Op::Invoke) {
@@ -178,6 +180,10 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
     bool returns = op == Op::Call || op == Op::CallIndirect;
     auto* call = returns ? builder_.CreateCall(callee, arguments) : emitInvoke(index, callee, arguments);
     if (auto* function = llvm::dyn_cast<llvm::Function>(callee.getCallee())) copyParameterAttributes(*function, *call);
+    for (auto [position, operand] : llvm::enumerate(operands)) {
+        if (record_.op(operand) != Op::ByValue) continue;
+        call->addParamAttrs(position, passedByValue(function_.getContext(), record_.second[operand], record_.third[operand]));
+    }
     return call;
 }
 

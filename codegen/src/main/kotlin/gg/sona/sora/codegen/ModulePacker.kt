@@ -48,10 +48,16 @@ internal class ModulePacker(private val module: MirModule) {
         word(function.flags)
         word(function.returnType.ordinal)
         word(function.parameterTypes.size)
+        word(function.copies.size)
         word(function.heads.size)
         word(function.blockStarts.size)
         word(function.extra.size)
         for (type in function.parameterTypes) word(type.ordinal)
+        for (copy in function.copies) {
+            word(copy.parameter)
+            word(copy.size)
+            word(copy.alignment)
+        }
         words(function.heads)
         words(function.first)
         words(function.second)
@@ -73,7 +79,7 @@ internal class ModulePacker(private val module: MirModule) {
             words += 5 + paddedWords(globalNames[index]) + paddedWords(global.bytes) + global.relocations.size * 3
         }
         module.functions.forEachIndexed { index, function ->
-            words += 8 + paddedWords(functionNames[index]) + function.parameterTypes.size
+            words += 9 + paddedWords(functionNames[index]) + function.parameterTypes.size + function.copies.size * 3
             words += function.heads.size * 4L + function.blockStarts.size + function.extra.size
             function.sources?.let { words += 1 + it.scopes.size + it.positions.size + function.locations.size }
         }
@@ -100,6 +106,6 @@ internal class ModulePacker(private val module: MirModule) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 6
+        const val VERSION = 7
     }
 }

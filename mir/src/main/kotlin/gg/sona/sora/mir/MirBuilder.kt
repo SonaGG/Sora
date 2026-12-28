@@ -56,6 +56,8 @@ class MirBuilder(private val function: MirFunction) {
     fun select(condition: Int, whenTrue: Int, whenFalse: Int): Int =
         function.append(MirOp.SELECT, function.type(whenTrue), 0, condition, whenTrue, whenFalse)
 
+    fun byValue(address: Int, size: Int, alignment: Int): Int = function.append(MirOp.BY_VALUE, MirType.PTR, 0, address, size, alignment)
+
     fun phi(type: MirType, incomingCount: Int): Int {
         val start = function.extra.size
         repeat(incomingCount * 2) { function.extra.add(0) }

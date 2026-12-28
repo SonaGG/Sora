@@ -7,6 +7,13 @@
 
 namespace sora {
 
+llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment) {
+    llvm::AttrBuilder attributes(context);
+    attributes.addByValAttr(llvm::ArrayType::get(llvm::Type::getInt8Ty(context), size));
+    attributes.addAlignmentAttr(alignment);
+    return attributes;
+}
+
 ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable)
     : context_(context), reader_(reader), debuggable_(debuggable) {
     types_[static_cast<size_t>(Type::Void)] = llvm::Type::getVoidTy(context);
@@ -19,6 +26,12 @@ ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool de
     types_[static_cast<size_t>(Type::F64)] = llvm::Type::getDoubleTy(context);
     types_[static_cast<size_t>(Type::Ref)] = llvm::PointerType::get(context, kManagedAddressSpace);
     types_[static_cast<size_t>(Type::Ptr)] = llvm::PointerType::get(context, 0);
+    auto* integer = type(Type::I64);
+    auto* floating = type(Type::F64);
+    types_[static_cast<size_t>(Type::I64I64)] = llvm::StructType::get(integer, integer);
+    types_[static_cast<size_t>(Type::I64F64)] = llvm::StructType::get(integer, floating);
+    types_[static_cast<size_t>(Type::F64I64)] = llvm::StructType::get(floating, integer);
+    types_[static_cast<size_t>(Type::F64F64)] = llvm::StructType::get(floating, floating);
 }
 
 std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, const llvm::DataLayout& layout) {
@@ -164,6 +177,9 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     bool external = record.blockStarts.empty() || record.flags & kExported;
     auto linkage = external ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
+    for (size_t index = 0; index < record.copies.size(); index += 3) {
+        function->addParamAttrs(record.copies[index], passedByValue(context_, record.copies[index + 1], record.copies[index + 2]));
+    }
     if (!record.blockStarts.empty()) {
         function->addFnAttr(llvm::Attribute::NullPointerIsValid);
         if (record.flags & kManaged) function->setGC(kGcName);

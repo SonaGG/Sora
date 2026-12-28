@@ -82,11 +82,11 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         if (onFailure != null) reportFailure(onFailure)
     }
 
-    fun callback(target: Declaration, signature: Signature, types: ForeignSignature) {
+    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {
         flow.start()
         val onFailure = flow.join()
         flow.handler = onFailure
-        ForeignConversions(context, function).callback(target, signature, types)
+        ForeignConversions(context, function).callback(target, signature, types, passing)
         flow.handler = null
         reportFailure(onFailure)
     }

@@ -22,10 +22,24 @@ bool callsVariadic(llvm::Function& function) {
     });
 }
 
+llvm::Value* adaptWord(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
+    auto& layout = builder.GetInsertBlock()->getDataLayout();
+    auto* bits = builder.CreateBitOrPointerCast(value, builder.getIntNTy(layout.getTypeSizeInBits(value->getType())));
+    return builder.CreateBitOrPointerCast(builder.CreateIntCast(bits, builder.getIntNTy(layout.getTypeSizeInBits(type)), false), type);
+}
+
 llvm::Value* adapt(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
-    if (value->getType() == type) return value;
-    if (value->getType()->isIntegerTy() && type->isIntegerTy()) return builder.CreateIntCast(value, type, false);
-    return nullptr;
+    auto* source = value->getType();
+    if (source == type) return value;
+    if (source->isVoidTy() || type->isVoidTy() || source->isStructTy() != type->isStructTy()) return nullptr;
+    if (!type->isStructTy()) return adaptWord(builder, value, type);
+    if (source->getStructNumElements() != type->getStructNumElements()) return nullptr;
+    llvm::Value* result = llvm::PoisonValue::get(type);
+    for (unsigned index = 0; index < type->getStructNumElements(); ++index) {
+        auto* word = adaptWord(builder, builder.CreateExtractValue(value, index), type->getStructElementType(index));
+        result = builder.CreateInsertValue(result, word, index);
+    }
+    return result;
 }
 
 }
@@ -146,15 +160,23 @@ llvm::Function* ForeignLinker::framed(llvm::CallBase& call, llvm::Function& targ
     auto* type = llvm::FunctionType::get(target.getReturnType(), types, false);
     auto name = "call:" + target.getName().str();
     for (auto* parameter : types) name += ":" + std::to_string(parameter->getTypeID()) + "." + std::to_string(parameter->getScalarSizeInBits());
+    auto attributes = target.getAttributes();
+    for (unsigned index = 0; index < call.arg_size(); ++index) {
+        auto* structure = call.getParamByValType(index);
+        if (!structure) continue;
+        attributes = attributes.addParamAttributes(module_.getContext(), index, llvm::AttrBuilder(module_.getContext(), call.getAttributes().getParamAttrs(index)));
+        name += "." + std::to_string(index) + "." + std::to_string(module_.getDataLayout().getTypeAllocSize(structure).getFixedValue());
+    }
     if (auto* existing = module_.getFunction(name)) return existing;
     auto* function = llvm::Function::Create(type, llvm::GlobalValue::InternalLinkage, name, module_);
+    function->setAttributes(attributes.removeFnAttributes(module_.getContext()));
     function->addFnAttr(llvm::Attribute::NoInline);
     function->setUWTableKind(llvm::UWTableKind::Default);
     llvm::IRBuilder<> builder(llvm::BasicBlock::Create(module_.getContext(), "", function));
     llvm::SmallVector<llvm::Value*, 8> arguments;
     for (auto& argument : function->args()) arguments.push_back(&argument);
     auto* result = builder.CreateCall(target.getFunctionType(), &target, arguments);
-    result->setAttributes(target.getAttributes().removeFnAttributes(module_.getContext()));
+    result->setAttributes(attributes.removeFnAttributes(module_.getContext()));
     if (type->getReturnType()->isVoidTy()) builder.CreateRetVoid();
     else builder.CreateRet(result);
     return function;
