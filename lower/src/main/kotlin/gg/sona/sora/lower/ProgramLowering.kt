@@ -24,6 +24,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
+    internal val reflection = TypeReflection(this)
     internal val storages = StaticStorages(this)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()

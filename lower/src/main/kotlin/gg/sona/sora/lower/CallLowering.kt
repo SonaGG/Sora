@@ -45,6 +45,9 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     }
 
     private fun special(node: Int, callee: Declaration): Int? {
+        if (callee.name == TYPE_OF) {
+            return builder.objectAddress(program.reflection.of(context.scope, tree.element(tree[node, Slot.TYPE_ARGUMENTS], 0), context.container))
+        }
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
@@ -168,6 +171,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             "ENUM_ENTRIES" to SyntheticBodyKind.ENUM_ENTRIES,
             "ENUM_VALUE_OF" to SyntheticBodyKind.ENUM_VALUEOF,
         )
+        const val TYPE_OF = "kotlin.reflect/typeOf"
         const val BUILTIN_PACKAGE = "kotlin.internal.ir/"
         val ASSERTION_SWITCHES = setOf("kotlin/isAssertionThrowingErrorEnabled", "kotlin/isAssertionArgumentEvaluationEnabled")
         val REFERENCE = Representation.REFERENCE

@@ -116,7 +116,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         val block = tree[node, Slot.TYPE_ARGUMENTS]
         return callee.typeParameters.withIndex().associate { (index, parameter) ->
             val isReified = TypeParameterFlags(callee.tree[parameter, Slot.FLAGS]).isReified
-            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified)
+            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified, context.container)
         }
     }
 }

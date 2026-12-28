@@ -109,6 +109,9 @@ class CompilerTest {
     fun equalities() = checkRecorded("equalities")
 
     @Test
+    fun reflection() = checkRecorded("reflection")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

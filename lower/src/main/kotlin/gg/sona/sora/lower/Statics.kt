@@ -22,12 +22,23 @@ internal class Statics(private val program: ProgramLowering) {
         return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), shape.all.isEmpty() && targets.isEmpty())
     }
 
-    fun array(name: String, elements: List<Int>): Int {
+    fun array(name: String, elements: List<Int?>): Int {
         val type = ArrayType.Array
-        val size = type.dataOffset + elements.size * Int.SIZE_BYTES + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
-        val bytes = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).putInt(ArrayType.LENGTH_OFFSET, elements.size)
-        val targets = elements.mapIndexed { index, element -> type.dataOffset + index * Int.SIZE_BYTES to element }
+        val bytes = arrayBytes(type, elements.size)
+        val targets = elements.mapIndexedNotNull { index, element -> element?.let { type.dataOffset + index * Int.SIZE_BYTES to it } }
         return add(name, bytes, program.classes.array(type).typeInfo, targets, holdsReferences = true, isConstant = elements.isEmpty())
+    }
+
+    fun numbers(name: String, elements: List<Int>): Int {
+        val type = ArrayType.IntArray
+        val bytes = arrayBytes(type, elements.size)
+        elements.forEachIndexed { index, element -> bytes.putInt(type.dataOffset + index * Int.SIZE_BYTES, element) }
+        return add(name, bytes, program.classes.array(type).typeInfo, emptyList(), holdsReferences = false, isConstant = false)
+    }
+
+    private fun arrayBytes(type: ArrayType, count: Int): ByteBuffer {
+        val size = type.dataOffset + count * Int.SIZE_BYTES + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
+        return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).putInt(ArrayType.LENGTH_OFFSET, count)
     }
 
     fun flag(name: String): Int =
