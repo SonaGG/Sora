@@ -10,7 +10,7 @@ internal class Coercion(context: LoweringContext) {
 
     fun coerce(value: Int, from: Representation, to: Representation): Int = when {
         from == to -> value
-        !to.isValue || from == Representation.NOTHING -> Flow.NONE
+        !to.isValue -> Flow.NONE
         from == Representation.UNIT -> builder.objectAddress(program.classes.unitObject)
         to == Representation.REFERENCE -> if (from.isNullable) unlessNull(value, from, to) { box(value, from) } else box(value, from)
         from == Representation.REFERENCE -> if (to.isNullable) unlessNull(value, from, to) { unbox(value, to) } else unbox(value, to)

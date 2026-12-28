@@ -20,12 +20,12 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val result = function.representation(node)
         return when (name) {
             "CHECK_NOT_NULL" -> requireNotNull(arguments[0], result)
-            "noWhenBranchMatchedException" -> fail("NoWhenBranchMatchedException")
-            "THROW_CCE" -> fail("ClassCastException")
-            "THROW_ISE" -> fail("IllegalStateException")
+            "noWhenBranchMatchedException" -> function.fail("NoWhenBranchMatchedException")
+            "THROW_CCE" -> function.fail("ClassCastException")
+            "THROW_ISE" -> function.fail("IllegalStateException")
             "dataClassArrayMemberToString" -> arrayMember(arguments.single(), result, program.known::contentToString)
             "dataClassArrayMemberHashCode" -> arrayMember(arguments.single(), result, program.known::contentHashCode)
-            else -> function.coerce(comparison(name, arguments), Representation.BOOLEAN, result)
+            else -> function.coerce(comparison(name, node, arguments), Representation.BOOLEAN, result)
         }
     }
 
@@ -37,11 +37,6 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         return function.coerce(flow.call(program.function(callee), signature.result.type, value), signature.result, result)
     }
 
-    private fun fail(exception: String): Int {
-        flow.fail(program.throwers.of(exception))
-        return Flow.NONE
-    }
-
     private fun requireNotNull(argument: Int, result: Representation): Int {
         val representation = function.representation(argument)
         val value = function.lower(argument, representation)
@@ -49,7 +44,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         if (representation.isValue && (representation.isReference || representation.isNullable)) {
             val done = flow.join()
             val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef(representation.type)))
-            fail("NullPointerException")
+            function.fail("NullPointerException")
             flow.enterFalse(isNull)
             flow.jump(done)
             flow.place(done)
@@ -57,19 +52,21 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         return function.coerce(value, representation, result)
     }
 
-    private fun comparison(name: String, arguments: List<Int>): Int = when (name) {
-        "less" -> compare(IntPredicate.SLT, FloatPredicate.OLT, arguments)
-        "lessOrEqual" -> compare(IntPredicate.SLE, FloatPredicate.OLE, arguments)
-        "greater" -> compare(IntPredicate.SGT, FloatPredicate.OGT, arguments)
-        "greaterOrEqual" -> compare(IntPredicate.SGE, FloatPredicate.OGE, arguments)
-        "ieee754equals" -> floatingEquality(arguments)
+    private fun comparison(name: String, node: Int, arguments: List<Int>): Int = when (name) {
+        "less" -> compare(IntPredicate.SLT, FloatPredicate.OLT, operandType(name, node), arguments)
+        "lessOrEqual" -> compare(IntPredicate.SLE, FloatPredicate.OLE, operandType(name, node), arguments)
+        "greater" -> compare(IntPredicate.SGT, FloatPredicate.OGT, operandType(name, node), arguments)
+        "greaterOrEqual" -> compare(IntPredicate.SGE, FloatPredicate.OGE, operandType(name, node), arguments)
+        "ieee754equals" -> floatingEquality(operandType(name, node), arguments)
         "EQEQ" -> equality(arguments, byIdentity = false)
         "EQEQEQ" -> equality(arguments, byIdentity = true)
         else -> throw UnsupportedFeatureException("Built-in $name")
     }
 
-    private fun compare(integer: IntPredicate, floating: FloatPredicate, arguments: List<Int>): Int {
-        val representation = operandType(arguments)
+    private fun operandType(name: String, node: Int): Representation =
+        ComparisonOperands.of(context.source.hash(context.symbol(node))) ?: throw UnsupportedFeatureException("Built-in $name")
+
+    private fun compare(integer: IntPredicate, floating: FloatPredicate, representation: Representation, arguments: List<Int>): Int {
         val left = function.lower(arguments[0], representation)
         val right = function.lower(arguments[1], representation)
         return when {
@@ -79,13 +76,8 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         }
     }
 
-    private fun operandType(arguments: List<Int>): Representation =
-        arguments.firstNotNullOfOrNull { program.types.primitive(context.scope, tree[it, Slot.TYPE]) }
-            ?: throw UnsupportedFeatureException("Comparison of boxed numbers")
-
-    private fun floatingEquality(arguments: List<Int>): Int {
-        if (arguments.all { function.representation(it).isPrimitive }) return compare(IntPredicate.EQ, FloatPredicate.OEQ, arguments)
-        val type = operandType(arguments)
+    private fun floatingEquality(type: Representation, arguments: List<Int>): Int {
+        if (arguments.all { function.representation(it).isPrimitive }) return compare(IntPredicate.EQ, FloatPredicate.OEQ, type, arguments)
         val left = function.lower(arguments[0], Representation.REFERENCE)
         val right = function.lower(arguments[1], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE

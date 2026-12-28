@@ -37,7 +37,7 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
-        const char* arguments[] = {"sora", "-max-registers-for-gc-values=16", "-fixup-allow-gcptr-in-csr"};
+        const char* arguments[] = {"sora", "-max-registers-for-gc-values=8", "-fixup-allow-gcptr-in-csr"};
         llvm::cl::ParseCommandLineOptions(3, arguments);
     });
 }

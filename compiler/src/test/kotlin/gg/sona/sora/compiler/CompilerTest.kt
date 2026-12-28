@@ -94,6 +94,9 @@ class CompilerTest {
     fun arrayMembers() = checkRecorded("arraymembers")
 
     @Test
+    fun operands() = checkRecorded("operands")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

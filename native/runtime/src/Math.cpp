@@ -58,6 +58,19 @@ SORA_MATH_IMPORT float remainderf(float, float);
 
 }
 
+#ifdef _WIN32
+extern "C" {
+
+extern double (*__imp_fmod)(double, double);
+extern float (*__imp_fmodf)(float, float);
+
+double fmod(double value, double divisor) { return __imp_fmod(value, divisor); }
+
+float fmodf(float value, float divisor) { return __imp_fmodf(value, divisor); }
+
+}
+#endif
+
 namespace {
 
 template <typename F>

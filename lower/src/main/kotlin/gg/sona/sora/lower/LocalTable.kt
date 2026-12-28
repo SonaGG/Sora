@@ -47,7 +47,7 @@ internal class LocalTable(private val context: LoweringContext, private val memb
             val outer = shape.outer ?: return null
             instance = members.load(instance, outer)
             owner = owner.owner
-            if (owner != null && receiver(owner) == symbol) return Local(instance, isMutable = false, Representation.REFERENCE)
+            if (owner != null && receiver(owner) == symbol) return Local(instance, isMutable = false, outer.representation)
         }
         return null
     }

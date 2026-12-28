@@ -33,8 +33,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
         val isPossible = !actual.isPrimitive || !expected.isPrimitive || actual.type == expected.type
         if (isPossible) return function.lower(node, expected)
         function.lower(node, actual)
-        if (flow.isReachable) flow.fail(program.throwers.of("ClassCastException"))
-        return Flow.NONE
+        return if (flow.isReachable) function.fail("ClassCastException") else Flow.NONE
     }
 
     private fun isInstance(value: Int, type: ErasedType): Int {

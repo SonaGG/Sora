@@ -114,7 +114,16 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun representation(node: Int): Representation = program.types.representation(context.scope, tree[node, Slot.TYPE])
 
     fun coerce(value: Int, from: Representation, to: Representation): Int =
-        if (flow.isReachable) coercion.coerce(value, from, to) else Flow.NONE
+        when {
+            !flow.isReachable -> Flow.NONE
+            to == Representation.NOTHING -> fail("KotlinNothingValueException")
+            else -> coercion.coerce(value, from, to)
+        }
+
+    fun fail(exception: String): Int {
+        flow.fail(program.throwers.of(exception))
+        return Flow.NONE
+    }
 
     fun lower(node: Int, expected: Representation): Int = coerce(lower(node), representation(node), expected)
 
@@ -161,7 +170,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             NodeKind.VARIABLE -> declare(node)
             NodeKind.FUNCTION, NodeKind.CLASS -> context.scope.declare(tree, node)
             NodeKind.LOCAL_DELEGATED_PROPERTY -> {
-                declare(tree[node, Slot.DELEGATE_VARIABLE])
+                context.scope.declare(tree, node)
+                if (tree[node, Slot.DELEGATE_VARIABLE] != IrTree.NONE) declare(tree[node, Slot.DELEGATE_VARIABLE])
                 for (slot in ACCESSORS) if (tree[node, slot] != IrTree.NONE) context.scope.declare(tree, tree[node, slot])
             }
             else -> lower(node)
@@ -244,7 +254,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     private fun read(node: Int): Int {
         val local = locals.find(tree[node, Slot.SYMBOL])
-        return coerce(locals.value(local), local.representation, representation(node))
+        val representation = representation(node)
+        return if (representation == Representation.NOTHING) fail("ClassCastException") else coerce(locals.value(local), local.representation, representation)
     }
 
     private fun write(node: Int): Int {
