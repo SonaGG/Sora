@@ -2,7 +2,9 @@
 
 #include "Conversions.h"
 #include "FrameTables.h"
+#include "LengthHoisting.h"
 #include "PollPlacement.h"
+#include "RangeSplitting.h"
 #include "SafepointVerifier.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -10,6 +12,9 @@
 #include "llvm/Transforms/InstCombine/InstCombine.h"
 #include "llvm/Transforms/Scalar/EarlyCSE.h"
 #include "llvm/Transforms/Scalar/RewriteStatepointsForGC.h"
+#include "llvm/Transforms/Scalar/SimplifyCFG.h"
+#include "llvm/Transforms/Utils/LCSSA.h"
+#include "llvm/Transforms/Utils/LoopSimplify.h"
 
 namespace sora {
 
@@ -23,6 +28,16 @@ llvm::OptimizationLevel levelOf(unsigned level) {
         case 4: return llvm::OptimizationLevel::Os;
         default: return llvm::OptimizationLevel::O2;
     }
+}
+
+void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel level) {
+    passes.addPass(LengthHoistingPass());
+    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    passes.addPass(llvm::LoopSimplifyPass());
+    passes.addPass(llvm::LCSSAPass());
+    passes.addPass(RangeSplittingPass());
+    passes.addPass(llvm::InstCombinePass());
+    passes.addPass(llvm::SimplifyCFGPass());
 }
 
 std::string verify(llvm::Module& module) {
@@ -49,6 +64,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerLoopAnalyses(loops);
     builder.crossRegisterProxies(loops, functions, components, modules);
 
+    builder.registerVectorizerStartEPCallback(addRangeChecks);
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
     passes.addPass(PollPlacementPass());

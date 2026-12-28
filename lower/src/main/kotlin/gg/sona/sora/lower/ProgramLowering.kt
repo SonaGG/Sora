@@ -107,6 +107,7 @@ class ProgramLowering(
         val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
         if (external in NEED_NAMES) classes.needsNames = true
         if (external == TYPE_TEST) classes.needsInstances = true
+        if (external == COLLECTION_RECORD) runtimeCalls.exportMembers(checkNotNull(declaration.owner))
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
@@ -194,7 +195,7 @@ class ProgramLowering(
             val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
             if (type != null) classes.array(type).symbol = symbol
             else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
-            else if (!runtimeCalls.export(symbol) && symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
+            else if (!runtimeCalls.export(symbol) && symbol != STRING_TYPE) throwers.export(symbol)
         }
         declare(name, signature, 0)
     }
@@ -226,6 +227,7 @@ class ProgramLowering(
         private const val COMMON_FRAMES = "kotlin/Throwable.ExceptionTraceBuilder.commonStackFrames"
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
+        private const val COLLECTION_RECORD = "Kotlin_Internal_GC_GCInfoBuilder_Fill"
         private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"
         private val NEED_NAMES = setOf(DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
         private val NATIVE_BODIES = mapOf(
@@ -235,6 +237,7 @@ class ProgramLowering(
             "kotlinx.cinterop/Pinned.unpin" to "sora_unpin",
             "kotlin.native.ref/RegularWeakReferenceImpl.get" to "sora_weak_target",
         )
+        private const val STRING_TYPE = "sora_string_type"
         private const val WEAK_REFERENCE_TYPE = "sora_weak_reference_type"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"

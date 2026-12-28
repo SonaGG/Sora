@@ -56,9 +56,12 @@ enum class RelocationKind : uint32_t { Global64, Global32, Function32 };
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
 constexpr uint32_t kAliasShift = 5;
+constexpr uint32_t kLengthGroup = 4;
+constexpr uint32_t kLengthOffset = 8;
 constexpr unsigned kManagedAddressSpace = 1;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
+constexpr char kEmptyName[] = "sora.empty";
 constexpr char kThreadName[] = "sora_thread";
 constexpr char kForeignName[] = "sora-foreign";
 constexpr char kOwnName[] = "sora-own";

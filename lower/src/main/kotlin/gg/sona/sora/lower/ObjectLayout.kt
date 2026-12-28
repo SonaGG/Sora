@@ -8,12 +8,14 @@ import java.nio.ByteOrder
 
 class ObjectLayout(
     val name: String,
-    val instanceSize: Int,
+    size: Int,
     val referenceOffsets: List<Int> = emptyList(),
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
     val isWeak: Boolean = false,
 ) {
+    val instanceSize: Int = if (elementSize == 0) maxOf(size, SMALLEST_OBJECT) else size
+
     fun weak(): ObjectLayout = ObjectLayout(name, instanceSize, referenceOffsets, isWeak = true)
 
     private fun traits(): Byte = ((if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0)).toByte()
@@ -41,6 +43,7 @@ class ObjectLayout(
         const val ALIGNMENT = 8
         const val HEADER_SIZE = 8
         const val TABLE_OFFSET = 24
+        const val SMALLEST_OBJECT = 16
         private const val NAME_OFFSET = 20
         const val NO_METHOD = -1
     }
