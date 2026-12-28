@@ -1,4 +1,4 @@
-#include "Vector.h"
+#include "MemoryMoves.h"
 
 namespace {
 
@@ -6,7 +6,10 @@ using sora::Bytes;
 using sora::load;
 using sora::store;
 
-constexpr size_t kBlock = 2 * sizeof(Bytes);
+using Narrow = sora::VectorMove<16>;
+using Wide = sora::VectorMove<32>;
+
+constexpr size_t kWideMinimum = 256;
 constexpr size_t kStringInstructionSize = 2048;
 
 #ifdef __x86_64__
@@ -33,10 +36,29 @@ template <typename T>
     store(target + size - sizeof(T), static_cast<T>(pattern));
 }
 
-struct Block {
-    Bytes low;
-    Bytes high;
-};
+#ifdef __x86_64__
+bool hasWideVectors() {
+    static uint8_t known;
+    auto state = __atomic_load_n(&known, __ATOMIC_RELAXED);
+    if (!state) {
+        uint32_t a = 1, b, c, d;
+        __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
+        constexpr uint32_t kRequired = 3U << 27;
+        state = 1;
+        if ((c & kRequired) == kRequired) {
+            uint32_t low, high;
+            __asm__ volatile("xgetbv" : "=a"(low), "=d"(high) : "c"(0));
+            if ((low & 6) == 6) state = 2;
+        }
+        __atomic_store_n(&known, state, __ATOMIC_RELAXED);
+    }
+    return state == 2;
+}
+
+[[gnu::target("avx"), gnu::noinline]] void moveForwardWide(uint8_t* target, const uint8_t* source, size_t size) { Wide::forward(target, source, size); }
+
+[[gnu::target("avx"), gnu::noinline]] void moveBackwardWide(uint8_t* target, const uint8_t* source, size_t size) { Wide::backward(target, source, size); }
+#endif
 
 }
 
@@ -52,28 +74,36 @@ __attribute__((no_builtin("memcpy", "memmove"))) void* memmove(void* destination
         else if (size) *target = *source;
         return destination;
     }
-    if (size <= kBlock) {
+    if (size <= 2 * sizeof(Bytes)) {
         copyEnds<Bytes>(target, source, size);
         return destination;
     }
-    auto distance = static_cast<size_t>(target - source);
-    if (distance >= size) {
-#ifdef __x86_64__
-        if (size >= kStringInstructionSize && 0 - distance >= size) {
-            copyLarge(target, source, size);
-            return destination;
-        }
-#endif
-        auto tail = load<Block>(source + size - kBlock);
-        for (size_t offset = 0; offset < size - kBlock; offset += kBlock) store(target + offset, load<Block>(source + offset));
-        store(target + size - kBlock, tail);
+    if (size <= Narrow::kStride) {
+        Narrow::ends(target, source, size);
         return destination;
     }
-    auto head = load<Block>(source);
-    for (size_t offset = size - kBlock; static_cast<ptrdiff_t>(offset) > 0; offset -= kBlock) {
-        store(target + offset, load<Block>(source + offset));
+    auto distance = static_cast<size_t>(target - source);
+    if (size < Narrow::kMinimum) {
+        auto head = load<Bytes>(source);
+        auto middle = load<Bytes>(source + sizeof(Bytes));
+        Narrow::ends(target + size - Narrow::kStride, source + size - Narrow::kStride, Narrow::kStride);
+        store(target, head);
+        store(target + sizeof(Bytes), middle);
+        return destination;
     }
-    store(target, head);
+#ifdef __x86_64__
+    if (size >= kStringInstructionSize && distance >= size && 0 - distance >= size) {
+        copyLarge(target, source, size);
+        return destination;
+    }
+    if (size >= kWideMinimum && hasWideVectors()) {
+        if (distance >= size) moveForwardWide(target, source, size);
+        else moveBackwardWide(target, source, size);
+        return destination;
+    }
+#endif
+    if (distance >= size) Narrow::forward(target, source, size);
+    else Narrow::backward(target, source, size);
     return destination;
 }
 
