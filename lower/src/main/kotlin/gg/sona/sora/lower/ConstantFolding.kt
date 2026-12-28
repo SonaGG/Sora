@@ -19,7 +19,15 @@ internal class ConstantFolding(private val context: LoweringContext, private val
         return text?.let(::constant)
     }
 
-    fun text(node: Int): String? = ConstantValue.of(context.source, tree, node)?.text(context.source)
+    fun text(node: Int): String? = when {
+        tree.kind(node) == NodeKind.STRING_CONCATENATION -> concatenation(node)
+        program.types.className(context.scope, tree[node, Slot.TYPE]) in UNSIGNED -> null
+        else -> ConstantValue.of(context.source, tree, node)?.text(context.source)
+    }
+
+    private fun concatenation(node: Int): String? = buildString {
+        tree.forEachChild(node, Slot.ARGUMENTS) { append(text(it) ?: return null) }
+    }
 
     private fun callableName(reference: Int): Int {
         if (function.references.bound(reference) == null) return Flow.NONE
@@ -34,6 +42,7 @@ internal class ConstantFolding(private val context: LoweringContext, private val
     private fun constant(text: String): Int = context.builder.objectAddress(program.string(text))
 
     private companion object {
+        val UNSIGNED = setOf("kotlin/UByte", "kotlin/UShort", "kotlin/UInt", "kotlin/ULong")
         const val ENUM_NAME = "kotlin/Enum.name.<get-name>"
         const val CALLABLE_NAME = "kotlin.reflect/KCallable.name.<get-name>"
         const val TRIM_INDENT = "kotlin.text/trimIndent"

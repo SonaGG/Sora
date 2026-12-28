@@ -1,6 +1,7 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 
 internal class Guards(private val program: ProgramLowering) {
@@ -8,7 +9,7 @@ internal class Guards(private val program: ProgramLowering) {
         if (target === base) emptyList() else guards(target, target.parameters.drop(1), base, Barrier.of(base, program.resolver))
 
     fun of(closure: ClassInfo, base: Declaration): List<Guard> {
-        val function = closure.function?.takeIf { it !in closure.closure?.methods.orEmpty() } ?: return emptyList()
+        val function = closure.function?.takeIf { it.kind == NodeKind.FUNCTION && it !in closure.closure?.methods.orEmpty() } ?: return emptyList()
         return guards(function, function.parameters.drop(checkNotNull(closure.closure).boundCount), base, null)
     }
 

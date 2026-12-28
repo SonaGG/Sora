@@ -123,7 +123,7 @@ internal class Resolver(private val libraries: List<Library>) {
         function === base || overridden(function).any { overrides(it, base) }
 
     fun ancestors(type: Declaration): Set<Declaration> =
-        ancestors[type] ?: supertypes(type).flatMapTo(hashSetOf(type), ::ancestors).also { ancestors[type] = it }
+        ancestors[type] ?: supertypes(type).flatMapTo(linkedSetOf(type), ::ancestors).also { ancestors[type] = it }
 
     private fun findDefaults(function: Declaration, isMissing: BooleanArray): Declaration? {
         val providesAll = isMissing.indices.all { !isMissing[it] || function.tree[function.parameters[it], Slot.INITIALIZER] != IrTree.NONE }
