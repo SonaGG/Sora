@@ -1,0 +1,77 @@
+#include "PollPlacement.h"
+
+#include "AllocationChecks.h"
+#include "LoopPolls.h"
+#include "llvm/ADT/SCCIterator.h"
+#include "llvm/Analysis/CallGraph.h"
+#include "llvm/IR/Dominators.h"
+#include "llvm/IR/InstIterator.h"
+#include "llvm/IR/IntrinsicInst.h"
+
+namespace sora {
+
+namespace {
+
+using Members = llvm::SmallPtrSet<llvm::Function*, 8>;
+
+llvm::BasicBlock* recursionPoint(llvm::Function& function, const Members& members, llvm::DominatorTree& dominators) {
+    llvm::BasicBlock* point = nullptr;
+    for (auto& instruction : llvm::instructions(function)) {
+        auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+        if (!call || llvm::isa<llvm::IntrinsicInst>(call) || !dominators.isReachableFromEntry(call->getParent())) continue;
+        auto* callee = call->getCalledFunction();
+        if (callee ? !members.contains(callee) : !function.hasAddressTaken()) continue;
+        point = point ? dominators.findNearestCommonDominator(point, call->getParent()) : call->getParent();
+    }
+    return point;
+}
+
+llvm::SmallSetVector<llvm::BasicBlock*, 16> recursionPoints(llvm::Module& module, llvm::FunctionAnalysisManager& analyses) {
+    llvm::CallGraph graph(module);
+    llvm::SmallSetVector<llvm::BasicBlock*, 16> points;
+    for (auto component = llvm::scc_begin(&graph); !component.isAtEnd(); ++component) {
+        Members members;
+        for (auto* node : *component) {
+            if (component.hasCycle() && node->getFunction()) members.insert(node->getFunction());
+        }
+        for (auto* node : *component) {
+            auto* function = node->getFunction();
+            if (!function || !function->hasGC() || function->isDeclaration()) continue;
+            auto* point = recursionPoint(*function, members, analyses.getResult<llvm::DominatorTreeAnalysis>(*function));
+            if (!point) continue;
+            auto isReturn = [](llvm::BasicBlock* block) { return llvm::isa<llvm::ReturnInst>(block->getTerminator()); };
+            if (AllocationChecks(*function).cover(&function->getEntryBlock(), isReturn, [](llvm::BasicBlock*) { return true; })) continue;
+            points.insert(point);
+        }
+    }
+    return points;
+}
+
+}
+
+llvm::PreservedAnalyses PollPlacementPass::run(llvm::Module& module, llvm::ModuleAnalysisManager& analyses) {
+    auto& functions = analyses.getResult<llvm::FunctionAnalysisManagerModuleProxy>(module).getManager();
+    ThreadState state(module);
+    auto points = recursionPoints(module, functions);
+    std::vector<llvm::Function*> managed;
+    for (auto& function : module) {
+        if (function.hasGC() && !function.isDeclaration()) managed.push_back(&function);
+    }
+    for (auto* function : managed) {
+        AllocationChecks checks(*function);
+        for (auto* point : points) {
+            if (point->getParent() == function) checks.add(point);
+        }
+        LoopPolls polls(state, functions.getResult<llvm::ScalarEvolutionAnalysis>(*function));
+        polls.collect(functions.getResult<llvm::LoopAnalysis>(*function), [&](llvm::Loop& loop) {
+            auto isLatch = [&](llvm::BasicBlock* block) { return loop.isLoopLatch(block); };
+            return checks.cover(loop.getHeader(), isLatch, [&](llvm::BasicBlock* block) { return loop.contains(block); });
+        });
+        polls.place();
+        functions.invalidate(*function, llvm::PreservedAnalyses::none());
+    }
+    for (auto* point : points) LoopPolls::poll(state, &*point->getFirstNonPHIOrDbgOrAlloca());
+    return llvm::PreservedAnalyses::none();
+}
+
+}

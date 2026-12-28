@@ -76,6 +76,9 @@ class MirBuilder(private val function: MirFunction) {
     fun callIndirect(target: Int, returnType: MirType, vararg arguments: Int): Int =
         function.append(MirOp.CALL_INDIRECT, returnType, 0, target, addAll(arguments), arguments.size)
 
+    fun callForeign(target: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.CALL_INDIRECT, returnType, 1, target, addAll(arguments), arguments.size)
+
     fun invoke(callee: Int, returnType: MirType, vararg arguments: Int): Int =
         function.append(MirOp.INVOKE, returnType, 0, callee, addWithTargets(arguments), arguments.size)
 

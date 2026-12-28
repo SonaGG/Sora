@@ -2,6 +2,7 @@
 
 #include "Conversions.h"
 #include "FrameTables.h"
+#include "PollPlacement.h"
 #include "SafepointVerifier.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -50,6 +51,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
 
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
+    passes.addPass(PollPlacementPass());
     passes.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
     passes.run(module, modules);
     if (auto message = verifySafepoints(module); !message.empty()) return message;

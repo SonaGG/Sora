@@ -86,6 +86,6 @@ internal class ForeignCallLowering(private val context: LoweringContext, private
     private fun call(callee: Declaration, symbol: String, arguments: List<ForeignArgument>, result: ForeignType): Int =
         conversions.call(arguments, result) { type, values ->
             val target = program.foreignFunctions.of(symbol, callee.source.library, values.map(builder::type), type)
-            flow.call(target, type, *values)
+            builder.call(target, type, *values)
         }
 }
