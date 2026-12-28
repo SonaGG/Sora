@@ -1,0 +1,21 @@
+kotlin.Int
+kotlin.collections.Map<in kotlin.Number, kotlin.Array<out kotlin.String?>>?
+kotlin.collections.List<*>
+kotlin.Function1<kotlin.Int, kotlin.Unit>
+kotlin.Array<kotlin.IntArray>
+true
+true
+kotlin.collections.List<kotlin.Int>?
+false
+true
+[kotlin.Int]
+true
+true
+kotlin.collections.List<kotlin.collections.Set<Element>>?
+true
+false
+kotlin.collections.Set<First>
+kotlin.collections.List<Second?>?
+reflection.Pair<kotlin.Int, kotlin.String>
+[kotlin.CharSequence, kotlin.Comparable<kotlin.String>]
+INVARIANT

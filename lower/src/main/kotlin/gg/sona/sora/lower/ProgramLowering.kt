@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -7,11 +8,18 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
 
-class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false) {
+class ProgramLowering(
+    private val libraries: List<Library>,
+    private val collectsAlways: Boolean = false,
+    internal val checksCasts: Boolean = false,
+    internal val checksAssertions: Boolean = false,
+) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
+    internal val bounds = TypeBounds(resolver)
+    internal val guards = Guards(this)
     internal val captures = CaptureTable(types)
     internal val dispatch = Dispatch(this)
     internal val shapes = ShapeTable(this)
@@ -25,11 +33,12 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
+    internal val reflection = TypeReflection(this)
     internal val storages = StaticStorages(this)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val externals = HashMap<String, Int>()
-    private val bridges = HashMap<Pair<Int, Signature>, Int>()
+    private val bridges = HashMap<Triple<Int, Signature, List<Guard>>, Int>()
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
@@ -91,13 +100,14 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         index
     }
 
-    internal fun bridge(target: Declaration, signature: Signature): Int = adapt(function(target), signature(target), signature, target)
+    internal fun bridge(target: Declaration, signature: Signature, guards: List<Guard> = emptyList()): Int =
+        adapt(function(target), signature(target), signature, target, guards)
 
-    internal fun adapt(function: Int, actual: Signature, expected: Signature, origin: Declaration): Int {
-        if (actual == expected) return function
-        return bridges.getOrPut(function to expected) {
+    internal fun adapt(function: Int, actual: Signature, expected: Signature, origin: Declaration, guards: List<Guard>): Int {
+        if (actual == expected && guards.isEmpty()) return function
+        return bridges.getOrPut(Triple(function, expected, guards)) {
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
-            lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual)
+            lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual, guards)
             index
         }
     }
@@ -106,6 +116,12 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         defaults.getOrPut(target to isMissing.toList()) {
             lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend) { lowerDefaults(target, isMissing) }
         }
+
+    internal fun annotationMember(type: ClassInfo, selector: Selector): Int? {
+        val annotation = type.supertypes.singleOrNull()?.takeIf { !it.isSynthetic && it.classFlags.kind == ClassKind.ANNOTATION_CLASS } ?: return null
+        val member = listOf(known.equals, known.hashCode, known.toString).firstOrNull { resolver.overrides(selector.declaration, it) } ?: return null
+        return lowered("${annotation.name}.${member.simpleName}", selector.signature, annotation.scope, MANAGED) { annotations.lower(annotation, member) }
+    }
 
     internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)

@@ -46,4 +46,6 @@ fun main() {
     println(greeter.greet())
     greeter = English
     println(greeter.greet())
+    println(Quiet)
+    println(Quiet.volume)
 }

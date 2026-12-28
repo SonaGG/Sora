@@ -22,7 +22,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         }
     }
 
-    fun lower(node: Int, callee: Declaration): Int {
+    fun lower(node: Int, callee: Declaration, expected: Representation): Int {
         val scope = Scope(callee.source, typeArguments(node, callee))
         val nodes = context.children(node, Slot.ARGUMENTS)
         val provided = callee.parameters.mapIndexedNotNull { index, parameter ->
@@ -31,6 +31,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         }
         val result = program.types.representation(scope, callee[Slot.TYPE])
         val inner = LoweringContext(program, scope, context.emission)
+        inner.container = callee
         val body = FunctionLowering(inner, result)
         body.enterInline(callee, provided)
         val missing = callee.parameters.filterIndexed { index, _ -> isMissing(nodes, index) }
@@ -38,7 +39,8 @@ internal class InlineLowering(private val context: LoweringContext, private val 
             val argument = body.inlining.default(callee, parameter, scope) ?: return Flow.NONE
             body.bind(callee, argument)
         }
-        return function.coerce(body.lowerInline(callee, result), result, function.representation(node))
+        val value = body.lowerInline(callee, result)
+        return function.casts.refine(value, result, { program.bounds.of(scope, callee[Slot.TYPE], callee) }, node, expected)
     }
 
     fun lambdaCalled(node: Int): InlineLambda? {
@@ -50,9 +52,13 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     fun invoke(node: Int, lambda: InlineLambda): Int {
         val arguments = context.children(node, Slot.ARGUMENTS).drop(1)
         val values = IntArray(arguments.size) { index ->
-            val value = function.lower(arguments[index], lambda.types[index])
+            val representation = function.representation(arguments[index])
+            val value = function.lower(arguments[index], representation)
             if (!flow.isReachable) return Flow.NONE
-            value
+            if (program.checksCasts && representation == Representation.REFERENCE) {
+                function.casts.check(value, function.casts.bounds(arguments[index]), lambda.bounds(index), acceptsNull = !lambda.types[index].isPrimitive)
+            }
+            function.coerce(value, representation, lambda.types[index])
         }
         return function.coerce(lambda.invoke(values), lambda.result, function.representation(node))
     }
@@ -110,7 +116,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         val block = tree[node, Slot.TYPE_ARGUMENTS]
         return callee.typeParameters.withIndex().associate { (index, parameter) ->
             val isReified = TypeParameterFlags(callee.tree[parameter, Slot.FLAGS]).isReified
-            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified)
+            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified, context.container)
         }
     }
 }

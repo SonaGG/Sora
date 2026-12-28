@@ -39,6 +39,28 @@ inline fun <reified T> negated(value: T): Any? = when (value) {
     else -> null
 }
 
+fun firstOuter(): String {
+    var first: Any? = null
+    val text = StringBuilder()
+    for (round in arrayOf("1", "2", "3")) {
+        class Outer {
+            inner class Inner {
+                fun describe() = round
+
+                fun again() = Outer().Inner().describe()
+
+                inner class Deep {
+                    fun both() = round + describe()
+                }
+            }
+        }
+        if (first == null) first = Outer()
+        val inner = (first as Outer).Inner()
+        text.append('|').append(inner.describe()).append(inner.again()).append(inner.Deep().both())
+    }
+    return text.toString()
+}
+
 fun main() {
     println(greeting)
     println(object : Named() {
@@ -52,4 +74,5 @@ fun main() {
     println(TextReader().read() + TextReader().read("["))
     println(TextReader().pick("x") + TextReader().pick(4))
     println(listOf(negated(1.5), negated(2.5f), negated("c")))
+    println(firstOuter())
 }

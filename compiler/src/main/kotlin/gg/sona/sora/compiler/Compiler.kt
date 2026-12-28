@@ -26,12 +26,13 @@ class Compiler(
         collectsAlways: Boolean = false,
         tested: Set<Path> = emptySet(),
         linkerOptions: List<String> = emptyList(),
+        checksAssertions: Boolean = false,
     ) {
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
             val libraries = opened.map { Library(it, it.ir ?: interop.component(it)) }
-            val program = ProgramLowering(libraries, collectsAlways)
+            val program = ProgramLowering(libraries, collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions)
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
             val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })

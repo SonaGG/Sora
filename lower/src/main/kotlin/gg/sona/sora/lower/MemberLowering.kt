@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
@@ -39,6 +40,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun instanceOf(type: Declaration): Int {
         val storage = program.storages.ofObject(type)
+        if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) program.storages.of(checkNotNull(type.owner)).initializer?.let(::ensure)
         storage.initializer?.let(::ensure)
         return builder.objectAddress(storage.global)
     }
@@ -92,14 +94,16 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     private fun field(node: Int): Declaration = context.resolve(node)
 
     private fun slot(field: Declaration): FieldSlot =
-        if (field.field.isStatic) program.storages.of(field.source).shape.slot(field) else program.shapes.of(checkNotNull(field.owner)).slot(field)
+        if (field.field.isStatic) program.storages.holding(field).shape.slot(field) else program.shapes.of(checkNotNull(field.owner)).slot(field)
 
     private fun holder(field: Declaration, node: Int): Int =
-        if (field.field.isStatic) builder.objectAddress(program.storages.of(field.source).global)
+        if (field.field.isStatic) builder.objectAddress(program.storages.holding(field).global)
         else function.lower(tree[node, Slot.RECEIVER], Representation.REFERENCE)
 
     private fun convert(value: Int, field: Declaration, node: Int): Int =
-        function.coerce(value, program.types.ofField(field), function.representation(node))
+        function.casts.refine(
+            value, program.types.ofField(field), { program.bounds.of(field.scope, field[Slot.TYPE], field) }, node, function.representation(node),
+        )
 
     private fun immediate(field: Declaration, constant: ConstantValue): Int {
         val representation = program.types.ofField(field)

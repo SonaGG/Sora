@@ -8,6 +8,8 @@ internal class KnownFunctions(private val resolver: Resolver) {
 
     val equals: Declaration = any.functions.first { it.name == "kotlin/Any.equals" }
 
+    val hashCode: Declaration = any.functions.first { it.name == "kotlin/Any.hashCode" }
+
     val throwableMessage: Declaration by lazy {
         resolver.classNamed("kotlin", "Throwable").functions.first { it.name == "kotlin/Throwable.message.<get-message>" }
     }
@@ -16,8 +18,25 @@ internal class KnownFunctions(private val resolver: Resolver) {
         resolver.classNamed("kotlin", "String").functions.first { it.name == "kotlin/String.plusImpl" }
     }
 
-    fun toString(representation: Representation): Declaration? = toStrings.getOrPut(representation) {
-        val owner = representation.valueClass ?: resolver.classNamed("kotlin", checkNotNull(representation.kind.className))
-        resolver.implementation(owner, toString)?.takeIf { it !== toString }
+    fun contentToString(array: String): Declaration = resolver.topLevelFunction("kotlin.collections", "contentToString${ofArray(array)}")
+
+    fun contentEquals(array: String): Declaration {
+        val name = if (array == ArrayType.Array.className) "kotlin.Array<out|0:0>?" else "${array.replace('/', '.')}?"
+        val parameters = if (array == ArrayType.Array.className) "{0§<kotlin.Any?>}" else "{}"
+        return resolver.topLevelFunction("kotlin.collections", "contentEquals@$name($name)$parameters")
     }
+
+    fun contentHashCode(array: String): Declaration = resolver.topLevelFunction("kotlin.collections", "contentHashCode${ofArray(array)}")
+
+    private fun ofArray(array: String): String =
+        if (array == ArrayType.Array.className) "@kotlin.Array<out|0:0>?(){0§<kotlin.Any?>}" else "@${array.replace('/', '.')}?(){}"
+
+    fun toString(representation: Representation): Declaration? = toStrings.getOrPut(representation) {
+        resolver.implementation(classOf(representation), toString)?.takeIf { it !== toString }
+    }
+
+    fun hashCode(representation: Representation): Declaration = checkNotNull(resolver.implementation(classOf(representation), hashCode))
+
+    private fun classOf(representation: Representation): Declaration =
+        representation.valueClass ?: resolver.classNamed("kotlin", checkNotNull(representation.kind.className))
 }

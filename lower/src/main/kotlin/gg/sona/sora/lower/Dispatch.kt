@@ -39,11 +39,15 @@ internal class Dispatch(private val program: ProgramLowering) {
         if (type in selector.targets) return
         val closure = type.closure
         if (closure != null && closure.methods.any { program.resolver.overrides(it, selector.declaration) }) {
-            selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration)
+            selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration, program.guards.of(type, selector.declaration))
+            return
+        }
+        program.annotationMember(type, selector)?.let {
+            selector.targets[type] = it
             return
         }
         val implementation = type.supertypes.firstNotNullOfOrNull { program.resolver.implementation(it, selector.declaration) } ?: return
-        selector.targets[type] = program.bridge(implementation, selector.signature)
+        selector.targets[type] = program.bridge(implementation, selector.signature, program.guards.of(implementation, selector.declaration))
     }
 
     private fun emitUnreachable(selector: Selector) {

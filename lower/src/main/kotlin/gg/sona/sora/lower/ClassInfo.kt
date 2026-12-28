@@ -8,6 +8,7 @@ internal class ClassInfo(
     val typeInfo: Int,
     val typeName: TypeName,
     val closure: Closure? = null,
+    val function: Declaration? = null,
 ) {
     var id = 0
     var symbol: String? = null

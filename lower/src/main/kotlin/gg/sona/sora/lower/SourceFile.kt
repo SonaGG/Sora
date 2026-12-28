@@ -32,6 +32,13 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     fun name(symbol: SymbolReference): String =
         names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
+    internal fun hash(symbol: SymbolReference): Long {
+        val tree = IrTree(64)
+        val node = file.signature(symbol.signature, IrDecoder(tree))
+        check(tree.kind(node) == NodeKind.COMMON_SIGNATURE && tree[node, Slot.HAS_HASH] != 0) { "${name(symbol)} has no hash" }
+        return tree.long(node, Slot.HASH_LOW)
+    }
+
     internal fun isPrivate(symbol: SymbolReference): Boolean = SignatureName.PRIVATE_MARK in name(symbol)
 
     fun string(index: Int): String = file.string(index)

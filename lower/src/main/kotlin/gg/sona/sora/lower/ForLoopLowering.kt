@@ -42,6 +42,9 @@ internal class ForLoopLowering(
             val address = builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
             val element = heap.load(address, type.element, AliasGroup.elements(type.element.kind))
             val representation = function.representation(variable)
+            if (context.program.checksCasts && type.element.isReference) {
+                function.casts.check(element, TypeBounds.UNKNOWN, function.casts.bounds(variable), acceptsNull = !representation.isPrimitive)
+            }
             function.bind(tree[variable, Slot.SYMBOL], function.coerce(element, type.element, representation), representation)
             tree.next(variable)
         }

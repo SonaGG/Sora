@@ -93,6 +93,27 @@ class CompilerTest {
     fun locals() = checkRecorded("locals")
 
     @Test
+    fun arrayMembers() = checkRecorded("arraymembers")
+
+    @Test
+    fun operands() = checkRecorded("operands")
+
+    @Test
+    fun barriers() = checkRecorded("barriers")
+
+    @Test
+    fun recursion() = checkRecorded("recursion")
+
+    @Test
+    fun annotations() = checkRecorded("annotations")
+
+    @Test
+    fun equalities() = checkRecorded("equalities")
+
+    @Test
+    fun reflection() = checkRecorded("reflection")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test
@@ -127,6 +148,22 @@ class CompilerTest {
     }
 
     @Test
+    fun genericCastsAreCheckedWhenDebugging() = checkFailure(
+        "castsGenerically",
+        "kotlin.ClassCastException: class failures.Box cannot be cast to class kotlin.String",
+        OptimizationLevel.DEBUG,
+    )
+
+    @Test
+    fun assertionsAreCheckedOnRequest() {
+        val executable = directory.resolve("asserts.exe")
+        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE)
+        assertEquals("evaluated 0\r\n", run(executable).second)
+        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE, checksAssertions = true)
+        assertContains(run(executable).second, "kotlin.AssertionError: evaluated 1")
+    }
+
+    @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
         println("hello world: $size bytes")
@@ -150,8 +187,8 @@ class CompilerTest {
     private fun checkRecorded(name: String) =
         check(name, *checkNotNull(javaClass.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
 
-    private fun checkFailure(name: String, message: String) {
-        val (code, output) = run(compile("failures/$name", OptimizationLevel.RELEASE))
+    private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
+        val (code, output) = run(compile("failures/$name", level))
         assertEquals(134, code)
         assertEquals("Uncaught Kotlin exception: $message\r\n", output)
     }

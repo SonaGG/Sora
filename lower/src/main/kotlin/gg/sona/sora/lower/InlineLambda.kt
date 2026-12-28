@@ -14,6 +14,11 @@ internal class InlineLambda(
     val types: List<Representation> = context.program.types.ofParameters(function).drop(bound.size)
     val result: Representation = context.program.types.ofReturn(function)
 
+    fun bounds(index: Int): Bounds {
+        val parameter = function.parameters[index + bound.size]
+        return context.program.bounds.of(function.scope, function.tree[parameter, Slot.TYPE], function)
+    }
+
     fun invoke(arguments: IntArray): Int {
         val values = bound + arguments
         function.parameters.forEachIndexed { index, parameter ->

@@ -18,6 +18,7 @@ class TestPreparer {
             arguments = arguments(test.directives),
             optIns = test.directives.words("OPT_IN"),
             needsIsolation = isInKotlinPackage || test.isMultiplatform || STANDALONE.any { it in test.directives },
+            checksAssertions = test.checksAssertions,
         )
     }
 
