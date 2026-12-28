@@ -15,6 +15,9 @@ internal class EntryPoint(private val libraries: List<Library>, private val type
         }
     }
 
+    fun testInitializers(libraries: List<Library>): List<Declaration> =
+        libraries.flatMap { library -> functions(library).filter { Annotations.has(it, TEST_INITIALIZER) } }
+
     private fun takesArguments(function: Declaration): Boolean =
         function.parameters.size == 1 && types.className(function.scope, function.tree[function.parameters.single(), Slot.TYPE]) == ARRAY
 
@@ -27,5 +30,6 @@ internal class EntryPoint(private val libraries: List<Library>, private val type
 
     private companion object {
         const val ARRAY = "kotlin/Array"
+        const val TEST_INITIALIZER = "kotlin.native.internal.test/TestInitializer"
     }
 }

@@ -31,14 +31,16 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
 
-    fun lower(entry: String): MirModule {
+    fun lower(entry: String, tested: List<Library> = emptyList()): MirModule {
         classes.string
-        val main = EntryPoint(libraries, types).find(entry)
+        val entries = EntryPoint(libraries, types)
+        val main = entries.find(entry)
+        val initializers = entries.testInitializers(tested)
         val signature = Signature(emptyList(), Representation.UNIT)
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
-        function(main)
+        (initializers + main).forEach(::function)
         drain()
-        lowering(main.scope, start, signature.result).thunks.main(main, collectsAlways)
+        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways)
         drain()
         classes.number()
         dispatch.complete()

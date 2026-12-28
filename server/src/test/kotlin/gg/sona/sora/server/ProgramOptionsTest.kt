@@ -21,6 +21,13 @@ class ProgramOptionsTest {
     }
 
     @Test
+    fun startsTheTestRunnerOfTheStandardLibrary() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=tests", "-library", "main", "-generate-test-runner"))
+        assertEquals("kotlin.native.internal.test/main", options.entry)
+        assertEquals(setOf(directory.resolve("tests")), options.tested)
+    }
+
+    @Test
     fun usesTheDefaultsOfTheStockCompiler() {
         val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
         assertEquals("/main", options.entry)

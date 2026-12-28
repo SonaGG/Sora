@@ -37,11 +37,12 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
     }
 
-    fun main(main: Declaration, isStressed: Boolean) {
+    fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean) {
         flow.start()
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         val onFailure = if (program.runtime.throwsExceptions) flow.join() else null
         flow.handler = onFailure
+        initializers.forEach { calls.invoke(program.function(it), program.signature(it), IntArray(0)) }
         val signature = program.signature(main)
         val arguments = IntArray(signature.parameters.size) {
             calls.invoke(program.external(ARGUMENTS, PROGRAM_ARGUMENTS), PROGRAM_ARGUMENTS, IntArray(0))

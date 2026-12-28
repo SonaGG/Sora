@@ -32,7 +32,6 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         private val LINKED_PREFIXES = listOf("-Xoverride-konan-properties", "-Xpre-link-caches", "-Xexport-library=")
         private val FLAGS = setOf("-opt", "-g", "-enable-assertions", "-ea")
         private val LINKER_PREFIXES = listOf("-Xbinary=", "-Xcache", "-Xauto-cache", "-Xpartial-linkage", "-Xadd-light-debug", "-Xg0", "-Xgeneric-safe-casts")
-        private val TESTS = setOf("-generate-test-runner", "-tr", "-generate-worker-test-runner", "-trw", "-generate-no-exit-test-runner", "-trn")
         private val VALUES = setOf(
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
@@ -46,7 +45,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             while (index < arguments.size) {
                 val argument = arguments[index]
                 when {
-                    argument in TESTS || argument in LINKED || LINKED_PREFIXES.any(argument::startsWith) -> return null
+                    argument in LINKED || LINKED_PREFIXES.any(argument::startsWith) -> return null
                     argument in VALUES -> values[argument] = arguments.getOrNull(++index) ?: return null
                     argument.startsWith("-") -> Unit
                     argument.endsWith(".kt") || File(argument).isDirectory -> sources.add(argument)

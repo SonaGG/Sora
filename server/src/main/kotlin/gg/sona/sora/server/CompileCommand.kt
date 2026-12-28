@@ -13,7 +13,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         options.ignored.forEach { report("warning: Sora ignores $it") }
         val klibs = options.klibs.plusElement(standardLibrary).distinctBy(Path::toRealPath)
         options.output.parent?.let(Files::createDirectories)
-        compiler.compile(klibs, options.entry, options.output, options.level)
+        compiler.compile(klibs, options.entry, options.output, options.level, tested = options.tested)
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)
