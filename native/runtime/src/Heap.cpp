@@ -20,7 +20,7 @@ void Heap::initialize() {
     old_.initialize(memory + Nursery::kSize, kReservation - Nursery::kSize);
     remembered_.initialize();
     retained_.initialize();
-    pending_.initialize();
+    tracing_.initialize();
     pins_.initialize();
     references_.initialize();
     fullThreshold_ = kMinimumFullThreshold;
@@ -44,9 +44,7 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
 
 Object* Heap::allocateOld(size_t size) {
     if (old_.usedBytes() + size > fullThreshold_) collect();
-    oldMutex_.lock();
     auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(old_.allocate(size)) : old_.allocateLarge(size);
-    oldMutex_.unlock();
     remembered_.add(object);
     return object;
 }
@@ -109,28 +107,32 @@ void Heap::collectFully() {
 }
 
 void Heap::visitRoots() {
-    world.visitThreads([this](Thread& thread) {
-        walkStack(stackMaps_, thread, visitRoot, this);
-        if (thread.locals) thread.locals = forward(thread.locals);
-        for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
+    auto& tracer = tracing_.leader();
+    world.visitThreads([&](Thread& thread) {
+        walkStack(stackMaps_, thread, Tracer::visitRoot, &tracer);
+        if (thread.locals) thread.locals = tracer.forward(thread.locals);
+        for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(Tracer::visitRoot, &tracer);
     });
+    references_.visitStrong([&](Object* object) { return tracer.forward(object); });
+    if (full_) scanStatics();
+    else visitRemembered();
+}
+
+void Heap::visitRemembered() {
+    if (remembered_.size() >= kSharedListSize) tracing_.shareList(remembered_.entries(), remembered_.size());
+    else remembered_.visit([this](Object* object) { tracing_.leader().scan(object); });
 }
 
 void Heap::collectStopped() {
     full_ = fullRequested_ || old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
+    tracing_.begin(full_);
     if (full_) {
         pins_.visit([this](Object* object) { old_.retain(object); });
-        old_.beginFullCollection();
+        old_.beginFullCollection([this](uint8_t* begin, uint8_t* end) { tracing_.queue().push({begin, end, TraceRange::kObjects}); });
     }
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
     visitRoots();
-    references_.visitStrong([this](Object* object) { return forward(object); });
-    if (full_) {
-        scanStatics();
-    } else {
-        remembered_.visit([this](Object* object) { scan(object); });
-    }
-    trace();
+    tracing_.run();
     references_.updateWeak([this](Object* object) { return survivor(object); });
     for (auto* step : afterMarking_) {
         if (step) step(*this);
@@ -152,7 +154,7 @@ void Heap::collectStopped() {
 void Heap::scanStatics() {
     if (!&sora_static_objects) return;
     for (uint32_t index = 0; index < sora_static_objects.count; ++index) {
-        scan(reinterpret_cast<Object*>(static_cast<uintptr_t>(sora_static_objects.addresses[index])));
+        tracing_.leader().scan(reinterpret_cast<Object*>(static_cast<uintptr_t>(sora_static_objects.addresses[index])));
     }
 }
 
@@ -167,18 +169,6 @@ uint32_t Heap::identityHash(Object* object) {
         if (__atomic_compare_exchange_n(&object->state, &state, hashed, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) state = hashed;
     }
     return state >> Object::kHashShift;
-}
-
-void Heap::visitRoot(void* context, uintptr_t* slot) {
-    *slot = reinterpret_cast<uintptr_t>(static_cast<Heap*>(context)->forward(reinterpret_cast<Object*>(*slot)));
-}
-
-void Heap::trace() {
-    for (;;) {
-        if (auto* object = old_.takeUnscanned()) scan(object);
-        else if (auto* pending = pending_.pop()) scan(pending);
-        else return;
-    }
 }
 
 void Heap::releasePins() {
@@ -205,48 +195,10 @@ Object* Heap::survivor(Object* object) {
     return !full_ || !old_.isLarge(object) || object->state & Object::kMarked ? object : nullptr;
 }
 
-void Heap::scan(Object* object) {
-    sawPinned_ = false;
-    object->visitReferences([this](CompressedReference& reference) {
-        if (reference) reference = compress(forward(decompress<Object>(reference)));
-    });
-    if (object->typeInfo()->isWeak()) weakReferences_.add(object);
-    if (isYoung(object)) return;
-    object->state |= Object::kUnlogged;
-    if (sawPinned_) retain(object);
-}
-
 void Heap::retain(Object* object) {
+    MutexGuard guard(retainedMutex_);
     object->state &= ~Object::kUnlogged;
     retained_.push(object);
-}
-
-Object* Heap::forward(Object* object) {
-    if (isYoung(object)) return evacuate(object);
-    if (!full_) return object;
-    if (old_.isCondemned(object)) return evacuate(object);
-    if (old_.isLarge(object) && !(object->state & Object::kMarked)) {
-        object->state |= Object::kMarked;
-        pending_.push(object);
-    }
-    return object;
-}
-
-Object* Heap::evacuate(Object* object) {
-    if (object->isForwarded()) return object->forwardee();
-    if (object->state & Object::kPinned && isYoung(object)) {
-        sawPinned_ = true;
-        if (!(object->state & Object::kMarked)) {
-            object->state |= Object::kMarked;
-            pending_.push(object);
-        }
-        return object;
-    }
-    size_t size = object->size();
-    auto* copy = reinterpret_cast<Object*>(old_.allocate(size));
-    __builtin_memcpy(copy, object, size);
-    object->forwardTo(copy);
-    return copy;
 }
 
 }

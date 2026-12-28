@@ -11,12 +11,18 @@ World world;
 
 namespace {
 
+enum Stop : uint32_t { kNone, kStopping, kAwaited };
+
 constexpr uint32_t kSpins = 256;
 
 bool isStopping() { return __atomic_load_n(&sora_stop_requested, __ATOMIC_ACQUIRE); }
 
 void awaitResumption() {
-    while (isStopping()) waitWhileEqual(&sora_stop_requested, 1, kForever);
+    while (isStopping()) {
+        uint32_t expected = kStopping;
+        auto isMarked = __atomic_compare_exchange_n(&sora_stop_requested, &expected, kAwaited, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+        if (isMarked || expected == kAwaited) waitWhileEqual(&sora_stop_requested, kAwaited, kForever);
+    }
 }
 
 }
@@ -65,7 +71,7 @@ bool World::stop() {
         poll();
         return false;
     }
-    __atomic_store_n(&sora_stop_requested, 1, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sora_stop_requested, kStopping, __ATOMIC_SEQ_CST);
     registry_.unlock();
     if (!isAlone()) awaitThreads();
     return true;
@@ -87,11 +93,7 @@ void World::awaitThreads() {
 
 void World::resume() {
     visitThreads([](Thread& thread) { thread.limit = thread.bufferEnd; });
-    registry_.lock();
-    __atomic_store_n(&sora_stop_requested, 0, __ATOMIC_SEQ_CST);
-    bool hasWaiters = !isAlone();
-    registry_.unlock();
-    if (hasWaiters) wakeAll(&sora_stop_requested);
+    if (__atomic_exchange_n(&sora_stop_requested, kNone, __ATOMIC_SEQ_CST) == kAwaited) wakeAll(&sora_stop_requested);
 }
 
 void World::poll() { outside(awaitResumption); }

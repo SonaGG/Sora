@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ObjectHeader.h"
+
 namespace sora {
 
 constexpr unsigned kReferenceShift = 3;
@@ -58,9 +60,15 @@ struct Object {
     void setTypeInfo(const TypeInfo* info) { type = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(info)); }
     bool isForwarded() const { return state & kForwarded; }
     Object* forwardee() const { return decompress<Object>(type); }
-    void forwardTo(Object* target) {
-        type = compress(target);
-        state = kForwarded;
+
+    ObjectHeader header() const {
+        ObjectHeader header;
+        __atomic_load(words(), &header, __ATOMIC_ACQUIRE);
+        return header;
+    }
+    void setHeader(ObjectHeader header) { __atomic_store(words(), &header, __ATOMIC_RELAXED); }
+    bool replaceHeader(ObjectHeader& expected, ObjectHeader header) {
+        return __atomic_compare_exchange(words(), &expected, &header, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
     }
 
     uint32_t setBits(uint32_t bits) { return __atomic_fetch_or(&state, bits, __ATOMIC_ACQ_REL); }
@@ -70,8 +78,8 @@ struct Object {
     CompressedReference* field(uint32_t offset) {
         return reinterpret_cast<CompressedReference*>(reinterpret_cast<uint8_t*>(this) + offset);
     }
-    size_t size() {
-        auto* info = typeInfo();
+    size_t size() { return size(typeInfo()); }
+    size_t size(const TypeInfo* info) {
         size_t bytes = info->instanceSize;
         if (info->elementSize) bytes += static_cast<size_t>(info->elementSize) * elementCount();
         return (bytes + kObjectAlignment - 1) & ~(kObjectAlignment - 1);
@@ -85,7 +93,14 @@ struct Object {
         auto* elements = field(info->instanceSize);
         for (uint32_t index = 0; index < elementCount(); ++index) visit(elements[index]);
     }
+
+private:
+    ObjectHeader* words() const { return reinterpret_cast<ObjectHeader*>(const_cast<Object*>(this)); }
 };
+
+inline ObjectHeader ObjectHeader::forwarding(const Object* target) { return {compress(target), Object::kForwarded}; }
+inline bool ObjectHeader::isForwarded() const { return state & Object::kForwarded; }
+inline Object* ObjectHeader::forwardee() const { return decompress<Object>(type); }
 
 static_assert(sizeof(Object) == 8);
 

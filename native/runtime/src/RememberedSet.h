@@ -23,6 +23,8 @@ public:
         }
     }
 
+    Object** entries() { return &objects_[0]; }
+    size_t size() const { return objects_.size(); }
     void clear() { objects_.clear(); }
 
 private:

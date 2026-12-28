@@ -6,7 +6,7 @@ namespace sora {
 
 namespace {
 
-struct ObjectHeader {
+struct MapHeader {
     uint32_t recordCount;
     uint32_t functionCount;
     uint32_t mapSize;
@@ -20,8 +20,8 @@ T read(const uint8_t* address) {
 }
 
 template <typename Visit>
-const uint8_t* visitRecords(const uint8_t* object, const ObjectHeader& header, Visit visit) {
-    auto* maps = object + sizeof(ObjectHeader);
+const uint8_t* visitRecords(const uint8_t* object, const MapHeader& header, Visit visit) {
+    auto* maps = object + sizeof(MapHeader);
     auto* cursor = maps + header.mapSize;
     for (uint32_t function = 0; function < header.functionCount; ++function) {
         auto address = reinterpret_cast<uintptr_t>(cursor) + static_cast<intptr_t>(read<int32_t>(cursor));
@@ -51,8 +51,8 @@ StackSlot StackMapReader::slot() {
 
 void StackMapTable::load(ByteRange section) {
     size_t count = 0;
-    for (auto* cursor = section.begin; cursor + sizeof(ObjectHeader) <= section.end;) {
-        auto header = read<ObjectHeader>(cursor);
+    for (auto* cursor = section.begin; cursor + sizeof(MapHeader) <= section.end;) {
+        auto header = read<MapHeader>(cursor);
         count += header.recordCount;
         cursor = align4(visitRecords(cursor, header, [](uintptr_t, const uint8_t*) {}));
     }
@@ -61,8 +61,8 @@ void StackMapTable::load(ByteRange section) {
     entries_ = static_cast<Entry*>(reserveLow(capacity * sizeof(Entry), kAddressLimit));
     if (!entries_ || !commit(entries_, capacity * sizeof(Entry))) fail("cannot allocate the stack map table");
     mask_ = capacity - 1;
-    for (auto* cursor = section.begin; cursor + sizeof(ObjectHeader) <= section.end;) {
-        auto header = read<ObjectHeader>(cursor);
+    for (auto* cursor = section.begin; cursor + sizeof(MapHeader) <= section.end;) {
+        auto header = read<MapHeader>(cursor);
         cursor = align4(visitRecords(cursor, header, [&](uintptr_t address, const uint8_t* map) { insert(address, map); }));
     }
 }

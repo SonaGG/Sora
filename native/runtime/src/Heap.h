@@ -7,6 +7,7 @@
 #include "ReferenceTable.h"
 #include "RememberedSet.h"
 #include "StackMap.h"
+#include "Tracing.h"
 #include "WeakReferences.h"
 
 namespace sora {
@@ -20,6 +21,8 @@ public:
     void unpin(Object* object);
     ReferenceTable& references() { return references_; }
     Cleaners& cleaners() { return cleaners_; }
+    ChunkSpace& oldSpace() { return old_; }
+    Tracing& tracing() { return tracing_; }
     WeakReferences& weakReferences() { return weakReferences_; }
     Object* survivor(Object* object);
     void retain(Object* object);
@@ -41,32 +44,29 @@ private:
     static constexpr size_t kReservation = size_t{8} << 30;
     static constexpr int kAttempts = 3;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
+    static constexpr size_t kSharedListSize = 4096;
     static constexpr size_t kPinnedNurseryLimit = Nursery::kSize / 8;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
 
-    static void visitRoot(void* heap, uintptr_t* slot);
     uint8_t* allocateYoung(size_t size);
     Object* allocateOld(size_t size);
     void releasePins();
     void collect();
     void collectStopped();
     void visitRoots();
-    void trace();
+    void visitRemembered();
     void scanStatics();
-    void scan(Object* object);
-    Object* forward(Object* object);
-    Object* evacuate(Object* object);
     bool contains(const void* address) const {
         return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
     }
 
-    Mutex oldMutex_;
+    Mutex retainedMutex_;
     Mutex pinMutex_;
     StackMapTable stackMaps_;
     ChunkSpace old_;
     RememberedSet remembered_;
     ObjectList retained_;
-    ObjectList pending_;
+    Tracing tracing_;
     PinTable pins_;
     Nursery nursery_;
     ReferenceTable references_;
@@ -82,7 +82,6 @@ private:
     bool full_;
     bool fullRequested_;
     bool stress_;
-    bool sawPinned_;
 };
 
 extern Heap heap;

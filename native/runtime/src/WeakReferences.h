@@ -13,8 +13,8 @@ class WeakReferences {
 public:
     void add(Object* object) {
         auto* reference = static_cast<WeakReference*>(object);
-        reference->next = first_;
-        first_ = reference;
+        reference->next = __atomic_load_n(&first_, __ATOMIC_RELAXED);
+        while (!__atomic_compare_exchange_n(&first_, &reference->next, reference, true, __ATOMIC_RELEASE, __ATOMIC_RELAXED)) {}
     }
 
     WeakReference* take() {
