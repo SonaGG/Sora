@@ -18,6 +18,8 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val classes = ClassTable(this)
     internal val coroutines = CoroutineTable(this)
     internal val closures = ClosureTable(this)
+    internal val foreignTypes = ForeignTypeTable(this)
+    internal val foreignFunctions = ForeignFunctionTable(module)
     internal val callbacks = CallbackTable(this)
     internal val arrays = ArrayTable(this)
     internal val throwers = Throwers(this)
@@ -50,6 +52,8 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         classes.complete()
         return module
     }
+
+    val foreignLibraries: Set<Library> get() = foreignFunctions.libraries
 
     internal fun signature(function: Declaration): Signature {
         val parameters = capturesOf(function).map { it.representation } + types.ofParameters(function)
@@ -151,7 +155,8 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {
         val intrinsic = Annotations.argument(declaration, INTRINSIC_ANNOTATION)
         val hasBody = declaration[Slot.BODY] != IrTree.NONE
-        if (!hasBody && intrinsic == null && external == null) throw UnsupportedFeatureException("External function ${declaration.name}")
+        val isForeign = !hasBody && ForeignTypes.isForeign(declaration, resolver)
+        if (!hasBody && intrinsic == null && external == null && !isForeign) throw UnsupportedFeatureException("External function ${declaration.name}")
         if (declaration.isSuspend) {
             pending.addLast { lowerSuspending(declaration.scope, index, signature) { lowerBody(declaration, signature) } }
             return
@@ -161,6 +166,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
             when {
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
                 external != null -> lowering.lowerExternal(external, signature)
+                isForeign -> lowering.lowerForeign(declaration, signature)
                 hasBody -> lowering.lowerBody(declaration, signature)
                 else -> lowering.lowerIntrinsic(checkNotNull(intrinsic), signature)
             }

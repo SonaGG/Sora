@@ -23,14 +23,19 @@ class Compiler(private val codegen: NativeCodegen, private val linker: WindowsLi
         try {
             klibs.mapTo(opened, Klib::open)
             val libraries = opened.map(::Library)
-            val module = ProgramLowering(libraries, collectsAlways).lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
-            linker.link(listOf(codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level))), output)
+            val program = ProgramLowering(libraries, collectsAlways)
+            val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
+            val foreign = program.foreignLibraries
+            val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })
+            linker.link(listOf(artifact), output, foreign.flatMap(Library::linkerOptions).distinct())
         } finally {
             opened.forEach(Klib::close)
         }
     }
 
     companion object {
+        private const val TARGET = "mingw_x64"
+
         fun fromSystemProperties(): Compiler {
             val codegen = NativeCodegen(directory("sora.native.dir"))
             return Compiler(codegen, WindowsLinker(codegen, directory("sora.runtime.dir"), directory("sora.sysroot")))

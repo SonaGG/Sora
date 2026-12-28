@@ -19,6 +19,8 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val inlining = function.inlining
     private val suspending = SuspendLowering(context, function, this)
     private val foreign = ForeignLowering(context, function)
+    private val foreignCalls = ForeignCallLowering(context, function)
+    private val foreignMembers = ForeignMemberLowering(context, function)
     private val atomics = AtomicLowering(context, function, externals)
 
     fun lower(node: Int): Int {
@@ -28,6 +30,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
         if (name in ASSERTION_SWITCHES) return builder.const(MirType.I1, 0)
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
+        Annotations.argument(callee, ForeignTypes.CALL)?.let { return foreignCalls.lower(node, callee, it) }
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
@@ -87,6 +90,14 @@ internal class CallLowering(private val context: LoweringContext, private val fu
 
     fun target(callee: Declaration): Int = if (callee.isVirtual) program.dispatch.selector(callee).index else program.function(callee)
 
+    fun foreignBody(callee: Declaration, signature: Signature) {
+        val symbol = Annotations.argument(callee, ForeignTypes.CALL)
+        if (symbol != null) return foreignCalls.lowerBody(callee, symbol, signature)
+        val member = checkNotNull(ForeignMember.of(callee, program.resolver))
+        val arguments = IntArray(signature.parameters.size, builder::parameter)
+        function.returnValue(foreignMembers.lower(callee, member, arguments))
+    }
+
     fun intrinsic(kind: String, arguments: IntArray, signature: Signature): Int = intrinsics.lower(kind, arguments, signature)
 
     fun external(name: String, arguments: IntArray): Int = externals.lower(name, arguments)
@@ -140,6 +151,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private fun direct(callee: Declaration, signature: Signature, arguments: IntArray): Int {
         if (callee.isAbstract) throw UnsupportedFeatureException("Direct call to abstract ${callee.name}")
         Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)?.let { return intrinsic(it, arguments, signature) }
+        ForeignMember.of(callee, program.resolver)?.let { return foreignMembers.lower(callee, it, arguments) }
         val external = Annotations.argument(callee, ProgramLowering.EXTERNAL_ANNOTATION)
         if (external != null && ExternalLowering.isInline(external)) return external(external, arguments)
         return invoke(program.function(callee), signature, arguments)

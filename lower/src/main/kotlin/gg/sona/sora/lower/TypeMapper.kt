@@ -8,6 +8,7 @@ import gg.sona.sora.klib.Nullability
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.klib.TypeProjection
 
 internal class TypeMapper(private val resolver: Resolver) {
     private val pointed = HashMap<Declaration, Boolean>()
@@ -35,6 +36,26 @@ internal class TypeMapper(private val resolver: Resolver) {
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         if (symbol.kind == SymbolKind.CLASS) return scope.source.name(symbol)
         return scope.typeArgument(symbol)?.let { className(it.scope, it.type) }
+    }
+
+    fun declaration(scope: Scope, type: Int): Declaration? {
+        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        val tree = IrTree(64)
+        val node = scope.source.file.type(type, IrDecoder(tree))
+        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
+        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
+        if (symbol.kind == SymbolKind.CLASS) return resolver.resolve(scope, symbol)
+        return scope.typeArgument(symbol)?.let { declaration(it.scope, it.type) }
+    }
+
+    fun argument(scope: Scope, type: Int, index: Int): Pair<Scope, Int>? {
+        val tree = IrTree(64)
+        val node = scope.source.file.type(type, IrDecoder(tree))
+        if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
+        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
+        if (symbol.kind != SymbolKind.CLASS) return scope.typeArgument(symbol)?.let { argument(it.scope, it.type, index) }
+        val projection = TypeProjection(tree.element(tree[node, Slot.TYPE_PROJECTIONS], index))
+        return if (projection.isStar) null else scope to projection.type
     }
 
     fun primitive(scope: Scope, type: Int): Representation? = className(scope, type)?.let(primitives::get)

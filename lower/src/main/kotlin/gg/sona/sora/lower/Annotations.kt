@@ -6,10 +6,12 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
 internal object Annotations {
-    fun has(declaration: Declaration, annotation: String): Boolean {
+    fun has(declaration: Declaration, annotation: String): Boolean = has(declaration, declaration.node, annotation)
+
+    fun has(declaration: Declaration, node: Int, annotation: String): Boolean {
         val tree = declaration.tree
-        tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
-            if (declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])) == "$annotation.<init>") return true
+        tree.forEachChild(node, Slot.ANNOTATIONS) {
+            if (declaration.source.name(SymbolReference(tree[it, Slot.SYMBOL])) == "$annotation.<init>") return true
         }
         return false
     }

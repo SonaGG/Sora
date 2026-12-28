@@ -23,6 +23,13 @@ internal class EnumLowering(
         return builder.objectAddress(storage(checkNotNull(entry.parent)).instance(entry))
     }
 
+    fun ofValue(type: Declaration, value: Int): Int {
+        val companion = checkNotNull(type.companion) { "${type.name} has no companion object" }
+        val lookup = companion.functions.first { it.name == "${companion.name}.byValue" }
+        val instance = members.instanceOf(companion)
+        return flow.call(program.function(lookup), MirType.REF, instance, value)
+    }
+
     fun lowerGenerated(type: Declaration, kind: SyntheticBodyKind) {
         val name = if (kind == SyntheticBodyKind.ENUM_VALUEOF) builder.parameter(0) else Flow.NONE
         function.returnValue(lower(type, kind, name))

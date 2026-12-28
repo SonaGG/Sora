@@ -5,7 +5,7 @@ import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirType
 
-class RuntimeSymbols(module: MirModule) {
+class RuntimeSymbols(private val module: MirModule) {
     val allocate = module.add(
         MirFunction("sora_allocate", MirType.REF, listOf(MirType.PTR, MirType.I32), FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask),
     )
@@ -29,11 +29,19 @@ class RuntimeSymbols(module: MirModule) {
             MirFunction("sora_copy_elements", MirType.VOID, listOf(MirType.REF, MirType.REF, MirType.I32), FunctionFlag.NO_SAFEPOINT.mask),
         )
     }
+    val foreignMark by lazy { leaf("sora_foreign_mark", MirType.PTR) }
+    val foreignRelease by lazy { leaf("sora_foreign_release", MirType.VOID, MirType.PTR) }
+    val foreignAllocate by lazy { leaf("sora_foreign_allocate", MirType.PTR, MirType.I64) }
+    val foreignString by lazy { leaf("sora_foreign_string", MirType.PTR, MirType.REF) }
+    val foreignWideString by lazy { leaf("sora_foreign_wide_string", MirType.PTR, MirType.REF) }
     private val throwing = lazy { module.add(MirFunction("sora_throw", MirType.VOID, listOf(MirType.REF), FAILURE)) }
     val throwException by throwing
     val reportUncaught by lazy { module.add(MirFunction("sora_report_uncaught", MirType.VOID, listOf(MirType.REF), FAILURE)) }
 
     val throwsExceptions: Boolean get() = throwing.isInitialized()
+
+    private fun leaf(name: String, result: MirType, vararg parameters: MirType): Int =
+        module.add(MirFunction(name, result, parameters.toList(), FunctionFlag.NO_SAFEPOINT.mask))
 
     private companion object {
         val FAILURE = FunctionFlag.COLD.mask or FunctionFlag.NO_RETURN.mask or FunctionFlag.NO_SAFEPOINT.mask

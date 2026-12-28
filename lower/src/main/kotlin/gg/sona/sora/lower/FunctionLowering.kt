@@ -52,6 +52,11 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         returnValue(calls.intrinsic(kind, IntArray(signature.parameters.size, builder::parameter), signature))
     }
 
+    fun lowerForeign(function: Declaration, signature: Signature) {
+        flow.start()
+        calls.foreignBody(function, signature)
+    }
+
     fun lowerExternal(name: String, signature: Signature) {
         flow.start()
         returnValue(calls.external(name, IntArray(signature.parameters.size, builder::parameter)))
@@ -149,6 +154,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, result)
 
     fun instanceOf(type: Declaration): Int = members.instanceOf(type)
+
+    fun enumerationOf(type: Declaration, value: Int): Int = enums.ofValue(type, value)
 
     fun enumEntry(node: Int): Int = enums.address(node)
 
