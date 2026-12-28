@@ -97,6 +97,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val representations = arguments.map(function::representation)
         val isNull = arguments.map(::isNull)
         val shared = when {
+            !byIdentity && isNull.none { it } && representations.any { it.valueClass?.let(program.types::comparesByValue) == false } -> Representation.REFERENCE
             isNull[1] && representations[0].isNullable -> representations[0]
             isNull[0] && representations[1].isNullable -> representations[1]
             representations[0] == representations[1] && representations[0].isValue -> representations[0]

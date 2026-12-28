@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.FunctionInterfaceBuilder
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.Modality
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Nullability
 import gg.sona.sora.klib.Slot
@@ -38,7 +39,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun primitive(scope: Scope, type: Int): Representation? = className(scope, type)?.let(primitives::get)
 
-    fun isUnboxed(type: Declaration): Boolean = type.classFlags.isValue || type.name in NATIVE_POINTERS
+    fun isUnboxed(type: Declaration): Boolean = type.classFlags.isValue && isInline(type) || type.name in NATIVE_POINTERS
 
     fun ofValueClass(type: Declaration, isNullable: Boolean = false): Representation {
         if (type.name in NATIVE_POINTERS) {
@@ -68,6 +69,18 @@ internal class TypeMapper(private val resolver: Resolver) {
     fun stored(scope: Scope, type: Int): Representation =
         representation(scope, type).takeIf(Representation::isValue) ?: Representation.REFERENCE
 
+    fun comparesByValue(type: Declaration): Boolean {
+        if (!type.classFlags.isValue) return true
+        val equals = type.functions.firstOrNull { it.simpleName == "equals" && it.parameters.size == 2 && it[Slot.OVERRIDDEN] != IrTree.NONE }
+        if (equals != null && GENERATED !in type.source.string(equals[Slot.ORIGIN])) return false
+        return underlyingType(type).let { (scope, underlying) -> stored(scope, underlying) }.valueClass?.let(::comparesByValue) != false
+    }
+
+    private fun isInline(type: Declaration): Boolean {
+        if (type[Slot.UNDERLYING_TYPE] != IrTree.NONE) return true
+        return type.classFlags.modality == Modality.FINAL && type.fields.size == 1 && resolver.superclass(type) == null
+    }
+
     private fun underlyingType(type: Declaration): Pair<Scope, Int> {
         val declared = type[Slot.UNDERLYING_TYPE]
         if (declared != IrTree.NONE) return type.scope to declared
@@ -81,7 +94,9 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (tree.kind(node) == NodeKind.DEFINITELY_NOT_NULL_TYPE) return false
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return true
         val isClass = SymbolReference(tree[node, Slot.SYMBOL]).kind == SymbolKind.CLASS
-        return !isClass || tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal || representation(scope, type).isNullable
+        if (!isClass || tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal) return true
+        val valueClass = representation(scope, type).valueClass?.takeIf { it.classFlags.isValue } ?: return false
+        return underlyingType(valueClass).let { (inner, underlying) -> acceptsNull(inner, underlying) }
     }
 
     private fun compute(scope: Scope, type: Int): Representation {
@@ -111,6 +126,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     private companion object {
+        const val GENERATED = "GENERATED_"
         const val NATIVE_POINTER = "kotlin.native.internal/NativePtr"
         const val VECTOR = "kotlinx.cinterop/Vector128"
         val NATIVE_POINTERS = setOf(NATIVE_POINTER, "kotlin.native.internal/NonNullNativePtr")
