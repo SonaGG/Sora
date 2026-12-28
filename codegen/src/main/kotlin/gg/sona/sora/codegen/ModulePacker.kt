@@ -12,6 +12,7 @@ internal class ModulePacker(private val module: MirModule) {
     private val name = module.name.encodeToByteArray()
     private val functionNames = Array(module.functions.size) { module.functions[it].name.encodeToByteArray() }
     private val globalNames = Array(module.globals.size) { module.globals[it].name.encodeToByteArray() }
+    private val symbols = module.symbols.names.map(String::encodeToByteArray)
     private lateinit var segment: MemorySegment
     private var position = 0L
 
@@ -20,6 +21,8 @@ internal class ModulePacker(private val module: MirModule) {
         word(MAGIC)
         word(VERSION)
         bytes(name)
+        word(symbols.size)
+        symbols.forEach(::bytes)
         word(module.globals.size)
         word(module.functions.size)
         module.globals.forEachIndexed(::global)
@@ -55,16 +58,24 @@ internal class ModulePacker(private val module: MirModule) {
         words(function.third)
         words(function.blockStarts)
         words(function.extra)
+        val sources = function.sources
+        word(sources?.scopes?.size ?: 0)
+        if (sources == null) return
+        word(sources.positions.size)
+        words(sources.scopes)
+        words(sources.positions)
+        words(function.locations)
     }
 
     private fun size(): Long {
-        var words = 4L + paddedWords(name)
+        var words = 5L + paddedWords(name) + symbols.sumOf { 1 + paddedWords(it) }
         module.globals.forEachIndexed { index, global ->
             words += 5 + paddedWords(globalNames[index]) + paddedWords(global.bytes) + global.relocations.size * 3
         }
         module.functions.forEachIndexed { index, function ->
-            words += 7 + paddedWords(functionNames[index]) + function.parameterTypes.size
+            words += 8 + paddedWords(functionNames[index]) + function.parameterTypes.size
             words += function.heads.size * 4L + function.blockStarts.size + function.extra.size
+            function.sources?.let { words += 1 + it.scopes.size + it.positions.size + function.locations.size }
         }
         return (words + 1) * Int.SIZE_BYTES
     }
@@ -89,6 +100,6 @@ internal class ModulePacker(private val module: MirModule) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 4
+        const val VERSION = 6
     }
 }

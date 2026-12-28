@@ -33,11 +33,16 @@ void FunctionBuilder::build() {
         blocks_.push_back(llvm::BasicBlock::Create(function_.getContext(), "", &function_));
     }
     landings_.resize(blocks_.size());
+    std::vector<llvm::DILocation*> locations;
+    if (auto* debug = module_.debug()) locations = debug->locate(record_, function_);
     for (uint32_t index = 0; index < record_.parameterTypes.size(); ++index) values_[index] = function_.getArg(index);
     for (uint32_t block = 0; block < blocks_.size(); ++block) {
         current_ = block;
         builder_.SetInsertPoint(blocks_[block]);
-        for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) values_[index] = emit(index);
+        for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) {
+            if (!locations.empty()) builder_.SetCurrentDebugLocation(locations[index]);
+            values_[index] = emit(index);
+        }
     }
     connectPhis();
 }

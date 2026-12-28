@@ -11,19 +11,40 @@ internal class CaptureTable(private val types: TypeMapper) {
     private val captures = HashMap<Declaration, List<Capture>>()
 
     fun of(declaration: Declaration): List<Capture> = captures.getOrPut(declaration) {
+        val result = free(reachable(declaration)).getValue(declaration)
+        val declared = uses(declaration).declared + enclosingReceivers(declaration) + ofOuter(declaration)
+        result.filterKeys { it !in declared }.map { (symbol, representation) -> Capture(symbol, representation) }
+    }
+
+    private fun reachable(declaration: Declaration): Set<Declaration> {
         val reachable = LinkedHashSet<Declaration>()
         val pending = ArrayDeque(listOf(declaration))
         while (pending.isNotEmpty()) {
             val next = pending.removeFirst()
             if (reachable.add(next)) pending.addAll(uses(next).callees)
         }
-        val result = LinkedHashMap<Int, Representation>()
-        for (callee in reachable) {
-            val own = uses(callee)
-            for ((symbol, representation) in own.values) if (symbol !in own.declared) result.putIfAbsent(symbol, representation)
+        return reachable
+    }
+
+    private fun free(declarations: Set<Declaration>): Map<Declaration, Map<Int, Representation>> {
+        val free = declarations.associateWith { declaration ->
+            val own = uses(declaration)
+            LinkedHashMap(own.values.filterKeys { it !in own.declared })
         }
-        val declared = uses(declaration).declared + enclosingReceivers(declaration) + ofOuter(declaration)
-        result.filterKeys { it !in declared }.map { (symbol, representation) -> Capture(symbol, representation) }
+        do {
+            var hasChanged = false
+            for (declaration in declarations.reversed()) {
+                val own = uses(declaration)
+                val known = free.getValue(declaration)
+                for (callee in own.callees) {
+                    if (callee === declaration) continue
+                    for ((symbol, representation) in free.getValue(callee)) {
+                        if (symbol !in own.declared && known.putIfAbsent(symbol, representation) == null) hasChanged = true
+                    }
+                }
+            }
+        } while (hasChanged)
+        return free
     }
 
     private fun ofOuter(declaration: Declaration): List<Int> {

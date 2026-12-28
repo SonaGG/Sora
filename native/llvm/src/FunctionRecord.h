@@ -16,6 +16,9 @@ struct FunctionRecord {
     llvm::ArrayRef<uint32_t> third;
     llvm::ArrayRef<uint32_t> blockStarts;
     llvm::ArrayRef<uint32_t> extra;
+    llvm::ArrayRef<uint32_t> scopes;
+    llvm::ArrayRef<uint32_t> positions;
+    llvm::ArrayRef<uint32_t> locations;
 
     static FunctionRecord read(Reader& reader);
 

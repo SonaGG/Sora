@@ -38,9 +38,7 @@ extern "C" sora::Array* sora_arguments() {
     sora::RootScope scope(roots, 1);
     for (uint32_t index = 0; line.hasNext(); ++index) {
         auto* argument = sora::readArgument(line);
-        auto* arguments = static_cast<sora::Array*>(roots[0]);
-        arguments->elements<sora::CompressedReference>()[index] = sora::compress(argument);
-        if (arguments->state & sora::Object::kUnlogged) sora::heap.remember(arguments);
+        static_cast<sora::Array*>(roots[0])->store(index, argument);
     }
     return static_cast<sora::Array*>(roots[0]);
 }

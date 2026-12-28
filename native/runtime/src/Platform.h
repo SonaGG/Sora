@@ -19,6 +19,8 @@ struct ByteRange {
 };
 
 ByteRange stackMapSection();
+ByteRange traceSection();
+size_t captureFrames(uintptr_t* addresses, size_t capacity);
 
 #ifdef _WIN32
 constexpr bool kExpandsNewlines = true;

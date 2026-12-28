@@ -5,6 +5,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.readText
 
 enum class ProgramHost(val target: Target, private val extension: String, val lineEnding: String) {
@@ -24,7 +25,7 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
     fun executable(directory: Path, name: String): Path = directory.resolve("$name$extension")
 
     fun run(executable: Path, vararg arguments: String): ProgramResult {
-        val log = Files.createTempFile(executable.parent, "output", ".txt")
+        val log = Files.createTempFile("sora", ".txt")
         val process = ProcessBuilder(command(executable) + arguments)
             .directory(executable.parent.toFile())
             .redirectErrorStream(true)
@@ -34,7 +35,7 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
             process.destroyForcibly().waitFor()
             throw AssertionError("$executable timed out")
         }
-        return ProgramResult(process.exitValue(), log.readText())
+        return ProgramResult(process.exitValue(), log.readText()).also { log.deleteExisting() }
     }
 
     private companion object {

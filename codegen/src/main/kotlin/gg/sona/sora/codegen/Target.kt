@@ -9,5 +9,7 @@ enum class Target(val triple: String, val baselineCpu: String, val klibName: Str
     MACOS_ARM64("arm64-apple-macosx12.0.0", "apple-m1", "macos_arm64"),
     ;
 
+    val extension: String get() = if (name.startsWith("WINDOWS")) ".exe" else ".kexe"
+
     val directory: String get() = name.lowercase().replace('_', '-')
 }

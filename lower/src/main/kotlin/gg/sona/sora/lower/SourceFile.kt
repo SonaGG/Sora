@@ -27,6 +27,11 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         topLevel.indices.map(::declaration).filter { it.kind == NodeKind.PROPERTY }.flatMap { it.members }.filter { it.kind == NodeKind.FIELD }
     }
 
+    internal val lines: LineTable by lazy {
+        val tree = IrTree()
+        LineTable.of(file, tree, file.header(IrDecoder(tree)))
+    }
+
     fun declaration(position: Int): Declaration = topLevel[position] ?: decode(position)
 
     fun name(symbol: SymbolReference): String =

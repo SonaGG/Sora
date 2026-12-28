@@ -62,17 +62,35 @@ void fail(const char* message) {
     ExitProcess(134);
 }
 
-ByteRange stackMapSection() {
+namespace {
+
+ByteRange section(const char* name) {
     auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
     auto* headers = imageHeaders();
     auto* section = IMAGE_FIRST_SECTION(headers);
     for (WORD index = 0; index < headers->FileHeader.NumberOfSections; ++index, ++section) {
-        if (startsWith(section->Name, ".gcmaps")) {
+        if (startsWith(section->Name, name)) {
             auto* begin = base + section->VirtualAddress;
             return {begin, begin + section->Misc.VirtualSize};
         }
     }
     return {nullptr, nullptr};
+}
+
+}
+
+ByteRange stackMapSection() { return section(".gcmaps"); }
+
+ByteRange traceSection() { return section(".traces"); }
+
+size_t captureFrames(uintptr_t* addresses, size_t capacity) {
+    auto begin = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto count = RtlCaptureStackBackTrace(1, static_cast<DWORD>(capacity), reinterpret_cast<void**>(addresses), nullptr);
+    size_t kept = 0;
+    for (size_t index = 0; index < count; ++index) {
+        if (addresses[index] - begin < imageEnd() - begin) addresses[kept++] = addresses[index];
+    }
+    return kept;
 }
 
 uintptr_t imageEnd() {

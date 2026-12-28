@@ -28,6 +28,7 @@ class Compiler(
         tested: Set<Path> = emptySet(),
         linkerOptions: List<String> = emptyList(),
         checksAssertions: Boolean = false,
+        debuggable: Boolean = false,
     ) {
         val linker = linkers(target)
         val opened = ArrayList<Klib>()
@@ -37,8 +38,11 @@ class Compiler(
             val program = ProgramLowering(libraries, collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions)
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
-            val artifact = codegen.compile(module, CompileOptions(target, level), foreign.flatMap { it.stubs(target.klibName) })
-            linker.link(listOf(artifact), output, foreign.flatMap { it.included(target.klibName) }, foreign.flatMap { it.linkerOptions(target.klibName) } + linkerOptions)
+            val name = target.klibName
+            val artifact = codegen.compile(module, CompileOptions(target, level, debuggable = debuggable), foreign.flatMap { it.stubs(name) })
+            RuntimeSymbolCheck.guard(module) {
+                linker.link(listOf(artifact), output, foreign.flatMap { it.included(name) }, foreign.flatMap { it.linkerOptions(name) } + linkerOptions, debuggable)
+            }
         } finally {
             opened.forEach(Klib::close)
         }

@@ -1,16 +1,12 @@
 #include "Format.h"
+#include "Sections.h"
+#include "TracePrinter.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/StringMap.h"
-#include "llvm/BinaryFormat/COFF.h"
-#include "llvm/BinaryFormat/ELF.h"
-#include "llvm/BinaryFormat/MachO.h"
 #include "llvm/CodeGen/AsmPrinter.h"
 #include "llvm/CodeGen/GCMetadataPrinter.h"
 #include "llvm/CodeGen/StackMaps.h"
 #include "llvm/MC/MCContext.h"
-#include "llvm/MC/MCSectionCOFF.h"
-#include "llvm/MC/MCSectionELF.h"
-#include "llvm/MC/MCSectionMachO.h"
 #include "llvm/MC/MCStreamer.h"
 #include "llvm/Support/LEB128.h"
 #include "llvm/Support/raw_ostream.h"
@@ -27,13 +23,17 @@ constexpr unsigned kStatepointConstants = 3;
 
 class StackMapPrinter : public llvm::GCMetadataPrinter {
 public:
+    void beginAssembly(llvm::Module&, llvm::GCModuleInfo&, llvm::AsmPrinter& printer) override {
+        printer.addAsmPrinterHandler(createTracePrinter(printer));
+    }
+
     bool emitStackMaps(llvm::StackMaps& maps, llvm::AsmPrinter& printer) override {
         auto& callSites = maps.getCSInfos();
         if (callSites.empty()) return true;
         stackPointer_ = printer.TM.getTargetTriple().isAArch64() ? 31 : 7;
         encode(maps);
         auto& stream = *printer.OutStreamer;
-        stream.switchSection(section(printer));
+        stream.switchSection(dataSection(printer, "gcmaps"));
         stream.emitValueToAlignment(llvm::Align(4));
         stream.emitInt32(recordCount_);
         stream.emitInt32(functions_.size());
@@ -64,18 +64,6 @@ private:
 
     static Slot slotOf(const Location& location) {
         return {location.Type, location.Reg, location.Type == Location::Register ? 0 : location.Offset};
-    }
-
-    static llvm::MCSection* section(llvm::AsmPrinter& printer) {
-        auto& context = printer.OutContext;
-        auto& triple = printer.TM.getTargetTriple();
-        if (triple.isOSBinFormatCOFF()) {
-            return context.getCOFFSection(".gcmaps", llvm::COFF::IMAGE_SCN_CNT_INITIALIZED_DATA | llvm::COFF::IMAGE_SCN_MEM_READ);
-        }
-        if (triple.isOSBinFormatMachO()) {
-            return context.getMachOSection("__DATA_CONST", "__gcmaps", llvm::MachO::S_ATTR_NO_DEAD_STRIP, llvm::SectionKind::getReadOnlyWithRel());
-        }
-        return context.getELFSection("gcmaps", llvm::ELF::SHT_PROGBITS, llvm::ELF::SHF_ALLOC);
     }
 
     void encode(llvm::StackMaps& maps) {

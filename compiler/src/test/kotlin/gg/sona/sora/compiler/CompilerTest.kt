@@ -131,6 +131,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     }
 
     @Test
+    fun traces() = checkRecorded("traces")
+
+    @Test
     fun coroutines() = checkRecorded("coroutines")
 
     @Test
@@ -168,6 +171,15 @@ abstract class CompilerTest(private val host: ProgramHost) {
     }
 
     @Test
+    fun debugInformationNamesFunctionsAndLines() {
+        val executable = host.executable(directory, "inlining")
+        compiler.compile(klibs, "inlining/main", executable, host.target, OptimizationLevel.RELEASE, debuggable = true)
+        assertContains(ProgramHost.WINDOWS.run(DWARF_DUMP, "--verify", executable.toString()).output, "No errors.")
+        val function = ProgramHost.WINDOWS.run(DWARF_DUMP, "--name=inlining/compare", executable.toString()).output
+        assertContains(function, Regex("""DW_AT_decl_file\s+\(".*Main\.kt"\)\s+DW_AT_decl_line\s+\(\d+\)"""))
+    }
+
+    @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
         println("${host.target} hello world: $size bytes")
@@ -178,13 +190,17 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun divisionByZeroStopsTheProgram() {
         val (code, output) = run(compile("failures/divides", OptimizationLevel.RELEASE))
         assertEquals(134, code)
-        assertEquals(lines(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException")), output)
+        val lines = output.lines()
+        assertEquals(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException"), lines.take(2))
+        assertContains(lines[2], "at failures.divides(")
     }
 
     @Test
     fun unsupportedCodeIsRejected() {
         val vector = assertFailsWith<UnsupportedFeatureException> { compile("failures/vector", OptimizationLevel.DEBUG) }
         assertContains(vector.message.orEmpty(), "Vector128")
+        val reference = assertFailsWith<UnsupportedFeatureException> { compile("failures/queriesMemory", OptimizationLevel.DEBUG) }
+        assertContains(reference.message.orEmpty(), "Runtime function")
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 
@@ -194,7 +210,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = run(compile("failures/$name", level))
         assertEquals(134, code)
-        assertEquals(lines(listOf("Uncaught Kotlin exception: $message")), output)
+        val lines = output.lines()
+        assertEquals("Uncaught Kotlin exception: $message", lines.first())
+        assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))
     }
 
     private fun check(name: String, vararg lines: String) {
@@ -209,11 +227,15 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false): Path {
         val executable = host.executable(directory, "${entry.replace('/', '-')}-$level")
-        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways)
+        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
         return executable
     }
 
     private fun run(executable: Path, vararg arguments: String): ProgramResult = host.run(executable, *arguments)
 
     private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
+
+    private companion object {
+        val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
+    }
 }

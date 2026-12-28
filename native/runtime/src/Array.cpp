@@ -47,6 +47,11 @@ uint8_t* checkedAddress(Array* array, int32_t index) {
 
 }
 
+void Array::store(uint32_t index, Object* value) {
+    elements<CompressedReference>()[index] = compress(value);
+    beforeBulkStore(this);
+}
+
 }
 
 extern "C" {

@@ -4,6 +4,7 @@ class MirModule(val name: String) {
     private val mutableFunctions = ArrayList<MirFunction>()
     private val mutableGlobals = ArrayList<MirGlobal>()
 
+    val symbols = SymbolTable()
     val functions: List<MirFunction> get() = mutableFunctions
     val globals: List<MirGlobal> get() = mutableGlobals
 

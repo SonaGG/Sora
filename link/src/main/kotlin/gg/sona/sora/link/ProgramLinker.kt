@@ -15,18 +15,26 @@ abstract class ProgramLinker internal constructor(
     private val runtimeDirectory: Path,
     private val target: Target,
 ) {
-    fun link(objects: List<ByteArray>, output: Path, archives: List<MemorySegment> = emptyList(), options: List<String> = emptyList()) {
+    fun link(
+        objects: List<ByteArray>,
+        output: Path,
+        archives: List<MemorySegment> = emptyList(),
+        options: List<String> = emptyList(),
+        keepsSymbols: Boolean = false,
+    ) {
         val inputs = ArrayList<Path>()
         try {
             objects.forEach { inputs.add(temporary(".o", ByteBuffer.wrap(it))) }
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
-            codegen.link(arguments(output, inputs.plusElement(runtimeDirectory.resolve(target.directory).resolve(RUNTIME)), LinkerOptions.of(options)))
+            inputs.plusElement(runtimeDirectory.resolve(target.directory).resolve(RUNTIME)).let {
+                codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols))
+            }
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
     }
 
-    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>): List<String>
+    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean): List<String>
 
     private fun temporary(extension: String, contents: ByteBuffer): Path {
         val file = Files.createTempFile("sora", extension)

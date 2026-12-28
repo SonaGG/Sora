@@ -1,6 +1,7 @@
 package gg.sona.sora.server
 
 import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.codegen.Target
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +41,20 @@ class ProgramOptionsTest {
     }
 
     @Test
+    fun readsTheTarget() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-target", "linux_x64", "-output", "app"))
+        assertEquals(Target.LINUX_X64, options.target)
+        assertEquals(directory.resolve("app.kexe"), options.output)
+    }
+
+    @Test
+    fun readsDebugFlags() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-g", "-ea"))
+        assertTrue(options.debuggable)
+        assertTrue(options.checksAssertions)
+    }
+
+    @Test
     fun usesTheDefaultsOfTheStockCompiler() {
         val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
         assertEquals("/main", options.entry)
@@ -47,5 +62,7 @@ class ProgramOptionsTest {
         assertEquals(OptimizationLevel.DEBUG, options.level)
         assertEquals(listOf("-Xbinary=gc=noop"), options.ignored)
         assertTrue(options.usesPlatform)
+        assertFalse(options.debuggable)
+        assertFalse(options.checksAssertions)
     }
 }

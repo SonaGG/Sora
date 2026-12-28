@@ -55,7 +55,7 @@ void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libra
                   SoraArtifact* result) {
     sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string& error) {
         sora::Reader reader(module, size);
-        auto program = sora::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
+        auto program = sora::ModuleBuilder(context, reader, options->debuggable).build(machine.getTargetTriple(), machine.createDataLayout());
         if (program) error = sora::ForeignLinker(*program).link({libraries, libraryCount});
         return error.empty() ? std::move(program) : nullptr;
     });
