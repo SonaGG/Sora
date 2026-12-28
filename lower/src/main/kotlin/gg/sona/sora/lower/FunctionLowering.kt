@@ -247,7 +247,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     private fun raise(node: Int): Int {
-        val exception = lower(tree[node, Slot.VALUE], Representation.REFERENCE)
+        val exception = context.heap.outOfLine { lower(tree[node, Slot.VALUE], Representation.REFERENCE) }
         if (flow.isReachable) flow.fail(program.runtime.throwException, exception)
         return Flow.NONE
     }

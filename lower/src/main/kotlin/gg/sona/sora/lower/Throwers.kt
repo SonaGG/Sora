@@ -30,7 +30,7 @@ internal class Throwers(private val program: ProgramLowering) {
         val heap = HeapEmitter(builder, program.runtime)
         heap.startBlock()
         val info = program.classes.of(type)
-        val instance = heap.allocate(info.typeInfo, info.layout)
+        val instance = heap.outOfLine { heap.allocate(info.typeInfo, info.layout) }
         val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR && accepts(it, takesMessage) }
         val arguments = if (takesMessage) intArrayOf(instance, builder.parameter(0)) else intArrayOf(instance)
         builder.call(program.function(constructor), MirType.VOID, *arguments)

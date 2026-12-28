@@ -14,10 +14,10 @@ internal class ExternalLowering(
 ) {
     fun lower(name: String, arguments: IntArray): Int {
         ELEMENT_ADDRESSES[name]?.let { return builder.toPointer(builder.addressBits(elementAddress(it, arguments[0], arguments[1]))) }
-        val [type, operation] = ARRAY_OPERATIONS[name] ?: return lowerOther(name, arguments)
+        val [type, operation] = ARRAY_OPERATIONS[name.removeSuffix(UNCHECKED)] ?: return lowerOther(name, arguments)
         val array = arguments[0]
         if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
-        val address = elementAddress(type, array, arguments[1])
+        val address = if (name.endsWith(UNCHECKED)) address(type, array, arguments[1]) else elementAddress(type, array, arguments[1])
         if (operation == ArrayOperation.get) return heap.load(address, type.element, AliasGroup.elements(type.element.kind))
         heap.store(array, address, type.element, arguments[2], AliasGroup.elements(type.element.kind))
         return Flow.NONE
@@ -25,8 +25,11 @@ internal class ExternalLowering(
 
     fun elementAddress(type: ArrayType, array: Int, index: Int): Int {
         checkIndex(index, heap.arrayLength(array), "ArrayIndexOutOfBoundsException")
-        return builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
+        return address(type, array, index)
     }
+
+    private fun address(type: ArrayType, array: Int, index: Int): Int =
+        builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
 
     private fun lowerOther(name: String, arguments: IntArray): Int = when (name) {
         "Kotlin_Double_isNaN", "Kotlin_Float_isNaN" -> builder.compare(FloatPredicate.UNE, arguments[0], arguments[0])
@@ -69,6 +72,7 @@ internal class ExternalLowering(
     }
 
     companion object {
+        private const val UNCHECKED = "_without_BoundCheck"
         private const val WIDE_OFFSET = 12
         private const val CHARACTERS_OFFSET = 16
         private val ARRAY_OPERATIONS = ArrayType.entries.flatMap { type ->
@@ -83,6 +87,6 @@ internal class ExternalLowering(
             "Kotlin_Worker_invokeCFunction",
         )
 
-        fun isInline(name: String): Boolean = name in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS
+        fun isInline(name: String): Boolean = name.removeSuffix(UNCHECKED) in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS
     }
 }

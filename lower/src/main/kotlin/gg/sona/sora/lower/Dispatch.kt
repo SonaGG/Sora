@@ -5,6 +5,7 @@ import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MemoryFlag
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class Dispatch(private val program: ProgramLowering) {
@@ -83,9 +84,14 @@ internal class Dispatch(private val program: ProgramLowering) {
 
     private fun isTiny(selector: Selector): Boolean {
         if (program.checksCasts || selector.targets.size > MAXIMUM_COMPARED) return false
-        return selector.targets.values.all { index ->
-            val function = program.module.functions[index]
-            function.blockStarts.size == 1 && function.heads.size <= TINY_SIZE && (0 until function.heads.size).none { function.op(it).isCall }
+        return selector.targets.values.all { isTiny(it, MAXIMUM_DEPTH) }
+    }
+
+    private fun isTiny(index: Int, depth: Int): Boolean {
+        val function = program.module.functions[index]
+        if (function.blockStarts.size != 1 || function.heads.size > TINY_SIZE) return false
+        return (0 until function.heads.size).all {
+            !function.op(it).isCall || function.op(it) == MirOp.CALL && depth > 0 && isTiny(function.first[it], depth - 1)
         }
     }
 
@@ -126,5 +132,6 @@ internal class Dispatch(private val program: ProgramLowering) {
     private companion object {
         const val MAXIMUM_COMPARED = 4
         const val TINY_SIZE = 24
+        const val MAXIMUM_DEPTH = 2
     }
 }

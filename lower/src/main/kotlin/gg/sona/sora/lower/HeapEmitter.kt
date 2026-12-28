@@ -10,12 +10,21 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     var block = 0
         private set
 
+    private var isCold = false
+
     fun startBlock(): Int = builder.startBlock().also { block = it }
 
     fun isInitialized(flag: Int): Int =
         builder.compare(IntPredicate.EQ, builder.load(MirType.I32, builder.globalAddress(flag), 4, MemoryFlag.ACQUIRE.mask), builder.const(MirType.I32, 1))
 
+    internal inline fun <T> outOfLine(action: () -> T): T {
+        val outer = isCold
+        isCold = true
+        return action().also { isCold = outer }
+    }
+
     fun allocate(typeInfo: Int, layout: ObjectLayout): Int {
+        if (isCold) return builder.call(runtime.allocate, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I32, 0))
         val size = layout.instanceSize + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
         val type = builder.globalAddress(typeInfo)
         val fast = builder.nextBlock
