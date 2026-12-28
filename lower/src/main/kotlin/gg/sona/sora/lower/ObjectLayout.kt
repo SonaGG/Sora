@@ -13,14 +13,18 @@ class ObjectLayout(
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
 ) {
-    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null, packageLength: Int = 0): MirGlobal {
-        val words = methods.size + referenceOffsets.size
+    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null, packageLength: Int = 0, instances: List<IntRange>? = null): MirGlobal {
+        val words = methods.size + referenceOffsets.size + if (instances == null) 0 else 1 + 2 * instances.size
         val bytes = ByteBuffer.allocate(TABLE_OFFSET + words * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         bytes.putInt(id).putInt(instanceSize)
         bytes.put(elementSize.toByte()).put(if (elementsAreReferences) 1 else 0).putShort(packageLength.toShort())
         bytes.putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
         repeat(methods.size) { bytes.putInt(0) }
         referenceOffsets.forEach(bytes::putInt)
+        if (instances != null) {
+            bytes.putInt(instances.size)
+            for (range in instances) bytes.putInt(range.first).putInt(range.last)
+        }
         val name = listOfNotNull(nameObject?.let { Relocation(NAME_OFFSET, it, RelocationKind.GLOBAL_32) })
         val relocations = name + methods.withIndex().filter { it.value != NO_METHOD }.map { (slot, function) ->
             Relocation(TABLE_OFFSET + slot * Int.SIZE_BYTES, function, RelocationKind.FUNCTION_32)

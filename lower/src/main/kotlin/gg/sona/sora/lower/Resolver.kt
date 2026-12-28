@@ -94,7 +94,7 @@ internal class Resolver(private val libraries: List<Library>) {
     fun overrides(function: Declaration, base: Declaration): Boolean =
         function === base || overridden(function).any { overrides(it, base) }
 
-    private fun ancestors(type: Declaration): Set<Declaration> =
+    fun ancestors(type: Declaration): Set<Declaration> =
         ancestors[type] ?: supertypes(type).flatMapTo(hashSetOf(type), ::ancestors).also { ancestors[type] = it }
 
     private fun findDefaults(function: Declaration, isMissing: BooleanArray): Declaration? {
