@@ -57,6 +57,29 @@ size_t countFrames(Array* addresses, uint32_t first) {
     return count;
 }
 
+bool isSame(const TraceFrame& left, const TraceFrame& right) {
+    return left.line == right.line && !__builtin_strcmp(left.name, right.name) && !__builtin_strcmp(left.owner, right.owner) &&
+           !__builtin_strcmp(left.file, right.file);
+}
+
+size_t countCommonCallers(uintptr_t left, uintptr_t right) {
+    TraceFrames frames[] = {TraceFrames(left), TraceFrames(right)};
+    size_t counts[] = {frames[0].count(), frames[1].count()};
+    if (!counts[0] || !counts[1]) return 0;
+    size_t compared = (counts[0] < counts[1] ? counts[0] : counts[1]) - 1;
+    TraceFrame current[2];
+    for (size_t side = 0; side < 2; ++side) {
+        for (size_t skipped = compared; skipped < counts[side]; ++skipped) frames[side].next(current[side]);
+    }
+    size_t common = 0;
+    for (size_t index = 0; index < compared; ++index) {
+        frames[0].next(current[0]);
+        frames[1].next(current[1]);
+        common = isSame(current[0], current[1]) ? common + 1 : 0;
+    }
+    return common;
+}
+
 }
 
 }
@@ -93,7 +116,12 @@ int32_t sora_common_frames(sora::Array* top, sora::Array* other) {
            top->elements<uintptr_t>()[top->count - 1 - common] == other->elements<uintptr_t>()[other->count - 1 - common]) {
         ++common;
     }
-    return static_cast<int32_t>(sora::countFrames(other, other->count - common));
+    auto count = sora::countFrames(other, other->count - common);
+    if (common < top->count && common < other->count) {
+        count += sora::countCommonCallers(top->elements<uintptr_t>()[top->count - 1 - common],
+                                          other->elements<uintptr_t>()[other->count - 1 - common]);
+    }
+    return static_cast<int32_t>(count);
 }
 
 }
