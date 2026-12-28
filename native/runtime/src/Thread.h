@@ -28,6 +28,7 @@ struct alignas(kThreadAlignment) Thread {
     uintptr_t anchorAddress;
     uint32_t state;
     uint32_t identity;
+    Object* locals;
     uint8_t* bufferEnd;
     Object** loggedNext;
     Object** loggedEnd;
@@ -47,7 +48,7 @@ struct alignas(kThreadAlignment) Thread {
     }
 };
 
-static_assert(offsetof(Thread, anchorStack) == 32 && offsetof(Thread, anchorAddress) == 40 && offsetof(Thread, state) == 48);
+static_assert(offsetof(Thread, anchorStack) == 32 && offsetof(Thread, anchorAddress) == 40 && offsetof(Thread, state) == 48 && offsetof(Thread, locals) == 56);
 
 }
 

@@ -74,3 +74,4 @@ sora_arguments sora_array_type sora_string_type
 sora_double_to_string sora_string_type
 sora_float_to_string sora_string_type
 sora_register_cleaner sora_run_cleaner sora_run_unhandled_hook sora_describe_exception sora_string_type
+sora_set_thread_local sora_array_type

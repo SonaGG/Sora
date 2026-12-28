@@ -49,7 +49,7 @@ internal class AtomicLowering(
         val field = property.members.first { it.kind == NodeKind.FIELD }
         if (field.field.isStatic) {
             val storage = program.storages.holding(field)
-            return FieldTarget(builder.objectAddress(storage.global), storage.shape.slot(field))
+            return FieldTarget(function.members.holder(storage), storage.shape.slot(field))
         }
         val holder = reference.owner.lower(tree[reference.node, Slot.ARGUMENTS], Representation.REFERENCE)
         return FieldTarget(holder, program.shapes.of(checkNotNull(field.owner)).slot(field))

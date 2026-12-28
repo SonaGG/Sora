@@ -47,6 +47,7 @@ void World::detach() {
     if (self.beforeDetach) self.beforeDetach();
     self.beforeDetach = nullptr;
     self.anchorStack = 0;
+    self.locals = nullptr;
     leave();
     lockWhileRunning();
     auto** link = &threads_;

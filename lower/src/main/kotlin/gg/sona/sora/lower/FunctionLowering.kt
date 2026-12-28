@@ -18,7 +18,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
     val casts = CastLowering(context, this)
-    private val members = MemberLowering(context, this)
+    val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
     val references = ReferenceLowering(context, this, calls)
     val enums = EnumLowering(context, this, members)
@@ -29,6 +29,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val locals = LocalTable(context, this, members)
     private val entry = EntryLowering(context, this, members)
     val annotations by lazy { AnnotationLowering(context, this, calls, members) }
+    val threads by lazy { ThreadStorageLowering(context, this, calls) }
     val identities by lazy { IdentityLowering(context, this, calls, members) }
     private var returnsSelf = false
 
@@ -170,8 +171,6 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, result)
-
-    fun instanceOf(type: Declaration): Int = members.instanceOf(type)
 
     fun enumerationOf(type: Declaration, value: Int): Int = enums.ofValue(type, value)
 

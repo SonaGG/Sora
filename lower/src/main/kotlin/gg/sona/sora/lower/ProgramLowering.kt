@@ -37,6 +37,7 @@ class ProgramLowering(
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
+    internal val threadStorages = ThreadStorages(this)
     internal val runtimeCalls = RuntimeCallTable(this)
     internal val initializations = InitializationStates(this)
     internal val associations = AssociatedObjects(this)
@@ -69,6 +70,7 @@ class ProgramLowering(
         associations.complete()
         typeTests.complete()
         statics.complete()
+        threadStorages.complete()
         classes.complete()
         return module
     }

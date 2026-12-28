@@ -111,6 +111,7 @@ void Heap::collectFully() {
 void Heap::visitRoots() {
     world.visitThreads([this](Thread& thread) {
         walkStack(stackMaps_, thread, visitRoot, this);
+        if (thread.locals) thread.locals = forward(thread.locals);
         for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
     });
 }

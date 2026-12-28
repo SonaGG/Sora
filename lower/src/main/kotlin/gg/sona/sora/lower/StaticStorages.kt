@@ -9,11 +9,12 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private val files = HashMap<SourceFile, StaticStorage>()
     private val classes = HashMap<Declaration, StaticStorage>()
     private val objects = HashMap<Declaration, StaticStorage>()
+    private val locals = HashMap<SourceFile, StaticStorage>()
     private val enums = HashMap<Declaration, EnumStorage>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
         val name = "statics:${source.packageName}:${source.file.index}"
-        create(name, source.scope, source.staticFields, null).also { files[source] = it }
+        create(name, source.scope, source.staticFields.filterNot(::isThreadLocal), null).also { files[source] = it }
     }
 
     fun of(type: Declaration): StaticStorage = classes[type] ?: run {
@@ -22,7 +23,17 @@ internal class StaticStorages(private val program: ProgramLowering) {
         create("statics:${type.name}", type.scope, fields, type).also { classes[type] = it }
     }
 
-    fun holding(field: Declaration): StaticStorage = field.owner?.let(::of) ?: of(field.source)
+    fun holding(field: Declaration): StaticStorage = when {
+        field.owner != null -> of(checkNotNull(field.owner))
+        isThreadLocal(field) -> ofThread(field.source)
+        else -> of(field.source)
+    }
+
+    private fun ofThread(source: SourceFile): StaticStorage = locals.getOrPut(source) {
+        program.threadStorages.ofFields("${source.packageName}:${source.file.index}", source.scope, source.staticFields.filter(::isThreadLocal))
+    }
+
+    private fun isThreadLocal(field: Declaration): Boolean = ThreadStorages.holds(field) || field.parent?.let(ThreadStorages::holds) == true
 
     private fun create(name: String, scope: Scope, declared: List<Declaration>, owner: Declaration?): StaticStorage {
         val fields = declared.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
@@ -43,7 +54,11 @@ internal class StaticStorages(private val program: ProgramLowering) {
         }
     }
 
-    fun ofObject(type: Declaration): StaticStorage = objects[type] ?: run {
+    fun ofObject(type: Declaration): StaticStorage = objects[type] ?: if (ThreadStorages.holds(type)) ofThread(type) else ofProgram(type)
+
+    private fun ofThread(type: Declaration): StaticStorage = program.threadStorages.ofObject(type).also { objects[type] = it }
+
+    private fun ofProgram(type: Declaration): StaticStorage {
         val shape = program.shapes.of(type)
         val isConstant = isConstant(type, shape)
         val global = program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape, storesConstants = isConstant)
@@ -51,7 +66,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val initializer = if (isConstant) null else program.initializer(type.name, type.scope) { flag ->
             initializers.instance(flag, global, constructor)
         }
-        StaticStorage(global, shape, initializer).also { objects[type] = it }
+        return StaticStorage(global, shape, initializer).also { objects[type] = it }
     }
 
     fun ofEnum(type: Declaration): EnumStorage = enums[type] ?: run {

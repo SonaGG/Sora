@@ -157,6 +157,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun workers() = checkRecorded("workers")
 
     @Test
+    fun threadLocals() = checkRecorded("threadlocals")
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test
