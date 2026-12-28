@@ -1,0 +1,4 @@
+[initial] Hello, GETTER
+Hello, literal
+a+b
+11

@@ -1,18 +1,15 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.IrDecoder
-import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.MirType
 
 internal class InitializerLowering(
-    context: LoweringContext,
+    private val context: LoweringContext,
     private val function: FunctionLowering,
     private val calls: CallLowering,
     private val members: MemberLowering,
 ) {
     private val program = context.program
     private val source = context.source
-    private val tree = context.tree
     private val builder = context.builder
     private val flow = context.flow
 
@@ -35,8 +32,7 @@ internal class InitializerLowering(
         for ((entry, instance) in instances) {
             if (!flow.isReachable) return
             function.enterInstance(builder.objectAddress(instance))
-            val body = source.file.expressionBody(entry[Slot.INITIALIZER], entry[Slot.START_OFFSET], IrDecoder(tree))
-            function.lowerStatement(body)
+            function.lowerStatement(context.initializer(entry))
         }
         if (flow.isReachable) program.storages.initializerOfCompanion(type)?.let(members::ensure)
         function.finish()

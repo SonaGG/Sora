@@ -59,7 +59,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
 
     private fun default(callee: Declaration, parameter: Int, scope: Scope): InlineArgument? {
         if (callee.tree[parameter, Slot.INITIALIZER] != IrTree.NONE) {
-            return argument(callee, parameter, function.defaultValue(callee, parameter), scope)
+            return argument(callee, parameter, context.initializer(callee, parameter), scope)
         }
         val type = checkNotNull(ArrayType.ofVararg(program.types.className(scope, callee.tree[parameter, Slot.TYPE]))) { "Omitted argument" }
         return InlineArgument(parameter, builder.objectAddress(program.arrays.empty(type)), Representation.REFERENCE)

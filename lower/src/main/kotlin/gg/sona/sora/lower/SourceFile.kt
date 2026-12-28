@@ -29,6 +29,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     fun name(symbol: SymbolReference): String =
         names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
+    internal fun isPrivate(symbol: SymbolReference): Boolean = SignatureName.PRIVATE_MARK in name(symbol)
+
     fun string(index: Int): String = file.string(index)
 
     internal fun isForLoop(origin: Int): Boolean = origin != IrTree.NONE && forLoopOrigins.getOrPut(origin) { string(origin) == "FOR_LOOP" }

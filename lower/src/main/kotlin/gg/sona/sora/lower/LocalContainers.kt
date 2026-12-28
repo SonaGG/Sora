@@ -18,7 +18,7 @@ internal object LocalContainers {
             val node = declaration.source.file.signature(signature, IrDecoder(tree))
             if (tree.kind(node) != NodeKind.FILE_LOCAL_SIGNATURE) break
             signature = tree[node, Slot.CONTAINER]
-            KINDS.firstNotNullOfOrNull { resolver.find(declaration.scope, SymbolReference.of(it, signature)) }?.let(::add)
+            KINDS.firstNotNullOfOrNull { resolver.declared(declaration.scope, SymbolReference.of(it, signature)) }?.let(::add)
         }
         generateSequence((lastOrNull() ?: declaration).owner) { it.owner }.forEach(::add)
     }

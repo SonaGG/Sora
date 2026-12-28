@@ -24,15 +24,15 @@ internal class Resolver(private val libraries: List<Library>) {
         scope[symbol]?.let { return it }
         inheritedLocally[scope to symbol]?.let { return it }
         val source = scope.source
-        hasher.hash(source.file, symbol.signature)
-        val signature = hasher.fingerprint()
-        val candidates = if (hasher.isPublic) libraries else listOf(source.library)
-        (candidates.firstNotNullOfOrNull { it.declarations[signature] } ?: inherited[signature])?.let { return it }
-        if (hasher.hashTopLevel(source.file, symbol.signature)) find(candidates, hasher.fingerprint(), signature)?.let { return it }
+        val signature = fingerprint(source, symbol)
+        (inherited[signature] ?: declared(source, symbol, signature))?.let { return it }
         if (symbol.kind == SymbolKind.CLASS || symbol.kind == SymbolKind.FUNCTION) functionInterfaces.find(source.name(symbol))?.let { return it }
         val member = if (symbol.kind == SymbolKind.FUNCTION) inheritedMember(source, symbol) ?: localMember(scope, symbol) else null
         return member?.also { inherited[signature] = it } ?: throw UnresolvedSymbolException(source.name(symbol))
     }
+
+    fun declared(scope: Scope, symbol: SymbolReference): Declaration? =
+        scope[symbol] ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))
 
     fun find(scope: Scope, symbol: SymbolReference): Declaration? =
         try {
@@ -160,6 +160,17 @@ internal class Resolver(private val libraries: List<Library>) {
     private fun overridden(function: Declaration): List<Declaration> {
         val block = function[Slot.OVERRIDDEN]
         return List(function.tree.count(block)) { resolve(function.scope, SymbolReference(function.tree.element(block, it))) }
+    }
+
+    private fun declared(source: SourceFile, symbol: SymbolReference, signature: Fingerprint): Declaration? {
+        val candidates = if (hasher.isPublic) libraries else listOf(source.library)
+        candidates.firstNotNullOfOrNull { it.declarations[signature] }?.let { return it }
+        return if (hasher.hashTopLevel(source.file, symbol.signature)) find(candidates, hasher.fingerprint(), signature) else null
+    }
+
+    private fun fingerprint(source: SourceFile, symbol: SymbolReference): Fingerprint {
+        hasher.hash(source.file, symbol.signature)
+        return hasher.fingerprint()
     }
 
     private fun fingerprint(packageName: String, name: String): Fingerprint {
