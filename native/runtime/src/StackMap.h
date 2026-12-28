@@ -3,9 +3,16 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ByteReader.h"
 #include "Platform.h"
 
 namespace sora {
+
+#ifdef __aarch64__
+constexpr uint16_t kStackPointer = 31;
+#else
+constexpr uint16_t kStackPointer = 7;
+#endif
 
 struct StackSlot {
     int32_t offset;
@@ -13,28 +20,11 @@ struct StackSlot {
     bool isRegister;
 };
 
-class StackMapReader {
+class StackMapReader : public ByteReader {
 public:
-    explicit StackMapReader(const uint8_t* cursor) : cursor_(cursor) {}
-
-    uint64_t next() {
-        uint64_t value = *cursor_++;
-        if (value < 0x80) return value;
-        value &= 0x7F;
-        for (unsigned shift = 7;; shift += 7) {
-            uint64_t byte = *cursor_++;
-            value |= (byte & 0x7F) << shift;
-            if (byte < 0x80) return value;
-        }
-    }
+    using ByteReader::ByteReader;
 
     StackSlot slot();
-    const uint8_t* cursor() const { return cursor_; }
-
-private:
-    int64_t nextSigned();
-
-    const uint8_t* cursor_;
 };
 
 class StackMapTable {

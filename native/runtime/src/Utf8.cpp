@@ -173,6 +173,13 @@ String* decodeUtf8(Object* owner, const uint8_t* bytes, size_t count, bool isStr
     return result;
 }
 
+[[clang::no_builtin("strlen")]] String* decodeText(const char* text) {
+    if (!text) return nullptr;
+    size_t count = 0;
+    while (text[count]) ++count;
+    return decodeUtf8(nullptr, reinterpret_cast<const uint8_t*>(text), count, false);
+}
+
 }
 
 extern "C" {
@@ -193,11 +200,6 @@ sora::Array* Kotlin_String_unsafeStringToUtf8OrThrow(sora::String* string, int32
     return sora::encodeUtf8(string, static_cast<size_t>(start), static_cast<size_t>(count), true);
 }
 
-[[clang::no_builtin("strlen")]] sora::String* Kotlin_CString_toKStringFromUtf8Impl(const uint8_t* text) {
-    if (!text) return nullptr;
-    size_t count = 0;
-    while (text[count]) ++count;
-    return sora::decodeUtf8(nullptr, text, count, false);
-}
+sora::String* Kotlin_CString_toKStringFromUtf8Impl(const char* text) { return sora::decodeText(text); }
 
 }

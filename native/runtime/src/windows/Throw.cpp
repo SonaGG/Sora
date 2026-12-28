@@ -18,10 +18,6 @@ const uint8_t* handlerData(DWORD64 imageBase, const RUNTIME_FUNCTION* function) 
     return info + 4 + codeCount * 2 + 4;
 }
 
-void leaveRootScopes(uintptr_t stackPointer) {
-    while (sora_thread.roots && reinterpret_cast<uintptr_t>(sora_thread.roots) < stackPointer) sora_thread.roots = sora_thread.roots->previous;
-}
-
 }
 
 }
@@ -44,7 +40,7 @@ EXCEPTION_DISPOSITION sora_ignore_exception(EXCEPTION_RECORD*, void*, CONTEXT*, 
         } else {
             auto* table = sora::handlerData(imageBase, function);
             if (auto landingPad = table ? sora::findLandingPad(table, imageBase + function->BeginAddress, context.Rip) : 0) {
-                sora::leaveRootScopes(context.Rsp);
+                sora::RootScope::leave(context.Rsp);
                 context.Rip = landingPad;
                 RtlRestoreContext(&context, nullptr);
             }

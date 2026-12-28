@@ -6,8 +6,6 @@ namespace sora {
 
 namespace {
 
-constexpr uint16_t kStackPointer = 7;
-
 struct ObjectHeader {
     uint32_t recordCount;
     uint32_t functionCount;
@@ -49,19 +47,6 @@ StackSlot StackMapReader::slot() {
     auto dwarfRegister = static_cast<uint16_t>(code >> 2);
     if (code & 2) return {0, dwarfRegister, true};
     return {static_cast<int32_t>(nextSigned()), dwarfRegister, false};
-}
-
-int64_t StackMapReader::nextSigned() {
-    uint64_t value = 0;
-    unsigned shift = 0;
-    uint8_t byte;
-    do {
-        byte = *cursor_++;
-        value |= static_cast<uint64_t>(byte & 0x7F) << shift;
-        shift += 7;
-    } while (byte & 0x80);
-    if (shift < 64 && byte & 0x40) value |= ~uint64_t{0} << shift;
-    return static_cast<int64_t>(value);
 }
 
 void StackMapTable::load(ByteRange section) {

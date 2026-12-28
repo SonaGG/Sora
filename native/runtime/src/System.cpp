@@ -23,8 +23,6 @@ constexpr int32_t kProcessorArchitecture = 2;
 constexpr int32_t kProcessorArchitecture = 4;
 #endif
 
-String* toString(NativeText text) { return text.units ? String::fromUnits(text.units, text.length) : nullptr; }
-
 }
 
 }
@@ -55,12 +53,9 @@ bool Konan_Platform_isDebugBinary() { return false; }
 
 int32_t Konan_Platform_getAvailableProcessors() { return sora::processorCount(); }
 
-sora::String* Konan_Platform_getAvailableProcessorsEnv() {
-    char16_t buffer[64];
-    return sora::toString(sora::environmentVariable(u"KOTLIN_NATIVE_AVAILABLE_PROCESSORS", buffer, 64));
-}
+sora::String* Konan_Platform_getAvailableProcessorsEnv() { return sora::processorLimit(); }
 
-sora::String* Konan_Platform_getProgramName() { return sora::toString(sora::programName()); }
+sora::String* Konan_Platform_getProgramName() { return sora::programName(); }
 
 uint64_t Kotlin_native_concurrent_currentThreadId() { return sora::threadIdentifier(); }
 

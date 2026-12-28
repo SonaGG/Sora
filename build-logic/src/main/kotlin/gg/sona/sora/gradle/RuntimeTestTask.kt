@@ -11,6 +11,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
+import java.io.File
 import javax.inject.Inject
 
 abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
@@ -23,29 +24,49 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
     abstract val runtime: ConfigurableFileCollection
 
     @get:Input
+    abstract val platform: Property<RuntimePlatform>
+
+    @get:Input
     abstract val llvmHome: Property<String>
 
     @get:Input
     abstract val sysroot: Property<String>
+
+    @get:Input
+    abstract val linuxDistribution: Property<String>
 
     @get:OutputFile
     abstract val executable: RegularFileProperty
 
     @TaskAction
     fun test() {
-        val program = executable.get().asFile.path
+        val program = executable.get().asFile
+        link(program)
+        if (!platform.get().isLinux) return run(program, listOf(program.path))
+        val host = LinuxHost(linuxDistribution.get())
+        if (host.isAvailable()) return run(program, host.command(program.parentFile, "./${program.name}"))
+        logger.warn("Skipped the Linux runtime test: the WSL distribution ${linuxDistribution.get()} does not start")
+    }
+
+    private fun link(program: File) {
+        val platform = platform.get()
         processes.exec {
             executable = "${llvmHome.get()}/bin/ld.lld"
-            args("-m", "i386pep", "-o", program, "--entry=sora_start", "--subsystem=console", "--image-base=0x10000000")
-            args("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp")
+            args(platform.linkerArguments)
+            args("-o", program.path, "--sysroot=${sysroot.get()}")
             args("--whole-archive")
             args(tests.asFileTree.files.map { it.path })
             args("--no-whole-archive")
             args(runtime.asFileTree.files.map { it.path })
-            args("-L", "${sysroot.get()}/x86_64-w64-mingw32/lib", "-lkernel32")
+            platform.libraryDirectories.forEach { args("-L${sysroot.get()}/$it") }
+            args(platform.libraries)
         }
+    }
+
+    private fun run(program: File, command: List<String>) {
         processes.exec {
-            executable = program
+            workingDir = program.parentFile
+            commandLine(command)
             standardInput = INPUT.byteInputStream()
         }
     }

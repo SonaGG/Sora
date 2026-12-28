@@ -19,6 +19,7 @@ struct ByteRange {
 };
 
 ByteRange stackMapSection();
+
 #ifdef _WIN32
 constexpr bool kExpandsNewlines = true;
 #else
@@ -26,6 +27,7 @@ constexpr bool kExpandsNewlines = false;
 #endif
 
 uintptr_t imageEnd();
+void constructForeignObjects();
 int64_t monotonicNanoseconds();
 int64_t systemNanoseconds();
 
@@ -37,13 +39,10 @@ constexpr ptrdiff_t kReadFailed = -1;
 ptrdiff_t readInput(uint8_t* buffer, size_t capacity);
 bool fillRandom(uint8_t* bytes, size_t count);
 
-struct NativeText {
-    const char16_t* units;
-    size_t length;
-};
+struct String;
 
-NativeText programName();
-NativeText environmentVariable(const char16_t* name, char16_t* buffer, size_t capacity);
+String* programName();
+String* processorLimit();
 int processorCount();
 uint64_t threadIdentifier();
 

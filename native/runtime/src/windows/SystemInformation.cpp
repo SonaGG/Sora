@@ -1,6 +1,7 @@
 #include <windows.h>
 
 #include "Platform.h"
+#include "String.h"
 
 namespace sora {
 
@@ -18,20 +19,22 @@ int64_t systemNanoseconds() {
     return (ticks - kUnixEpoch) * kNanosecondsPerTick;
 }
 
-NativeText programName() {
+String* programName() {
     auto* text = reinterpret_cast<const char16_t*>(GetCommandLineW());
     char16_t terminator = *text == '"' ? '"' : ' ';
     if (terminator == '"') ++text;
     size_t length = 0;
     while (text[length] && text[length] != terminator && !(terminator == ' ' && text[length] == '\t')) ++length;
-    return {text, length};
+    return String::fromUnits(text, length);
 }
 
-NativeText environmentVariable(const char16_t* name, char16_t* buffer, size_t capacity) {
+String* processorLimit() {
+    constexpr DWORD kCapacity = 64;
+    char16_t buffer[kCapacity];
     SetLastError(ERROR_SUCCESS);
-    auto length = GetEnvironmentVariableW(reinterpret_cast<const wchar_t*>(name), reinterpret_cast<wchar_t*>(buffer), static_cast<DWORD>(capacity));
-    if (length >= capacity || (!length && GetLastError() != ERROR_SUCCESS)) return {nullptr, 0};
-    return {buffer, length};
+    auto length = GetEnvironmentVariableW(L"KOTLIN_NATIVE_AVAILABLE_PROCESSORS", reinterpret_cast<wchar_t*>(buffer), kCapacity);
+    if (length >= kCapacity || (!length && GetLastError() != ERROR_SUCCESS)) return nullptr;
+    return String::fromUnits(buffer, length);
 }
 
 int processorCount() {
