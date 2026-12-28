@@ -14,6 +14,15 @@ const IMAGE_NT_HEADERS64* imageHeaders() {
     return reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
 }
 
+void writeAll(HANDLE target, const char* text, size_t length) {
+    while (length) {
+        DWORD written;
+        if (!WriteFile(target, text, static_cast<DWORD>(length), &written, nullptr)) return;
+        text += written;
+        length -= written;
+    }
+}
+
 bool startsWith(const BYTE* text, const char* prefix) {
     for (size_t index = 0; prefix[index]; ++index) {
         if (text[index] != static_cast<BYTE>(prefix[index])) return false;
@@ -40,21 +49,16 @@ void writeOutput(const char* text, size_t length) {
         output = GetStdHandle(STD_OUTPUT_HANDLE);
         SetConsoleOutputCP(CP_UTF8);
     }
-    while (length) {
-        DWORD written;
-        if (!WriteFile(output, text, static_cast<DWORD>(length), &written, nullptr)) return;
-        text += written;
-        length -= written;
-    }
+    writeAll(output, text, length);
 }
+
+void writeError(const char* text, size_t length) { writeAll(GetStdHandle(STD_ERROR_HANDLE), text, length); }
 
 void exitProcess(int code) { ExitProcess(static_cast<UINT>(code)); }
 
 void fail(const char* message) {
-    DWORD written;
-    auto error = GetStdHandle(STD_ERROR_HANDLE);
-    WriteFile(error, message, static_cast<DWORD>(lstrlenA(message)), &written, nullptr);
-    WriteFile(error, "\n", 1, &written, nullptr);
+    writeError(message, static_cast<size_t>(lstrlenA(message)));
+    writeError("\n", 1);
     ExitProcess(134);
 }
 

@@ -17,6 +17,7 @@ struct TypeInfo {
     uint32_t elementsAreReferences;
     uint32_t referenceCount;
     uint32_t methodCount;
+    uint32_t name;
     uint32_t table[];
 
     const uint32_t* referenceOffsets() const { return table + methodCount; }
@@ -40,6 +41,7 @@ struct Object {
     static constexpr uint32_t kForwarded = 1;
     static constexpr uint32_t kUnlogged = 2;
     static constexpr uint32_t kMarked = 4;
+    static constexpr uint32_t kHashShift = 3;
 
     TypeInfo* typeInfo() const { return reinterpret_cast<TypeInfo*>(static_cast<uintptr_t>(type)); }
     void setTypeInfo(const TypeInfo* info) { type = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(info)); }

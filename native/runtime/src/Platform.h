@@ -9,6 +9,7 @@ void* reserveLow(size_t size, uintptr_t limit);
 bool commit(void* address, size_t size);
 void decommit(void* address, size_t size);
 void writeOutput(const char* text, size_t length);
+void writeError(const char* text, size_t length);
 [[noreturn]] void exitProcess(int code);
 [[noreturn]] void fail(const char* message);
 

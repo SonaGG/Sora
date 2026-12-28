@@ -12,6 +12,7 @@ public:
     Object* allocate(TypeInfo* type, uint32_t elementCount);
     void remember(Object* object);
     void setStress(bool enabled);
+    uint32_t identityHash(Object* object);
     int64_t youngCollections() const { return youngCollections_; }
     int64_t fullCollections() const { return fullCollections_; }
 
@@ -28,9 +29,13 @@ private:
     void resetNursery();
     void collect();
     void trace();
+    void scanStatics();
     void scan(Object* object);
     Object* forward(Object* object);
     Object* evacuate(Object* object);
+    bool contains(const void* address) const {
+        return static_cast<size_t>(static_cast<const uint8_t*>(address) - nursery_) < kReservation;
+    }
     bool isYoung(const void* address) const {
         return static_cast<size_t>(static_cast<const uint8_t*>(address) - nursery_) < kNurserySize;
     }
@@ -42,6 +47,7 @@ private:
     uint8_t* nursery_;
     uint8_t* cursor_;
     size_t fullThreshold_;
+    uint32_t hashSeed_;
     int64_t youngCollections_;
     int64_t fullCollections_;
     bool full_;

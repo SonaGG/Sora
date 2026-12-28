@@ -11,6 +11,9 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
 
     fun startBlock(): Int = builder.startBlock().also { block = it }
 
+    fun isInitialized(flag: Int): Int =
+        builder.compare(IntPredicate.NE, builder.load(MirType.I8, builder.globalAddress(flag), 1), builder.const(MirType.I8, 0))
+
     fun allocate(typeInfo: Int, layout: ObjectLayout): Int {
         val size = layout.instanceSize + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
         val type = builder.globalAddress(typeInfo)

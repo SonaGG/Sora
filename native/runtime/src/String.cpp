@@ -1,5 +1,6 @@
 #include "String.h"
 
+#include "Heap.h"
 #include "Platform.h"
 #include "RootScope.h"
 
@@ -40,6 +41,23 @@ void copy(String* source, String* target, size_t position) {
 }
 
 extern "C" {
+
+int32_t Kotlin_Any_hashCode(sora::Object* object) { return static_cast<int32_t>(sora::heap.identityHash(object)); }
+
+sora::String* sora_object_to_string(sora::Object* object) {
+    auto* name = reinterpret_cast<sora::String*>(static_cast<uintptr_t>(object->typeInfo()->name));
+    uint8_t digits[9];
+    auto* cursor = digits + sizeof(digits);
+    auto hash = sora::heap.identityHash(object);
+    do *--cursor = static_cast<uint8_t>("0123456789abcdef"[hash & 15]);
+    while (hash >>= 4);
+    *--cursor = '@';
+    auto digitCount = static_cast<size_t>(digits + sizeof(digits) - cursor);
+    auto* result = sora::String::create(name->length() + digitCount, name->isWide);
+    sora::copy(name, result, 0);
+    for (size_t index = 0; index < digitCount; ++index) result->set(name->length() + index, cursor[index]);
+    return result;
+}
 
 sora::String* Kotlin_Byte_toString(int8_t value) { return sora::decimal(value); }
 

@@ -13,6 +13,11 @@ struct String : Object {
     char16_t* wide() { return reinterpret_cast<char16_t*>(this + 1); }
     char16_t at(size_t index) { return isWide ? wide()[index] : narrow()[index]; }
 
+    void set(size_t index, char16_t unit) {
+        if (isWide) wide()[index] = unit;
+        else narrow()[index] = static_cast<uint8_t>(unit);
+    }
+
     static String* create(size_t length, bool isWide);
 };
 

@@ -13,23 +13,25 @@ class ObjectLayout(
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
 ) {
-    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null): MirGlobal {
+    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null): MirGlobal {
         val words = methods.size + referenceOffsets.size
         val bytes = ByteBuffer.allocate(TABLE_OFFSET + words * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         bytes.putInt(id).putInt(instanceSize).putInt(elementSize)
-        bytes.putInt(if (elementsAreReferences) 1 else 0).putInt(referenceOffsets.size).putInt(methods.size)
+        bytes.putInt(if (elementsAreReferences) 1 else 0).putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
         repeat(methods.size) { bytes.putInt(0) }
         referenceOffsets.forEach(bytes::putInt)
-        val relocations = methods.withIndex().filter { it.value != NO_METHOD }.map { (slot, function) ->
+        val name = listOfNotNull(nameObject?.let { Relocation(NAME_OFFSET, it, RelocationKind.GLOBAL_32) })
+        val relocations = name + methods.withIndex().filter { it.value != NO_METHOD }.map { (slot, function) ->
             Relocation(TABLE_OFFSET + slot * Int.SIZE_BYTES, function, RelocationKind.FUNCTION_32)
         }
-        return MirGlobal(symbol ?: "type:$name", bytes.array(), ALIGNMENT, isConstant = true, isExported = symbol != null, relocations)
+        return MirGlobal(symbol ?: "type:${this.name}", bytes.array(), ALIGNMENT, isConstant = true, isExported = symbol != null, relocations)
     }
 
     companion object {
         const val ALIGNMENT = 8
         const val HEADER_SIZE = 8
-        const val TABLE_OFFSET = 24
+        const val TABLE_OFFSET = 28
+        private const val NAME_OFFSET = 24
         const val NO_METHOD = -1
     }
 }

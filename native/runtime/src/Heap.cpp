@@ -3,6 +3,7 @@
 #include "Platform.h"
 #include "RootScope.h"
 #include "StackWalker.h"
+#include "StaticObjects.h"
 #include "Thread.h"
 
 namespace sora {
@@ -81,7 +82,9 @@ void Heap::collect() {
     if (full_) old_.beginFullCollection();
     walkStack(stackMaps_, visitRoot, this);
     for (auto* scope = sora_thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
-    if (!full_) {
+    if (full_) {
+        scanStatics();
+    } else {
         for (size_t index = 0; index < remembered_.size(); ++index) {
             auto* object = remembered_[index];
             object->state |= Object::kUnlogged;
@@ -97,6 +100,27 @@ void Heap::collect() {
     auto doubled = old_.usedBytes() * 2;
     fullThreshold_ = doubled > kMinimumFullThreshold ? doubled : kMinimumFullThreshold;
     ++fullCollections_;
+}
+
+void Heap::scanStatics() {
+    if (!&sora_static_objects) return;
+    for (uint32_t index = 0; index < sora_static_objects.count; ++index) {
+        auto* object = reinterpret_cast<Object*>(static_cast<uintptr_t>(sora_static_objects.addresses[index]));
+        object->state |= Object::kUnlogged;
+        scan(object);
+    }
+}
+
+uint32_t Heap::identityHash(Object* object) {
+    if (!object) return 0;
+    if (!contains(object)) return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(object) >> kReferenceShift) * 0x9E3779B1u;
+    uint32_t hash = object->state >> Object::kHashShift;
+    while (!hash) {
+        hashSeed_ += 0x9E3779B9u;
+        hash = ((hashSeed_ ^ hashSeed_ >> 15) * 0x85EBCA6Bu) >> Object::kHashShift;
+        object->state |= hash << Object::kHashShift;
+    }
+    return hash;
 }
 
 void Heap::visitRoot(void* context, uintptr_t* slot) {
