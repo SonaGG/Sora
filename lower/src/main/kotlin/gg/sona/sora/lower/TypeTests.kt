@@ -13,7 +13,7 @@ import java.nio.ByteOrder
 internal class TypeTests(private val program: ProgramLowering) {
     private val tests = LinkedHashMap<Any, TypeTest>()
 
-    fun test(type: Declaration): Int = test(type, type.uniqueName, type.name == ANY) { program.classes.inheriting(type) }
+    fun test(type: Declaration): Int = test(type, type.uniqueName, type.name == ANY) { program.dispatch.inheriting(type) }
 
     fun test(closure: Closure): Int {
         val identity = checkNotNull(closure.identity)

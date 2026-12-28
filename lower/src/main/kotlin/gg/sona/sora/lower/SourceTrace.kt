@@ -32,7 +32,7 @@ internal class SourceTrace(
         val outerLines = lines
         val outerScope = scope
         val symbol = tree[block, Slot.SYMBOL]
-        lines = LineTable.of(source.file, tree, block)
+        lines = source.lines(tree, block)
         val inner = if (symbol == IrTree.NONE) "${enclosing(lines.path)}.${TraceName.ANONYMOUS}" else TraceName.of(source.name(SymbolReference(symbol)))
         names.add(lines.path to inner)
         scope = table.scope(symbols.indexOf(inner), symbols.indexOf(lines.path), target.location)
