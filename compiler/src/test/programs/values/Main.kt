@@ -44,4 +44,5 @@ fun main() {
     println(Double.NaN)
     println(-1.0 / 0)
     println(100.0 / 3)
+    convert(doubleArrayOf(0.0, -0.0, 1.9, -1.9, 3e9, -3e9, 1e19, -1e19, Double.NaN, Double.POSITIVE_INFINITY, Double.MIN_VALUE, 1.7e308))
 }

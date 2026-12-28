@@ -69,7 +69,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
 
     internal fun function(declaration: Declaration): Int = functions[declaration] ?: run {
         val signature = signature(declaration)
-        val external = if (declaration.name == ANY_TO_STRING) DEFAULT_TO_STRING else Annotations.argument(declaration, EXTERNAL_ANNOTATION)
+        val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
         if (external == DEFAULT_TO_STRING) classes.needsNames = true
         val index = when {
             declaration.function.isSuspend -> throw UnsupportedFeatureException("Suspending function ${declaration.name}")
@@ -138,9 +138,13 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     }
 
     internal companion object {
-        private const val ANY_TO_STRING = "kotlin/Any.toString"
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
+        private val NATIVE_BODIES = mapOf(
+            "kotlin/Any.toString" to DEFAULT_TO_STRING,
+            "kotlin/Double.toString" to "sora_double_to_string",
+            "kotlin/Float.toString" to "sora_float_to_string",
+        )
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"
         private val MANAGED = FunctionFlag.MANAGED.mask
