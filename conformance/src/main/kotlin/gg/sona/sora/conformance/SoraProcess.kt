@@ -74,7 +74,7 @@ class SoraProcess(private val log: Path, private val level: String, private val 
     private companion object {
         const val MAX_OUTPUT = 1000
         val NATIVE_CRASH = Regex("""#\s+(EXCEPTION_\w+)[\s\S]*?# Problematic frame:\s*# \w\s+\[?([^\]\s]+)""")
-        val PROPERTIES = listOf("sora.native.dir", "sora.runtime.dir", "sora.sysroot")
+        val PROPERTIES = listOf("sora.native.dir", "sora.runtime.dir", "sora.dependencies")
         val REJECTIONS = setOf("UnsupportedFeatureException", "UnresolvedSymbolException")
     }
 }

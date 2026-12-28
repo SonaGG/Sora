@@ -24,7 +24,7 @@ tasks.register<gg.sona.sora.gradle.DistributionTask>("distribution") {
     group = "build"
     description = "Builds a Kotlin/Native home whose compiler is Sora"
     stock = stockHome
-    sysroot = konan.map { "$it/dependencies/msys2-mingw-w64-x86_64-2" }
+    dependencies = konan.map { "$it/dependencies" }
     javaHome = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile.path }
     clientJars.from(clientPath)
     serverJars.from(tasks.jar, configurations.runtimeClasspath)

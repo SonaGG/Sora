@@ -1,6 +1,7 @@
 package gg.sona.sora.gradle
 
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 internal class LinuxHost(private val distribution: String) {
@@ -10,7 +11,7 @@ internal class LinuxHost(private val distribution: String) {
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .start()
         if (process.waitFor(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.exitValue() == 0 else false.also { process.destroyForcibly() }
-    } catch (_: java.io.IOException) {
+    } catch (_: IOException) {
         false
     }
 

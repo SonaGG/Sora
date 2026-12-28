@@ -16,6 +16,10 @@ llvm::CodeGenOptLevel codegenLevel(uint32_t level) {
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
 }
 
+llvm::Reloc::Model relocationModel(const llvm::Triple& triple) {
+    return triple.isOSBinFormatELF() ? llvm::Reloc::Static : llvm::Reloc::PIC_;
+}
+
 std::string cacheKey(const SoraOptions& options) {
     std::string key = options.triple;
     key.append("|").append(options.cpu).append("|").append(options.features);
@@ -53,7 +57,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
-        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, llvm::Reloc::PIC_,
+        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
                                                   llvm::CodeModel::Small, codegenLevel(options.optimizationLevel)));
     }
     return machine.get();

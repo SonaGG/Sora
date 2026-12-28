@@ -1,5 +1,5 @@
 headers = shapes.h
 staticLibraries = libshapes.a
 libraryPaths = .
-linkerOpts = -lstdc++ -lgcc_eh
+linkerOpts.mingw = -lstdc++ -lgcc_eh
 strictEnums = Mode

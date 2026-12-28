@@ -26,7 +26,7 @@ abstract class DistributionTask : DefaultTask() {
     abstract val stock: Property<String>
 
     @get:Input
-    abstract val sysroot: Property<String>
+    abstract val dependencies: Property<String>
 
     @get:Input
     abstract val javaHome: Property<String>
@@ -66,7 +66,7 @@ abstract class DistributionTask : DefaultTask() {
             "version" to version,
             "java.home" to javaHome.get(),
             "stock.home" to stock.get(),
-            "sysroot" to sysroot.get(),
+            "dependencies" to dependencies.get(),
         )
         sora.resolve("sora.properties").writeText(properties.entries.joinToString("\n", postfix = "\n") { (name, value) -> "$name=${value.replace('\\', '/')}" })
     }

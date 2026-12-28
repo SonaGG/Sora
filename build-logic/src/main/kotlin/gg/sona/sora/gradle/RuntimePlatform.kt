@@ -2,6 +2,7 @@ package gg.sona.sora.gradle
 
 enum class RuntimePlatform(
     val directory: String,
+    val klibName: String,
     val triple: String,
     val sysroot: String,
     private val toolchain: String?,
@@ -14,6 +15,7 @@ enum class RuntimePlatform(
 ) {
     WINDOWS_X64(
         directory = "windows-x64",
+        klibName = "mingw_x64",
         triple = "x86_64-w64-mingw32",
         sysroot = "msys2-mingw-w64-x86_64-2",
         toolchain = null,
@@ -29,6 +31,7 @@ enum class RuntimePlatform(
     ),
     LINUX_X64(
         directory = "linux-x64",
+        klibName = "linux_x64",
         triple = "x86_64-unknown-linux-gnu",
         sysroot = "x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2/x86_64-unknown-linux-gnu/sysroot",
         toolchain = "x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2",
@@ -49,8 +52,9 @@ enum class RuntimePlatform(
 
     val taskSuffix: String = name.split('_').joinToString("") { it.lowercase().replaceFirstChar(Char::uppercase) }
 
-    fun compilerFlags(dependencies: String): List<String> =
-        COMMON_FLAGS + flags + listOfNotNull(toolchain?.let { "--gcc-toolchain=$dependencies/$it" })
+    fun toolchainFlags(dependencies: String): List<String> = listOfNotNull(toolchain?.let { "--gcc-toolchain=$dependencies/$it" })
+
+    fun compilerFlags(dependencies: String): List<String> = COMMON_FLAGS + flags + toolchainFlags(dependencies)
 
     private companion object {
         val COMMON_FLAGS = listOf(

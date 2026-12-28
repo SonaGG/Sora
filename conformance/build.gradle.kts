@@ -41,7 +41,7 @@ tasks.register<JavaExec>("run") {
         listOf(
             "-Dsora.native.dir=$snapshotDirectory/native",
             "-Dsora.runtime.dir=$snapshotDirectory/runtime",
-            "-Dsora.sysroot=${konan.get()}/dependencies/msys2-mingw-w64-x86_64-2",
+            "-Dsora.dependencies=${konan.get()}/dependencies",
             "-Dsora.kotlin.home=${konan.get()}/kotlin-native-prebuilt-windows-x86_64-2.4.21",
             "-Dsora.conformance.home=$project",
         )

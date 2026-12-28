@@ -30,6 +30,9 @@ abstract class TestInteropTask @Inject constructor(
     @get:Input
     abstract val dependencies: Property<String>
 
+    @get:Input
+    abstract val platform: Property<RuntimePlatform>
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -43,11 +46,13 @@ abstract class TestInteropTask @Inject constructor(
 
     private fun compile(directory: File, name: String, output: File) {
         val tools = "${dependencies.get()}/llvm-21-x86_64-windows-dev-150/bin"
-        val sysroot = "${dependencies.get()}/msys2-mingw-w64-x86_64-2"
+        val platform = platform.get()
         val compiled = File(temporaryDir, "$name.o").path
         val archive = File(temporaryDir, "lib$name.a").apply { delete() }.path
         processes.exec {
-            commandLine("$tools/clang++.exe", "--target=x86_64-pc-windows-gnu", "--sysroot=$sysroot", "-O1", "-c", "$directory/$name.cpp", "-o", compiled)
+            commandLine("$tools/clang++.exe", "--target=${platform.triple}", "--sysroot=${dependencies.get()}/${platform.sysroot}")
+            args(platform.toolchainFlags(dependencies.get()))
+            args("-O1", "-c", "$directory/$name.cpp", "-o", compiled)
         }
         processes.exec { commandLine("$tools/llvm-ar.exe", "rcs", archive, compiled) }
         val home = kotlinNativeHome.get()
@@ -56,7 +61,7 @@ abstract class TestInteropTask @Inject constructor(
             executable = File(System.getProperty("java.home"), "bin/java").path
             args("-Dkonan.home=$home", "-Djava.library.path=$home/konan/nativelib", "--enable-native-access=ALL-UNNAMED")
             args("-cp", "$home/konan/lib/kotlin-native-compiler-embeddable.jar", "org.jetbrains.kotlin.cli.utilities.MainKt", "cinterop")
-            args("-def", "$directory/$name.def", "-pkg", name, "-o", output.resolve(name).path, "-target", "mingw_x64")
+            args("-def", "$directory/$name.def", "-pkg", name, "-o", output.resolve(name).path, "-target", platform.klibName)
             args("-compiler-option", "-I$directory", "-libraryPath", temporaryDir.path)
         }
     }

@@ -14,7 +14,7 @@ fun main() {
     println(abs(-7))
     println(pow(2.0, 10.0))
     println(getenv("SORA_NOT_SET")?.toKString())
-    println(getenv("SystemRoot")?.toKString()?.isNotEmpty())
+    println(getenv("PATH")?.toKString()?.isNotEmpty())
     val values = intArrayOf(5, 3, 9, -1, 7)
     values.usePinned { qsort(it.addressOf(0), values.size.convert(), sizeOf<IntVar>().convert(), staticCFunction(::compare)) }
     println(values.joinToString())

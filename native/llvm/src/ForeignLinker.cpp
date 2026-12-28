@@ -44,7 +44,14 @@ std::string ForeignLinker::link(llvm::ArrayRef<SoraBitcode> libraries) {
     for (const auto& binding : bindings_) {
         if (auto error = redirect(binding); !error.empty()) return error;
     }
+    if (module_.getTargetTriple().isOSBinFormatELF()) importDirectly();
     return {};
+}
+
+void ForeignLinker::importDirectly() {
+    for (auto& function : module_) {
+        if (function.isDeclaration() && !function.isIntrinsic() && !function.isDSOLocal()) function.addFnAttr(llvm::Attribute::NonLazyBind);
+    }
 }
 
 std::string ForeignLinker::linkLibrary(const SoraBitcode& library) {

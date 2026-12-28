@@ -1,0 +1,46 @@
+package gg.sona.sora.link
+
+import gg.sona.sora.codegen.NativeCodegen
+import gg.sona.sora.codegen.Target
+import java.lang.foreign.MemorySegment
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import kotlin.io.path.deleteIfExists
+
+abstract class ProgramLinker internal constructor(
+    private val codegen: NativeCodegen,
+    private val runtimeDirectory: Path,
+    private val target: Target,
+) {
+    fun link(objects: List<ByteArray>, output: Path, archives: List<MemorySegment> = emptyList(), options: List<String> = emptyList()) {
+        val inputs = ArrayList<Path>()
+        try {
+            objects.forEach { inputs.add(temporary(".o", ByteBuffer.wrap(it))) }
+            archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
+            codegen.link(arguments(output, inputs.plusElement(runtimeDirectory.resolve(target.directory).resolve(RUNTIME)), LinkerOptions.of(options)))
+        } finally {
+            inputs.forEach(Path::deleteIfExists)
+        }
+    }
+
+    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>): List<String>
+
+    private fun temporary(extension: String, contents: ByteBuffer): Path {
+        val file = Files.createTempFile("sora", extension)
+        FileChannel.open(file, StandardOpenOption.WRITE).use { channel -> while (contents.hasRemaining()) channel.write(contents) }
+        return file
+    }
+
+    companion object {
+        private const val RUNTIME = "libsora.a"
+
+        fun of(target: Target, codegen: NativeCodegen, runtimeDirectory: Path, dependencies: Path): ProgramLinker = when (target) {
+            Target.WINDOWS_X64 -> WindowsLinker(codegen, runtimeDirectory, dependencies)
+            Target.LINUX_X64 -> LinuxLinker(codegen, runtimeDirectory, dependencies)
+            else -> throw IllegalArgumentException("Sora can not link programs for $target yet")
+        }
+    }
+}

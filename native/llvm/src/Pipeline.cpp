@@ -1,6 +1,7 @@
 #include "Pipeline.h"
 
 #include "Conversions.h"
+#include "FrameTables.h"
 #include "SafepointVerifier.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -63,6 +64,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
         lowering.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
     }
     lowering.run(module, modules);
+    requireFrameTables(module);
     return verify(module);
 }
 

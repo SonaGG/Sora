@@ -6,14 +6,14 @@ import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.interop.InteropCache
 import gg.sona.sora.klib.Klib
-import gg.sona.sora.link.WindowsLinker
+import gg.sona.sora.link.ProgramLinker
 import gg.sona.sora.lower.Library
 import gg.sona.sora.lower.ProgramLowering
 import java.nio.file.Path
 
 class Compiler(
     private val codegen: NativeCodegen,
-    private val linker: WindowsLinker,
+    private val linkers: (Target) -> ProgramLinker,
     interopDirectory: Path = InteropCache.defaultDirectory,
 ) {
     private val interop = InteropCache(interopDirectory)
@@ -22,12 +22,14 @@ class Compiler(
         klibs: List<Path>,
         entry: String,
         output: Path,
+        target: Target,
         level: OptimizationLevel,
         collectsAlways: Boolean = false,
         tested: Set<Path> = emptySet(),
         linkerOptions: List<String> = emptyList(),
         checksAssertions: Boolean = false,
     ) {
+        val linker = linkers(target)
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
@@ -35,19 +37,19 @@ class Compiler(
             val program = ProgramLowering(libraries, collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions)
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
-            val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })
-            linker.link(listOf(artifact), output, foreign.flatMap { it.included(TARGET) }, foreign.flatMap(Library::linkerOptions) + linkerOptions)
+            val artifact = codegen.compile(module, CompileOptions(target, level), foreign.flatMap { it.stubs(target.klibName) })
+            linker.link(listOf(artifact), output, foreign.flatMap { it.included(target.klibName) }, foreign.flatMap(Library::linkerOptions) + linkerOptions)
         } finally {
             opened.forEach(Klib::close)
         }
     }
 
     companion object {
-        private const val TARGET = "mingw_x64"
-
         fun fromSystemProperties(): Compiler {
             val codegen = NativeCodegen(directory("sora.native.dir"))
-            return Compiler(codegen, WindowsLinker(codegen, directory("sora.runtime.dir"), directory("sora.sysroot")))
+            val runtime = directory("sora.runtime.dir")
+            val dependencies = directory("sora.dependencies")
+            return Compiler(codegen, { ProgramLinker.of(it, codegen, runtime, dependencies) })
         }
 
         private fun directory(property: String): Path =

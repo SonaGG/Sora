@@ -1,6 +1,7 @@
 package gg.sona.sora.conformance
 
 import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
 import java.io.PrintStream
 import java.nio.file.Path
@@ -21,7 +22,7 @@ object SoraWorker {
     }
 
     private fun compile(compiler: Compiler, request: List<String>, level: OptimizationLevel): List<String> = try {
-        compiler.compile(request.drop(3).map(Path::of), request[1], Path.of(request[0]), level, checksAssertions = request[2].toBoolean())
+        compiler.compile(request.drop(3).map(Path::of), request[1], Path.of(request[0]), Target.WINDOWS_X64, level, checksAssertions = request[2].toBoolean())
         emptyList<String>() + COMPILED
     } catch (failure: Throwable) {
         listOf(failure.javaClass.simpleName, failure.message.orEmpty(), location(failure))

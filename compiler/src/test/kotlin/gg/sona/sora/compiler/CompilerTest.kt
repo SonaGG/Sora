@@ -1,28 +1,35 @@
 package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.link.ProgramHost
+import gg.sona.sora.link.ProgramResult
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 import kotlin.io.path.fileSize
 import kotlin.io.path.listDirectoryEntries
-import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
-class CompilerTest {
+abstract class CompilerTest(private val host: ProgramHost) {
     @TempDir
     lateinit var directory: Path
 
     private val compiler = Compiler.fromSystemProperties()
-    private val klibs = listOf("sora.test.programs", "sora.test.interop", "sora.test.stdlib").map { Path.of(System.getProperty(it)) } +
-        Path.of(System.getProperty("sora.test.platform")).listDirectoryEntries()
+    private val klibs = listOf(
+        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
+        Path.of(System.getProperty("sora.test.interop"), host.target.klibName, "shapes.klib"),
+        Path.of(System.getProperty("sora.test.stdlib")),
+    ) + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
+
+    @BeforeEach
+    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
 
     @Test
     fun helloWorld() = check("hello", "Hello, world!")
@@ -65,7 +72,7 @@ class CompilerTest {
         val totals = (1..5).flatMap { listOf(399999, it * (it + 1) / 2 * 11, it * (it + 1) / 2 * 100) }
         val (code, output) = run(compile("retention/main", OptimizationLevel.RELEASE))
         assertEquals(0, code)
-        assertEquals(totals.joinToString("") { "$it\r\n" }, output)
+        assertEquals(lines(totals.map(Int::toString)), output)
     }
 
     @Test
@@ -120,7 +127,7 @@ class CompilerTest {
     fun programArguments() {
         val (code, output) = run(compile("arguments/main", OptimizationLevel.RELEASE), "plain", "with space", "caf\u00E9 \u4E2D")
         assertEquals(0, code)
-        assertEquals("3\r\nplain\r\nwith space\r\ncaf\u00E9 \u4E2D\r\n", output)
+        assertEquals(lines(listOf("3", "plain", "with space", "caf\u00E9 \u4E2D")), output)
     }
 
     @Test
@@ -134,9 +141,6 @@ class CompilerTest {
 
     @Test
     fun interop() = checkRecorded("interop")
-
-    @Test
-    fun windows() = checkRecorded("windows")
 
     @Test
     fun uncaughtFailuresAreReported() {
@@ -156,17 +160,17 @@ class CompilerTest {
 
     @Test
     fun assertionsAreCheckedOnRequest() {
-        val executable = directory.resolve("asserts.exe")
-        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE)
-        assertEquals("evaluated 0\r\n", run(executable).second)
-        compiler.compile(klibs, "failures/asserts", executable, OptimizationLevel.RELEASE, checksAssertions = true)
-        assertContains(run(executable).second, "kotlin.AssertionError: evaluated 1")
+        val executable = host.executable(directory, "asserts")
+        compiler.compile(klibs, "failures/asserts", executable, host.target, OptimizationLevel.RELEASE)
+        assertEquals(lines(listOf("evaluated 0")), run(executable).output)
+        compiler.compile(klibs, "failures/asserts", executable, host.target, OptimizationLevel.RELEASE, checksAssertions = true)
+        assertContains(run(executable).output, "kotlin.AssertionError: evaluated 1")
     }
 
     @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
-        println("hello world: $size bytes")
+        println("${host.target} hello world: $size bytes")
         assertTrue(size < 32 * 1024)
     }
 
@@ -174,7 +178,7 @@ class CompilerTest {
     fun divisionByZeroStopsTheProgram() {
         val (code, output) = run(compile("failures/divides", OptimizationLevel.RELEASE))
         assertEquals(134, code)
-        assertEquals("before\r\nUncaught Kotlin exception: kotlin.ArithmeticException\r\n", output)
+        assertEquals(lines(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException")), output)
     }
 
     @Test
@@ -184,13 +188,13 @@ class CompilerTest {
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 
-    private fun checkRecorded(name: String) =
-        check(name, *checkNotNull(javaClass.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
+    protected fun checkRecorded(name: String) =
+        check(name, *checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = run(compile("failures/$name", level))
         assertEquals(134, code)
-        assertEquals("Uncaught Kotlin exception: $message\r\n", output)
+        assertEquals(lines(listOf("Uncaught Kotlin exception: $message")), output)
     }
 
     private fun check(name: String, vararg lines: String) {
@@ -198,24 +202,18 @@ class CompilerTest {
             for (collectsAlways in listOf(false, true)) {
                 val (code, output) = run(compile("$name/main", level, collectsAlways))
                 assertEquals(0, code, "$level, $collectsAlways: $output")
-                assertEquals(lines.joinToString("") { "$it\r\n" }, output, "$level, $collectsAlways")
+                assertEquals(lines(lines.asList()), output, "$level, $collectsAlways")
             }
         }
     }
 
     private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false): Path {
-        val executable = directory.resolve("${entry.replace('/', '-')}-$level.exe")
-        compiler.compile(klibs, entry, executable, level, collectsAlways)
+        val executable = host.executable(directory, "${entry.replace('/', '-')}-$level")
+        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways)
         return executable
     }
 
-    private fun run(executable: Path, vararg arguments: String): Pair<Int, String> {
-        val log = directory.resolve("output.txt")
-        val process = ProcessBuilder(executable.toString(), *arguments).redirectErrorStream(true).redirectOutput(log.toFile()).start()
-        if (!process.waitFor(20, TimeUnit.SECONDS)) {
-            process.destroyForcibly().waitFor()
-            fail("$executable timed out")
-        }
-        return process.exitValue() to log.readText()
-    }
+    private fun run(executable: Path, vararg arguments: String): ProgramResult = host.run(executable, *arguments)
+
+    private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
 }

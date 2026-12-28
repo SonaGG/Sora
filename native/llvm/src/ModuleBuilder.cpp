@@ -68,8 +68,13 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
         thread_ = new llvm::GlobalVariable(*module_, llvm::ArrayType::get(type(Type::I64), 8), false, llvm::GlobalValue::ExternalLinkage,
                                            nullptr, kThreadName, nullptr, model);
         thread_->setAlignment(llvm::Align(64));
+        placeInProgram(*thread_);
     }
     return thread_;
+}
+
+void ModuleBuilder::placeInProgram(llvm::GlobalValue& value) const {
+    if (module_->getTargetTriple().isOSBinFormatELF()) value.setDSOLocal(true);
 }
 
 llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
@@ -86,8 +91,9 @@ llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
 llvm::Function* ModuleBuilder::personality() {
     if (!personality_) {
         auto* signature = llvm::FunctionType::get(type(Type::I32), true);
-        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "__gxx_personality_v0";
+        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "sora_personality";
         personality_ = llvm::Function::Create(signature, llvm::GlobalValue::ExternalLinkage, name, *module_);
+        placeInProgram(*personality_);
     }
     return personality_;
 }
@@ -135,6 +141,7 @@ void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
                                             nullptr, llvm::GlobalValue::NotThreadLocal, space);
     global->setAlignment(llvm::Align(record.alignment));
     if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    placeInProgram(*global);
     globals_.push_back(global);
 }
 
@@ -151,6 +158,7 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
+    else placeInProgram(*function);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);
     if (record.flags & kNoInline) function->addFnAttr(llvm::Attribute::NoInline);
     if (record.flags & kAlwaysInline) function->addFnAttr(llvm::Attribute::AlwaysInline);
