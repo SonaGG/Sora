@@ -34,7 +34,7 @@ internal object SyntheticModule {
         val sum = builder.phi(MirType.I64, 2)
         builder.branch(builder.compare(IntPredicate.SLT, index, builder.parameter(1)), 2, 5)
         builder.startBlock()
-        val item = builder.decode(builder.load(MirType.I32, builder.index(builder.offset(receiver, 16), index, 4), 4))
+        val item = builder.decode(builder.load(MirType.NARROW, builder.index(builder.offset(receiver, 16), index, 4), 4))
         val value = builder.load(MirType.I64, builder.offset(item, 8), 8)
         val masked = builder.binary(MirOp.AND, value, builder.const(MirType.I64, (seed % 7 + 1).toLong()))
         builder.branch(builder.compare(IntPredicate.EQ, masked, builder.const(MirType.I64, 0)), 3, 4)
