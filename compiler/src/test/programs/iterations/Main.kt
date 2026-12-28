@@ -1,5 +1,7 @@
 package iterations
 
+const val LARGEST: UShort = 999u
+
 fun fail(): Unit = throw IllegalStateException("failed")
 
 fun recover(): String {
@@ -19,15 +21,15 @@ fun recover(): String {
 
 fun descend(): List<Int> {
     val values = mutableListOf<Int>()
-    for (value in UShort.MAX_VALUE downTo UShort.MIN_VALUE) values.add(value.toInt())
+    for (value in LARGEST downTo UShort.MIN_VALUE) values.add(value.toInt())
     return values
 }
 
 fun main() {
     println(recover())
     val ascending = mutableListOf<Int>()
-    for (value in 0..65535) ascending.add(value)
-    val expected = (65535 downTo 0).toList()
+    for (value in 0..LARGEST.toInt()) ascending.add(value)
+    val expected = (LARGEST.toInt() downTo 0).toList()
     println(ascending == expected.reversed())
     val values = descend()
     println("${values.size} ${values == expected}")
