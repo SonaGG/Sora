@@ -13,6 +13,7 @@ enum class FunctionFlag {
     CALLBACK,
     SHARED,
     BACKWARD,
+    AVAILABLE,
     ;
 
     val mask: Int get() = 1 shl ordinal

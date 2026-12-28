@@ -19,12 +19,14 @@ class UnitPacker(private val plan: UnitPlan) {
     private val texts by lazy { module.symbols.names.map(String::encodeToByteArray) }
 
     fun pack(unit: CodegenUnit, arena: Arena): MemorySegment {
-        unit.functions.forEach(functions::of)
-        unit.globals.forEach(globals::of)
+        val defined = unit.functions + unit.copies + unit.bodies
+        val data = unit.globals + unit.data
+        defined.forEach(functions::of)
+        data.forEach(globals::of)
         if (!plan.isSplit) texts.indices.forEach(symbols::of)
-        val operands = unit.functions.map { operands(module.functions[it]) }
-        val scopes = unit.functions.map { index -> module.functions[index].sources?.let { scopes(it) } }
-        for (index in unit.globals) {
+        val operands = defined.map { operands(module.functions[it]) }
+        val scopes = defined.map { index -> module.functions[index].sources?.let { scopes(it) } }
+        for (index in data) {
             for (relocation in module.globals[index].relocations) number(relocation.kind, relocation.target)
         }
         val owner = if (plan.isSplit) plan.units.indexOf(unit) else 0
@@ -36,10 +38,19 @@ class UnitPacker(private val plan: UnitPlan) {
         writer.word(globals.members.size)
         writer.word(functions.members.size)
         globals.members.forEachIndexed { position, index ->
-            if (position < unit.globals.size) global(index) else importedGlobal(index)
+            when {
+                position < unit.globals.size -> global(index, if (module.globals[index].isExported || plan.sharesGlobal(index)) EXPORTED_DATA else 0)
+                position < data.size -> global(index, EXPORTED_DATA or AVAILABLE_DATA)
+                else -> importedGlobal(index)
+            }
         }
         functions.members.forEachIndexed { position, index ->
-            if (position < unit.functions.size) function(index, operands[position], scopes[position]) else importedFunction(index, position, owner)
+            when {
+                position >= defined.size -> importedFunction(index, position, owner)
+                position < unit.functions.size -> function(index, operands[position], scopes[position], if (plan.sharesFunction(index)) SHARED else 0)
+                position < unit.functions.size + unit.copies.size -> function(index, operands[position], scopes[position], 0)
+                else -> function(index, operands[position], scopes[position], AVAILABLE or direction(index, owner))
+            }
         }
         functions.clear()
         globals.clear()
@@ -77,10 +88,10 @@ class UnitPacker(private val plan: UnitPlan) {
         return result
     }
 
-    private fun global(index: Int) {
+    private fun global(index: Int, linkage: Int) {
         val global = module.globals[index]
         writer.bytes(plan.globalNames[index])
-        writer.word(flags(global) or if (global.isExported || plan.isSplit) EXPORTED_DATA else 0)
+        writer.word(flags(global) or linkage)
         writer.word(global.alignment)
         writer.bytes(global.bytes)
         writer.word(global.relocations.size)
@@ -102,10 +113,9 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private fun flags(global: MirGlobal): Int = (if (global.isConstant) CONSTANT_DATA else 0) or if (global.isObject) OBJECT_DATA else 0
 
-    private fun function(index: Int, operands: IntArray, scopes: IntArray?) {
+    private fun function(index: Int, operands: IntArray, scopes: IntArray?, linkage: Int) {
         val function = module.functions[index]
-        val visibility = if (plan.isSplit) FunctionFlag.EXPORTED.mask or FunctionFlag.SHARED.mask else 0
-        header(function, plan.functionNames[index], function.flags or visibility)
+        header(function, plan.functionNames[index], function.flags or linkage)
         writer.words(function.heads)
         writer.words(operands)
         writer.words(withoutTypes(function))
@@ -122,11 +132,15 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private fun importedFunction(index: Int, position: Int, owner: Int) {
         val function = module.functions[index]
-        val isBackward = !function.isDeclaration && checkNotNull(plan.functionUnits)[index] < owner
         val isForeign = function.flags and FunctionFlag.FOREIGN.mask != 0
         val name = if (isForeign) "${function.name.substringBefore('#')}#$position".encodeToByteArray() else plan.functionNames[index]
-        header(function, name, function.flags or if (isBackward) FunctionFlag.BACKWARD.mask else 0, isImported = true)
+        header(function, name, function.flags or direction(index, owner), isImported = true)
         writer.word(0)
+    }
+
+    private fun direction(index: Int, owner: Int): Int {
+        val isBackward = !module.functions[index].isDeclaration && checkNotNull(plan.functionUnits)[index] < owner
+        return if (isBackward) FunctionFlag.BACKWARD.mask else 0
     }
 
     private fun header(function: MirFunction, name: ByteArray, flags: Int, isImported: Boolean = false) {
@@ -154,10 +168,13 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 11
+        const val VERSION = 12
         const val CONSTANT_DATA = 1
         const val EXPORTED_DATA = 2
         const val OBJECT_DATA = 4
         const val IMPORTED_DATA = 8
+        const val AVAILABLE_DATA = 16
+        val SHARED = FunctionFlag.EXPORTED.mask or FunctionFlag.SHARED.mask
+        val AVAILABLE = SHARED or FunctionFlag.AVAILABLE.mask
     }
 }

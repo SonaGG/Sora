@@ -24,6 +24,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     lateinit var directory: Path
 
     private val compiler = Compiler.fromSystemProperties()
+    private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
     private val klibs = listOf(
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
         Path.of(System.getProperty("sora.test.interop"), host.target.klibName, "shapes.klib"),
@@ -261,9 +262,12 @@ abstract class CompilerTest(private val host: ProgramHost) {
                 assertEquals(lines(lines.asList()), output, "$level, $collectsAlways")
             }
         }
+        val (code, output) = run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting))
+        assertEquals(0, code, "split: $output")
+        assertEquals(lines(lines.asList()), output, "split")
     }
 
-    private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false): Path {
+    private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false, compiler: Compiler = this.compiler): Path {
         val executable = host.executable(directory, "${entry.replace('/', '-')}-$level")
         compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
         return executable

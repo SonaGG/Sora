@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 11;
+constexpr uint32_t kFormatVersion = 12;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, I64I64, I64F64, F64I64, F64F64, Count };
 
@@ -34,6 +34,7 @@ enum FunctionFlag : uint32_t {
     kCallback = 1u << 9,
     kShared = 1u << 10,
     kBackward = 1u << 11,
+    kAvailable = 1u << 12,
 };
 
 enum MemoryFlag : uint32_t {
@@ -49,6 +50,7 @@ enum GlobalFlag : uint32_t {
     kExportedData = 1u << 1,
     kObjectData = 1u << 2,
     kImportedData = 1u << 3,
+    kAvailableData = 1u << 4,
 };
 
 enum class RelocationKind : uint32_t { Global64, Global32, Function32 };

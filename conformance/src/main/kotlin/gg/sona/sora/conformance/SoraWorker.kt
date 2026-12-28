@@ -2,6 +2,7 @@ package gg.sona.sora.conformance
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
+import gg.sona.sora.codegen.UnitPlan
 import gg.sona.sora.compiler.Compiler
 import java.io.PrintStream
 import java.nio.file.Path
@@ -12,7 +13,7 @@ object SoraWorker {
         val level = OptimizationLevel.valueOf(arguments.single())
         val replies = System.out
         System.setOut(System.err)
-        val compiler = Compiler.fromSystemProperties()
+        val compiler = Compiler.fromSystemProperties(smallestSplit = java.lang.Long.getLong("sora.smallest.split", UnitPlan.SMALLEST_SPLIT))
         generateSequence(::readlnOrNull).forEach { line -> reply(replies, compile(compiler, checkNotNull(WireFormat.decode(line)), level)) }
     }
 

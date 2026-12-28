@@ -16,6 +16,7 @@ class Compiler(
     private val linkers: (Target) -> ProgramLinker,
     interopDirectory: Path = InteropCache.defaultDirectory,
     cache: ObjectCache? = null,
+    private val smallestSplit: Long = UnitPlan.SMALLEST_SPLIT,
 ) {
     private val klibPool = KlibPool(InteropCache(interopDirectory))
     private val units = UnitCompiler(codegen, cache)
@@ -40,7 +41,7 @@ class Compiler(
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
-            val flags = "$entry\n$options\n$collectsAlways $checksCasts $checksAssertions\n$linkerOptions\n$isTested\n${linker.toolchain}"
+            val flags = "$entry\n$options\n$smallestSplit $collectsAlways $checksCasts $checksAssertions\n$linkerOptions\n$isTested\n${linker.toolchain}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime)
             opened.forEach { key.add(it.digest) }
             key.finish()
@@ -51,7 +52,7 @@ class Compiler(
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
         val foreign = program.foreignLibraries
         val name = target.klibName
-        val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.single(module) }
+        val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.optimized(module, smallestSplit) }
         val objects = report.measure(BuildPhase.COMPILE) { units.compile(plan, options, foreign.flatMap { it.stubs(name) }, report) }
         val foreignOptions = foreign.flatMap { it.linkerOptions(name) }
         RuntimeSymbolCheck.guard(module) {
@@ -66,11 +67,11 @@ class Compiler(
     private fun abi(target: Target): ForeignAbi = if (target == Target.WINDOWS_X64) ForeignAbi.WINDOWS_X64 else ForeignAbi.SYSTEM_V_X64
 
     companion object {
-        fun fromSystemProperties(cache: ObjectCache? = null): Compiler {
+        fun fromSystemProperties(cache: ObjectCache? = null, smallestSplit: Long = UnitPlan.SMALLEST_SPLIT): Compiler {
             val codegen = NativeCodegen(directory("sora.native.dir"))
             val runtime = directory("sora.runtime.dir")
             val dependencies = directory("sora.dependencies")
-            return Compiler(codegen, { ProgramLinker.of(it, codegen, runtime, dependencies) }, cache = cache)
+            return Compiler(codegen, { ProgramLinker.of(it, codegen, runtime, dependencies) }, cache = cache, smallestSplit = smallestSplit)
         }
 
         private fun directory(property: String): Path =

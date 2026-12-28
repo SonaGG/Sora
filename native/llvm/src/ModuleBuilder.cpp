@@ -7,6 +7,15 @@
 
 namespace sora {
 
+namespace {
+
+llvm::GlobalValue::LinkageTypes linkageOf(bool exported, bool available) {
+    if (available) return llvm::GlobalValue::AvailableExternallyLinkage;
+    return exported ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
+}
+
+}
+
 llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment) {
     llvm::AttrBuilder attributes(context);
     attributes.addByValAttr(llvm::ArrayType::get(llvm::Type::getInt8Ty(context), size));
@@ -163,14 +172,15 @@ llvm::Constant* ModuleBuilder::initializer(const GlobalRecord& record) {
 
 void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
     bool exported = record.flags & kExportedData;
-    auto linkage = exported ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
+    bool available = record.flags & kAvailableData;
+    auto linkage = linkageOf(exported, available);
     unsigned space = record.flags & kObjectData ? kManagedAddressSpace : 0;
     auto* global = new llvm::GlobalVariable(*module_, globalType(record), record.flags & kConstantData, linkage, nullptr, record.name,
                                             nullptr, llvm::GlobalValue::NotThreadLocal, space);
     global->setAlignment(llvm::Align(record.alignment));
     if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
     placeInProgram(*global);
-    if (record.flags & kImportedData) global->setDSOLocal(true);
+    if (available || record.flags & kImportedData) global->setDSOLocal(true);
     globals_.push_back(global);
 }
 
@@ -179,7 +189,8 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     for (uint32_t parameter : record.parameterTypes) parameters.push_back(types_[parameter]);
     auto* signature = llvm::FunctionType::get(type(record.returnType), parameters, false);
     bool external = record.blockStarts.empty() || record.flags & kExported;
-    auto linkage = external ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
+    bool available = record.flags & kAvailable;
+    auto linkage = linkageOf(external, available);
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
     for (size_t index = 0; index < record.copies.size(); index += 3) {
         function->addParamAttrs(record.copies[index], passedByValue(context_, record.copies[index + 1], record.copies[index + 2]));
@@ -189,7 +200,7 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
         if (record.flags & kManaged) function->setGC(kGcName);
     }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
-    bool imported = record.blockStarts.empty() && record.flags & kManaged;
+    bool imported = available || record.blockStarts.empty() && record.flags & kManaged;
     if (imported) function->setDSOLocal(true);
     else if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
     if (record.flags & kShared) function->addFnAttr(kSharedName);

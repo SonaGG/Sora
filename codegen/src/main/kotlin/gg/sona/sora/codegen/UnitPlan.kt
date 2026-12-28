@@ -9,10 +9,18 @@ class UnitPlan internal constructor(
     internal val globalNames: Array<ByteArray>,
     internal val functionUnits: IntArray?,
     internal val globalUnits: IntArray?,
+    private val sharedFunctions: BooleanArray? = null,
+    private val sharedGlobals: BooleanArray? = null,
 ) {
     internal val isSplit: Boolean get() = functionUnits != null
 
+    internal fun sharesFunction(index: Int): Boolean = isSplit && (sharedFunctions == null || sharedFunctions[index])
+
+    internal fun sharesGlobal(index: Int): Boolean = isSplit && (sharedGlobals == null || sharedGlobals[index])
+
     companion object {
+        const val SMALLEST_SPLIT = 24_000L
+
         fun single(module: MirModule): UnitPlan {
             val functions = module.functions
             val globals = module.globals
@@ -29,5 +37,10 @@ class UnitPlan internal constructor(
         }
 
         fun split(module: MirModule): UnitPlan = UnitSplitter(module).split()
+
+        fun optimized(module: MirModule, smallestSplit: Long): UnitPlan {
+            val weight = module.functions.sumOf { it.heads.size.toLong() }
+            return if (weight >= smallestSplit) ReleaseSplitter(module).split() else single(module)
+        }
     }
 }
