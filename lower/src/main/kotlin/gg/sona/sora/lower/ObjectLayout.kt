@@ -12,12 +12,17 @@ class ObjectLayout(
     val referenceOffsets: List<Int> = emptyList(),
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
+    val isWeak: Boolean = false,
 ) {
+    fun weak(): ObjectLayout = ObjectLayout(name, instanceSize, referenceOffsets, isWeak = true)
+
+    private fun traits(): Byte = ((if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0)).toByte()
+
     fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null, packageLength: Int = 0, instances: List<IntRange>? = null): MirGlobal {
         val words = methods.size + referenceOffsets.size + if (instances == null) 0 else 1 + 2 * instances.size
         val bytes = ByteBuffer.allocate(TABLE_OFFSET + words * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         bytes.putInt(id).putInt(instanceSize)
-        bytes.put(elementSize.toByte()).put(if (elementsAreReferences) 1 else 0).putShort(packageLength.toShort())
+        bytes.put(elementSize.toByte()).put(traits()).putShort(packageLength.toShort())
         bytes.putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
         repeat(methods.size) { bytes.putInt(0) }
         referenceOffsets.forEach(bytes::putInt)

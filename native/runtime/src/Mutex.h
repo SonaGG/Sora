@@ -6,9 +6,13 @@ namespace sora {
 
 class Mutex {
 public:
-    void lock() {
+    bool tryLock() {
         uint32_t expected = kFree;
-        if (!__atomic_compare_exchange_n(&state_, &expected, kHeld, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) lockSlowly();
+        return __atomic_compare_exchange_n(&state_, &expected, kHeld, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+    }
+
+    void lock() {
+        if (!tryLock()) lockSlowly();
     }
 
     void unlock() {

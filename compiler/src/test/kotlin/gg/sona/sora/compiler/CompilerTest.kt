@@ -154,6 +154,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun relocation() = check("relocation", "0")
 
     @Test
+    fun workers() = checkRecorded("workers")
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test

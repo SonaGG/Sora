@@ -100,6 +100,14 @@ void Heap::collect() {
     world.resume();
 }
 
+void Heap::collectFully() {
+    auto target = __atomic_load_n(&fullCollections_, __ATOMIC_RELAXED) + 1;
+    while (__atomic_load_n(&fullCollections_, __ATOMIC_RELAXED) < target) {
+        __atomic_store_n(&fullRequested_, true, __ATOMIC_RELAXED);
+        collect();
+    }
+}
+
 void Heap::visitRoots() {
     world.visitThreads([this](Thread& thread) {
         walkStack(stackMaps_, thread, visitRoot, this);
@@ -108,7 +116,7 @@ void Heap::visitRoots() {
 }
 
 void Heap::collectStopped() {
-    full_ = old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
+    full_ = fullRequested_ || old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
     if (full_) {
         pins_.visit([this](Object* object) { old_.retain(object); });
         old_.beginFullCollection();
@@ -122,7 +130,13 @@ void Heap::collectStopped() {
         remembered_.visit([this](Object* object) { scan(object); });
     }
     trace();
-    references_.updateWeak([this](Object* object) { return survivor(object); });
+    auto survives = [this](Object* object) { return survivor(object); };
+    references_.updateWeak(survives);
+    weakReferences_.update(survives, [this](WeakReference* reference) {
+        if (isYoung(reference->target)) retain(reference);
+    });
+    cleaners_.update(survives, full_);
+    cleaners_.startCollected();
     releasePins();
     remembered_.clear();
     world.visitThreads([](Thread& thread) { thread.resetBuffers(); });
@@ -130,6 +144,7 @@ void Heap::collectStopped() {
     nursery_.clear(stress_);
     ++youngCollections_;
     if (!full_) return;
+    fullRequested_ = false;
     old_.finishFullCollection();
     auto doubled = old_.usedBytes() * 2;
     fullThreshold_ = doubled > kMinimumFullThreshold ? doubled : kMinimumFullThreshold;
@@ -184,6 +199,7 @@ void Heap::releasePins() {
 }
 
 Object* Heap::survivor(Object* object) {
+    if (!contains(object)) return object;
     if (isYoung(object) || (full_ && old_.isCondemned(object))) {
         if (object->isForwarded()) return object->forwardee();
         return object->state & Object::kMarked ? object : nullptr;
@@ -196,13 +212,15 @@ void Heap::scan(Object* object) {
     object->visitReferences([this](CompressedReference& reference) {
         if (reference) reference = compress(forward(decompress<Object>(reference)));
     });
+    if (object->typeInfo()->isWeak()) weakReferences_.add(object);
     if (isYoung(object)) return;
-    if (sawPinned_) {
-        object->state &= ~Object::kUnlogged;
-        retained_.push(object);
-    } else {
-        object->state |= Object::kUnlogged;
-    }
+    object->state |= Object::kUnlogged;
+    if (sawPinned_) retain(object);
+}
+
+void Heap::retain(Object* object) {
+    object->state &= ~Object::kUnlogged;
+    retained_.push(object);
 }
 
 Object* Heap::forward(Object* object) {

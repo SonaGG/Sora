@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.mir.MirType
 
 internal class EntryLowering(context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
     private val program = context.program
@@ -18,6 +19,7 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         parameters(declaration, signature, first)
         if (returnsSelf) return
         locals.enter(owner, builder.parameter(0), Representation.REFERENCE)
+        if (owner.name == CLEANER) builder.call(program.external(REGISTER_CLEANER, REGISTRATION), MirType.VOID, locals.self)
         captures(captures, first = 1)
         val shape = program.shapes.of(owner)
         captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), builder.parameter(index + 1)) }
@@ -50,5 +52,11 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         declaration.parameters.forEachIndexed { index, parameter ->
             function.bind(declaration.tree[parameter, Slot.SYMBOL], builder.parameter(index + first), signature.parameters[index + first])
         }
+    }
+
+    private companion object {
+        const val CLEANER = "kotlin.native.ref/CleanerImpl"
+        const val REGISTER_CLEANER = "sora_register_cleaner"
+        val REGISTRATION = Signature(listOf(Representation.REFERENCE), Representation.UNIT)
     }
 }

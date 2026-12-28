@@ -44,6 +44,8 @@ void World::attach() {
 void World::detach() {
     auto& self = sora_thread;
     if (self.state == Thread::kDetached) return;
+    if (self.beforeDetach) self.beforeDetach();
+    self.beforeDetach = nullptr;
     self.anchorStack = 0;
     leave();
     lockWhileRunning();

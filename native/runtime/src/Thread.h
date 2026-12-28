@@ -9,6 +9,7 @@ struct Object;
 struct RootScope;
 struct ForeignChunk;
 class Frame;
+struct Worker;
 
 #ifdef _WIN32
 constexpr size_t kThreadAlignment = 64;
@@ -34,6 +35,8 @@ struct alignas(kThreadAlignment) Thread {
     ForeignChunk* foreignChunk;
     const Frame* frame;
     Thread* next;
+    Worker* worker;
+    void (*beforeDetach)();
 
     void setState(State value) { __atomic_store_n(&state, value, __ATOMIC_RELEASE); }
     bool isRunning() const { return __atomic_load_n(&state, __ATOMIC_ACQUIRE) == kRunning; }

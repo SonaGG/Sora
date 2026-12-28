@@ -110,14 +110,36 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         reportFailure(onFailure)
     }
 
+    fun runtimeCall(target: Declaration, signature: Signature, catches: Boolean) {
+        flow.start()
+        val onFailure = flow.join()
+        if (catches) flow.handler = onFailure
+        val value = calls.invoke(program.function(target), signature, IntArray(signature.parameters.size, builder::parameter))
+        if (!catches) return function.returnValue(value)
+        flow.handler = null
+        if (signature.result.isValue) builder.store(builder.parameter(signature.parameters.size), value, signature.result.size)
+        function.returnValue(builder.nullRef())
+        if (onFailure.edges.isEmpty()) return
+        flow.place(onFailure)
+        function.returnValue(heap.exception())
+    }
+
     private fun reportFailure(onFailure: Join) {
         flow.place(onFailure)
+        if (program.isLowered(SET_HOOK)) {
+            calls.invoke(program.external(PROCESS_UNHANDLED, HANDLER), HANDLER, intArrayOf(heap.exception()))
+            return flow.fail(program.external(TERMINATE, HANDLER), heap.exception())
+        }
         val describe = program.known.describeThrowable
         val text = calls.invoke(program.function(describe), program.signature(describe), intArrayOf(heap.exception()))
         flow.fail(program.runtime.reportUncaught, text)
     }
 
     private companion object {
+        const val SET_HOOK = "kotlin.native/setUnhandledExceptionHook"
+        const val PROCESS_UNHANDLED = "Kotlin_processUnhandledException"
+        const val TERMINATE = "Kotlin_terminateWithUnhandledException"
+        val HANDLER = Signature(listOf(Representation.REFERENCE), Representation.UNIT)
         const val COMMON_FRAMES = "sora_common_frames"
         val COMMON_FRAMES_SIGNATURE = Signature(listOf(Representation.REFERENCE, Representation.REFERENCE), Representation.INT)
         const val ARGUMENTS = "sora_arguments"

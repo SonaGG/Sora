@@ -37,6 +37,7 @@ class ProgramLowering(
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
+    internal val runtimeCalls = RuntimeCallTable(this)
     internal val initializations = InitializationStates(this)
     internal val associations = AssociatedObjects(this)
     internal val synthetics = SyntheticMembers(this)
@@ -91,6 +92,8 @@ class ProgramLowering(
         function.owner == null -> captures.of(function)
         else -> emptyList()
     }
+
+    internal fun isLowered(name: String): Boolean = functions.keys.any { it.name == name }
 
     internal fun string(text: String): Int = strings.getOrPut(text) { classes.string(text) }
 
@@ -181,7 +184,8 @@ class ProgramLowering(
         for (symbol in RuntimeRequirements.of(name)) {
             val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
             if (type != null) classes.array(type).symbol = symbol
-            else if (symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
+            else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
+            else if (!runtimeCalls.export(symbol) && symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
         }
         declare(name, signature, 0)
     }
@@ -219,7 +223,9 @@ class ProgramLowering(
             "kotlin/Double.toString" to "sora_double_to_string",
             "kotlin/Float.toString" to "sora_float_to_string",
             "kotlinx.cinterop/Pinned.unpin" to "sora_unpin",
+            "kotlin.native.ref/RegularWeakReferenceImpl.get" to "sora_weak_target",
         )
+        private const val WEAK_REFERENCE_TYPE = "sora_weak_reference_type"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"
         private val MANAGED = FunctionFlag.MANAGED.mask

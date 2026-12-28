@@ -31,6 +31,7 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
+        WEAK_REFERENCE -> create(type, program.shapes.of(type).layout.weak())
         in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
         else -> create(type, ArrayType.of(type.name)?.layout ?: program.shapes.of(type).layout)
     }
@@ -142,6 +143,7 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     private companion object {
         const val STRING = "kotlin/String"
+        const val WEAK_REFERENCE = "kotlin.native.ref/RegularWeakReferenceImpl"
         const val STRING_SYMBOL = "sora_string_type"
         const val BOX_SIZE = 16
         const val EMPTY_ARRAY_SIZE = 16

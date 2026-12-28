@@ -1,11 +1,13 @@
 #pragma once
 
 #include "ChunkSpace.h"
+#include "Cleaners.h"
 #include "Nursery.h"
 #include "PinTable.h"
 #include "ReferenceTable.h"
 #include "RememberedSet.h"
 #include "StackMap.h"
+#include "WeakReferences.h"
 
 namespace sora {
 
@@ -17,6 +19,10 @@ public:
     Object* pin(Object* object);
     void unpin(Object* object);
     ReferenceTable& references() { return references_; }
+    Cleaners& cleaners() { return cleaners_; }
+    void collectFully();
+    size_t fullThreshold() const { return fullThreshold_; }
+    void setFullThreshold(size_t bytes) { fullThreshold_ = bytes; }
     void setStress(bool enabled);
     uint32_t identityHash(Object* object);
     int64_t youngCollections() const { return youngCollections_; }
@@ -39,6 +45,7 @@ private:
     void trace();
     void scanStatics();
     void scan(Object* object);
+    void retain(Object* object);
     Object* survivor(Object* object);
     Object* forward(Object* object);
     Object* evacuate(Object* object);
@@ -57,6 +64,8 @@ private:
     PinTable pins_;
     Nursery nursery_;
     ReferenceTable references_;
+    WeakReferences weakReferences_;
+    Cleaners cleaners_;
     uint8_t* base_;
     size_t pinnedNurseryBytes_;
     size_t fullThreshold_;
@@ -64,6 +73,7 @@ private:
     int64_t youngCollections_;
     int64_t fullCollections_;
     bool full_;
+    bool fullRequested_;
     bool stress_;
     bool sawPinned_;
 };
