@@ -8,3 +8,4 @@ revealed
 <text[text
 generic xnumber 8
 [-1.5, -2.5, null]
+|1111|1111|1111

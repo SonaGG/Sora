@@ -22,8 +22,13 @@ internal class CaptureTable(private val types: TypeMapper) {
             val own = uses(callee)
             for ((symbol, representation) in own.values) if (symbol !in own.declared) result.putIfAbsent(symbol, representation)
         }
-        val declared = uses(declaration).declared + enclosingReceivers(declaration)
+        val declared = uses(declaration).declared + enclosingReceivers(declaration) + ofOuter(declaration)
         result.filterKeys { it !in declared }.map { (symbol, representation) -> Capture(symbol, representation) }
+    }
+
+    private fun ofOuter(declaration: Declaration): List<Int> {
+        val outer = declaration.takeIf { it.kind == NodeKind.CLASS && it.classFlags.isInner }?.owner ?: return emptyList()
+        return of(outer).map(Capture::symbol) + ofOuter(outer)
     }
 
     private fun enclosingReceivers(declaration: Declaration): Set<Int> {
