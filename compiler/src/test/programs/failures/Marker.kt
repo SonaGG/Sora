@@ -1,0 +1,3 @@
+package failures
+
+interface Marker

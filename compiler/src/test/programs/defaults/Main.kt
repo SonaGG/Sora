@@ -4,23 +4,6 @@ fun area(width: Int, height: Int = width * 2, label: String = "a$height") = "$la
 
 fun Int.plusMore(more: Int = 3) = this + more
 
-open class Greeter(val name: String = "nobody", val times: Int = name.length) {
-    open fun greet(greeting: String = "hi $name", mark: Char = '.') = "$greeting$mark"
-}
-
-class Loud(name: String) : Greeter(name) {
-    override fun greet(greeting: String, mark: Char) = greeting + mark + mark
-}
-
-interface Sized {
-    fun size(factor: Int = 4): Int
-}
-
-class Box(val side: Int) : Sized {
-    override fun size(factor: Int) = side * factor
-    fun grow(by: Int = side, again: Boolean = true): Box = if (again) Box(side + by).grow(again = false) else Box(side + by)
-}
-
 fun main() {
     println(area(2))
     println(area(2, 5))

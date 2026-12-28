@@ -1,57 +1,5 @@
 package classes
 
-class Point(val x: Int, var y: Int) {
-    val sum get() = x + y
-    fun moved(by: Int) = Point(x + by, y + by)
-    override fun toString() = "($x, $y)"
-}
-
-class Mixed(val flag: Boolean, val long: Long, val byte: Byte, val name: String, val short: Short, val char: Char, val real: Double)
-
-class Node(val value: Int, var next: Node?)
-
-class Counter(start: Int) {
-    var count = start
-        private set
-    private val history: Counter? = if (start > 0) Counter(start - 1) else null
-
-    init {
-        count += 10
-    }
-
-    constructor(text: String) : this(text.length) {
-        count *= 2
-    }
-
-    fun depth(): Int = if (history == null) 1 else 1 + history.depth()
-}
-
-class Outer(val name: String) {
-    inner class Inner(val id: Int) {
-        inner class Deep {
-            fun path() = "$name/$id"
-        }
-
-        fun rename() = Outer("$name$id")
-    }
-
-    class Nested(val value: Int?)
-}
-
-class Plain
-
-class Holder<T>(var item: T) {
-    fun swap(other: T): T {
-        val old = item
-        item = other
-        return old
-    }
-}
-
-data class Person(val name: String, val age: Int, val boss: Person? = null)
-
-data class Pair2(val a: Any?, val b: Long)
-
 fun build(count: Int): Node? {
     var head: Node? = null
     var index = 0

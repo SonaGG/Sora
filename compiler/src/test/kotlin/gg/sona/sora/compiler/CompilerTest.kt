@@ -59,6 +59,14 @@ class CompilerTest {
     fun objects() = checkRecorded("objects")
 
     @Test
+    fun staticReferencesSurviveYoungCollections() {
+        val totals = (1..5).flatMap { listOf(399999, it * (it + 1) / 2 * 11, it * (it + 1) / 2 * 100) }
+        val (code, output) = run(compile("retention/main", OptimizationLevel.RELEASE))
+        assertEquals(0, code)
+        assertEquals(totals.joinToString("") { "$it\r\n" }, output)
+    }
+
+    @Test
     fun defaults() = checkRecorded("defaults")
 
     @Test

@@ -1,11 +1,5 @@
 package failures
 
-interface Marker
-
-data class Measure(val value: Double, val ratio: Float)
-
-class Box(val value: Int)
-
 lateinit var missing: String
 
 fun local() {
