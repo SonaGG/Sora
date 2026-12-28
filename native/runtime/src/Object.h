@@ -47,7 +47,8 @@ struct Object {
     static constexpr uint32_t kForwarded = 1;
     static constexpr uint32_t kUnlogged = 2;
     static constexpr uint32_t kMarked = 4;
-    static constexpr uint32_t kHashShift = 3;
+    static constexpr uint32_t kPinned = 8;
+    static constexpr uint32_t kHashShift = 4;
 
     TypeInfo* typeInfo() const { return reinterpret_cast<TypeInfo*>(static_cast<uintptr_t>(type)); }
     void setTypeInfo(const TypeInfo* info) { type = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(info)); }

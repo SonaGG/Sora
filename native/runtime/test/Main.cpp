@@ -33,6 +33,8 @@ void runAll() {
     testMath();
     testSystem();
     testCommandLine();
+    testPinning();
+    testReferenceTable();
 }
 
 }

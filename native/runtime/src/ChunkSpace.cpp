@@ -25,13 +25,7 @@ Object* ChunkSpace::allocateLarge(size_t size) {
     return reinterpret_cast<Object*>(chunk->begin());
 }
 
-void ChunkSpace::addChunk() {
-    auto* chunk = acquire(1, kUsed);
-    if (last_) last_->next = chunk;
-    else first_ = chunk;
-    last_ = chunk;
-    if (!scanning_) scanning_ = chunk;
-}
+void ChunkSpace::addChunk() { append(acquire(1, kUsed)); }
 
 Chunk* ChunkSpace::acquire(size_t units, State state) {
     size_t start = findUnits(units);
@@ -65,10 +59,35 @@ void ChunkSpace::release(Chunk* chunk) {
     decommit(chunk, units * Chunk::kUnit);
 }
 
+void ChunkSpace::retain(const void* address) {
+    if (stateOf(address) == kUsed) states_[unitOf(address)] = kRetained;
+}
+
+void ChunkSpace::append(Chunk* chunk) {
+    chunk->next = nullptr;
+    if (last_) last_->next = chunk;
+    else first_ = chunk;
+    last_ = chunk;
+    if (!scanning_) scanning_ = chunk;
+}
+
 void ChunkSpace::beginFullCollection() {
-    for (auto* chunk = first_; chunk; chunk = chunk->next) states_[unitOf(chunk)] = kCondemned;
-    condemned_ = first_;
-    first_ = last_ = scanning_ = nullptr;
+    auto* chunk = first_;
+    first_ = last_ = scanning_ = condemned_ = nullptr;
+    while (chunk) {
+        auto* next = chunk->next;
+        auto& state = states_[unitOf(chunk)];
+        if (state == kRetained) {
+            state = kUsed;
+            chunk->scan = chunk->begin();
+            append(chunk);
+        } else {
+            state = kCondemned;
+            chunk->next = condemned_;
+            condemned_ = chunk;
+        }
+        chunk = next;
+    }
 }
 
 void ChunkSpace::finishFullCollection() {

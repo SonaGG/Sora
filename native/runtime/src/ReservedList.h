@@ -5,21 +5,23 @@
 
 namespace sora {
 
-class ObjectList {
+template <typename T>
+class ReservedList {
 public:
     void initialize() {
-        entries_ = static_cast<Object**>(reserveLow(kReservedBytes, kAddressLimit));
+        entries_ = static_cast<T*>(reserveLow(kReservedBytes, kAddressLimit));
         if (!entries_) fail("cannot reserve a collector list");
     }
 
-    void push(Object* object) {
+    void push(T entry) {
         if (count_ == capacity_) grow();
-        entries_[count_++] = object;
+        entries_[count_++] = entry;
     }
 
-    Object* pop() { return count_ ? entries_[--count_] : nullptr; }
+    T pop() { return count_ ? entries_[--count_] : T{}; }
     size_t size() const { return count_; }
-    Object* operator[](size_t index) const { return entries_[index]; }
+    T& operator[](size_t index) { return entries_[index]; }
+    void shrink(size_t count) { count_ = count; }
     void clear() { count_ = 0; }
 
 private:
@@ -28,13 +30,15 @@ private:
 
     void grow() {
         auto* end = reinterpret_cast<uint8_t*>(entries_ + capacity_);
-        if ((capacity_ * sizeof(Object*)) == kReservedBytes || !commit(end, kGrowthBytes)) fail("out of memory");
-        capacity_ += kGrowthBytes / sizeof(Object*);
+        if ((capacity_ * sizeof(T)) == kReservedBytes || !commit(end, kGrowthBytes)) fail("out of memory");
+        capacity_ += kGrowthBytes / sizeof(T);
     }
 
-    Object** entries_;
+    T* entries_;
     size_t count_;
     size_t capacity_;
 };
+
+using ObjectList = ReservedList<Object*>;
 
 }

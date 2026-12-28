@@ -85,6 +85,8 @@ void testDecompositions();
 void testMath();
 void testSystem();
 void testCommandLine();
+void testPinning();
+void testReferenceTable();
 
 }
 

@@ -22,6 +22,7 @@ public:
     void initialize(uint8_t* base, size_t size);
     uint8_t* allocate(size_t size);
     Object* allocateLarge(size_t size);
+    void retain(const void* address);
     void beginFullCollection();
     void finishFullCollection();
     bool isCondemned(const void* address) const { return stateOf(address) == kCondemned; }
@@ -31,7 +32,7 @@ public:
 
 private:
     static constexpr size_t kMaxUnits = size_t{1} << 15;
-    enum State : uint8_t { kFree, kUsed, kCondemned, kLarge };
+    enum State : uint8_t { kFree, kUsed, kCondemned, kLarge, kRetained };
 
     Chunk* acquire(size_t units, State state);
     void release(Chunk* chunk);
@@ -42,6 +43,7 @@ private:
     }
     size_t findUnits(size_t units);
     void addChunk();
+    void append(Chunk* chunk);
 
     uint8_t* base_;
     size_t unitCount_;
