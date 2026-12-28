@@ -1,35 +1,85 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.Fingerprint
+import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.SignatureHasher
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
 
 class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
+    private val superclasses = HashMap<Declaration, List<Declaration>>()
+    private val inherited = HashMap<Fingerprint, Declaration>()
 
     fun resolve(source: SourceFile, symbol: SymbolReference): Declaration {
         hasher.hash(source.file, symbol.signature)
         val signature = hasher.fingerprint()
         val candidates = if (hasher.isPublic) libraries else listOf(source.library)
-        candidates.firstNotNullOfOrNull { it.declarations[signature] }?.let { return it }
+        (candidates.firstNotNullOfOrNull { it.declarations[signature] } ?: inherited[signature])?.let { return it }
         if (hasher.hashTopLevel(source.file, symbol.signature)) find(candidates, hasher.fingerprint(), signature)?.let { return it }
-        throw UnresolvedSymbolException(source.name(symbol))
+        val member = if (symbol.kind == SymbolKind.FUNCTION) inheritedMember(source, symbol) else null
+        return member?.also { inherited[signature] = it } ?: throw UnresolvedSymbolException(source.name(symbol))
     }
 
-    fun implementation(function: Declaration): Declaration? = when {
-        !function.function.isFakeOverride -> function.takeUnless { it.isAbstract }
-        else -> overridden(function).firstNotNullOfOrNull(::implementation)
+    fun classNamed(packageName: String, name: String): Declaration {
+        val topLevel = fingerprint(packageName, name.substringBefore('.'))
+        val signature = fingerprint(packageName, name)
+        return libraries.firstNotNullOfOrNull { it.declarations[signature] } ?: find(libraries, topLevel, signature)
+            ?: throw UnresolvedSymbolException("$packageName/$name")
+    }
+
+    fun implementation(type: Declaration, base: Declaration): Declaration? {
+        val own = type.functions.firstOrNull { overrides(it, base) }
+        if (own != null && !own.isAbstract) return own
+        val (interfaces, classes) = supertypes(type).partition { it.classFlags.kind == ClassKind.INTERFACE }
+        classes.firstNotNullOfOrNull { implementation(it, base) }?.let { return it }
+        val defaults = interfaces.mapNotNull { implementation(it, base) }.distinct()
+        return defaults.firstOrNull { candidate -> defaults.all { overrides(candidate, it) } }
     }
 
     fun overrides(function: Declaration, base: Declaration): Boolean =
         function === base || overridden(function).any { overrides(it, base) }
 
+    private fun inheritedMember(source: SourceFile, symbol: SymbolReference): Declaration? {
+        val member = MemberSignature.read(source, symbol.signature) ?: return null
+        return inheritedMember(classNamed(member.packageName, member.owner), member)
+    }
+
+    private fun inheritedMember(type: Declaration, member: MemberSignature): Declaration? {
+        for (supertype in supertypes(type)) {
+            val (packageName, name) = supertype.name.split('/')
+            hasher.hash(packageName, "$name.${member.member}", member.hash, member.flags)
+            supertype.source.library.declarations[hasher.fingerprint()]?.let { return it }
+            inheritedMember(supertype, member)?.let { return it }
+        }
+        return null
+    }
+
+    private fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {
+        val block = type[Slot.SUPER_TYPES]
+        val tree = IrTree(64)
+        val decoder = IrDecoder(tree)
+        val result = List(type.tree.count(block)) { index ->
+            val node = type.source.file.type(type.tree.element(block, index), decoder)
+            check(tree.kind(node) == NodeKind.SIMPLE_TYPE) { "Supertype of ${type.name} is not a class" }
+            resolve(type.source, SymbolReference(tree[node, Slot.SYMBOL]))
+        }
+        superclasses[type] = result
+        result
+    }
+
     private fun overridden(function: Declaration): List<Declaration> {
         val block = function[Slot.OVERRIDDEN]
-        if (block == IrTree.NONE) return emptyList()
         return List(function.tree.count(block)) { resolve(function.source, SymbolReference(function.tree.element(block, it))) }
+    }
+
+    private fun fingerprint(packageName: String, name: String): Fingerprint {
+        hasher.hash(packageName, name, null)
+        return hasher.fingerprint()
     }
 
     private fun find(libraries: List<Library>, topLevel: Fingerprint, signature: Fingerprint): Declaration? {

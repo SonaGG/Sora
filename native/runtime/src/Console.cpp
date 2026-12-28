@@ -11,6 +11,7 @@ public:
 
     void append(uint32_t codePoint) {
         if (size_ + 4 > sizeof(bytes_)) flush();
+        if (kExpandsNewlines && codePoint == '\n') put('\r');
         if (codePoint < 0x80) return put(codePoint);
         if (codePoint < 0x800) {
             put(0xC0 | codePoint >> 6);
@@ -71,6 +72,9 @@ void Kotlin_io_Console_println(sora::String* message) {
     output.append('\n');
 }
 
-void Kotlin_io_Console_println0() { sora::writeOutput("\n", 1); }
+void Kotlin_io_Console_println0() {
+    sora::OutputBuffer output;
+    output.append('\n');
+}
 
 }

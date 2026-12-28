@@ -17,4 +17,12 @@ class RuntimeSymbols(module: MirModule) {
             FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.NO_SAFEPOINT.mask,
         ),
     )
+    val divideByZero = module.add(
+        MirFunction(
+            "sora_divide_by_zero",
+            MirType.VOID,
+            emptyList(),
+            FunctionFlag.COLD.mask or FunctionFlag.NO_RETURN.mask or FunctionFlag.NO_SAFEPOINT.mask,
+        ),
+    )
 }

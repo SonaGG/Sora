@@ -18,6 +18,12 @@ struct ByteRange {
 };
 
 ByteRange stackMapSection();
+#ifdef _WIN32
+constexpr bool kExpandsNewlines = true;
+#else
+constexpr bool kExpandsNewlines = false;
+#endif
+
 uintptr_t imageEnd();
 int64_t monotonicNanoseconds();
 

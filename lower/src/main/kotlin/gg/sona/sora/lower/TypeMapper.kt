@@ -19,7 +19,9 @@ internal class TypeMapper(private val resolver: Resolver) {
     fun ofReturn(function: Declaration): Representation = representation(function.source, function[Slot.TYPE])
 
     fun ofParameters(function: Declaration): List<Representation> =
-        function.parameters.map { representation(function.source, function.tree[it, Slot.TYPE]) }
+        function.parameters.map {
+            representation(function.source, function.tree[it, Slot.TYPE]).takeIf(Representation::isValue) ?: Representation.REFERENCE
+        }
 
     private fun compute(source: SourceFile, type: Int): Representation {
         tree.clear()

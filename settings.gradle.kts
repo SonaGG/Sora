@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "sora"
 
-include(":mir", ":codegen", ":native:llvm", ":bench", ":bench:programs", ":klib", ":link", ":lower", ":native:runtime")
+include(":mir", ":codegen", ":native:llvm", ":bench", ":bench:programs", ":klib", ":link", ":lower", ":compiler", ":native:runtime")

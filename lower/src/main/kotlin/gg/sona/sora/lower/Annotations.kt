@@ -1,0 +1,19 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.klib.ConstKind
+import gg.sona.sora.klib.NodeKind
+import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.SymbolReference
+
+internal object Annotations {
+    fun argument(declaration: Declaration, annotation: String): String? {
+        val tree = declaration.tree
+        tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
+            if (declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])) != "$annotation.<init>") return@forEachChild
+            val argument = tree[node, Slot.ARGUMENTS]
+            val isText = tree.kind(argument) == NodeKind.CONST && tree[argument, Slot.CONST_KIND] == ConstKind.STRING.ordinal
+            if (isText) return declaration.source.string(tree[argument, Slot.CONST_LOW])
+        }
+        return null
+    }
+}

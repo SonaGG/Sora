@@ -18,6 +18,8 @@ enum class Representation(val type: MirType, val className: String? = null) {
 
     val isPrimitive: Boolean get() = this < UNIT
 
+    val isValue: Boolean get() = isPrimitive || this == REFERENCE
+
     val isFloating: Boolean get() = this == FLOAT || this == DOUBLE
 
     val size: Int

@@ -1,0 +1,36 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.klib.IrDecoder
+import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.NodeKind
+import gg.sona.sora.klib.Slot
+
+internal class MemberSignature(
+    val packageName: String,
+    val owner: String,
+    val member: String,
+    val hash: Long?,
+    val flags: Int,
+) {
+    companion object {
+        fun read(source: SourceFile, signature: Int): MemberSignature? {
+            val tree = IrTree(64)
+            val decoder = IrDecoder(tree)
+            val file = source.file
+            val node = file.signature(signature, decoder)
+            val isAccessor = tree.kind(node) == NodeKind.ACCESSOR_SIGNATURE
+            val named = if (isAccessor) file.signature(tree[node, Slot.CONTAINER], decoder) else node
+            if (tree.kind(named) != NodeKind.COMMON_SIGNATURE) return null
+            val path = file.qualifiedName(tree, tree[named, Slot.DECLARATION_NAME])
+            if ('.' !in path) return null
+            val name = path.substringAfterLast('.')
+            return MemberSignature(
+                file.qualifiedName(tree, tree[named, Slot.PACKAGE_NAME]),
+                path.substringBeforeLast('.'),
+                if (isAccessor) "$name.${file.string(tree[node, Slot.ACCESSOR_NAME])}" else name,
+                if (tree[node, Slot.HAS_HASH] != 0) tree.long(node, Slot.HASH_LOW) else null,
+                tree[node, Slot.FLAGS],
+            )
+        }
+    }
+}

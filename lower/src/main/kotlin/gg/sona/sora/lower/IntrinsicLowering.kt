@@ -1,0 +1,75 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.FloatPredicate
+import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
+
+internal class IntrinsicLowering(private val builder: MirBuilder, private val flow: Flow, private val runtime: RuntimeSymbols) {
+    fun lower(kind: String, arguments: IntArray, operand: Representation, result: Representation): Int {
+        val left = arguments[0]
+        val right = arguments.getOrElse(1) { left }
+        return when (kind) {
+            "IDENTITY", "UNARY_PLUS" -> left
+            "PLUS" -> arithmetic(operand, MirOp.ADD, MirOp.FADD, left, right)
+            "MINUS" -> arithmetic(operand, MirOp.SUB, MirOp.FSUB, left, right)
+            "TIMES" -> arithmetic(operand, MirOp.MUL, MirOp.FMUL, left, right)
+            "SIGNED_DIV" -> if (operand.isFloating) builder.binary(MirOp.FDIV, left, right) else divide(left, right, isRemainder = false)
+            "SIGNED_REM" -> if (operand.isFloating) builder.binary(MirOp.FREM, left, right) else divide(left, right, isRemainder = true)
+            "INC" -> builder.binary(MirOp.ADD, left, builder.const(operand.type, 1))
+            "DEC" -> builder.binary(MirOp.SUB, left, builder.const(operand.type, 1))
+            "UNARY_MINUS" -> if (operand.isFloating) builder.negate(left) else builder.binary(MirOp.SUB, zero(left), left)
+            "AND" -> builder.binary(MirOp.AND, left, right)
+            "OR" -> builder.binary(MirOp.OR, left, right)
+            "XOR" -> builder.binary(MirOp.XOR, left, right)
+            "INV" -> builder.binary(MirOp.XOR, left, builder.const(operand.type, -1))
+            "NOT" -> builder.binary(MirOp.XOR, left, builder.const(MirType.I1, 1))
+            "SHL" -> shift(MirOp.SHL, left, right)
+            "SHR" -> shift(MirOp.ASHR, left, right)
+            "USHR" -> shift(MirOp.LSHR, left, right)
+            "SIGNED_COMPARE_TO" -> compareTo(IntPredicate.SLT, operand, left, right)
+            "UNSIGNED_COMPARE_TO" -> compareTo(IntPredicate.ULT, operand, left, right)
+            "ARE_EQUAL_BY_VALUE" -> builder.compare(IntPredicate.EQ, left, right)
+            "IEEE_754_EQUALS" -> builder.compare(FloatPredicate.OEQ, left, right)
+            "SIGN_EXTEND" -> builder.convert(MirOp.SEXT, left, result.type)
+            "ZERO_EXTEND" -> builder.convert(MirOp.ZEXT, left, result.type)
+            "INT_TRUNCATE" -> builder.convert(MirOp.TRUNC, left, result.type)
+            "SIGNED_TO_FLOAT" -> builder.convert(MirOp.SITOFP, left, result.type)
+            "FLOAT_EXTEND" -> builder.convert(MirOp.FPEXT, left, result.type)
+            "FLOAT_TRUNCATE" -> builder.convert(MirOp.FPTRUNC, left, result.type)
+            else -> throw UnsupportedFeatureException("Intrinsic $kind")
+        }
+    }
+
+    private fun zero(like: Int): Int = builder.const(builder.type(like), 0)
+
+    private fun arithmetic(operand: Representation, integer: MirOp, floating: MirOp, left: Int, right: Int): Int =
+        builder.binary(if (operand.isFloating) floating else integer, left, right)
+
+    private fun divide(left: Int, right: Int, isRemainder: Boolean): Int {
+        val type = builder.type(left)
+        val isZero = flow.split(builder.compare(IntPredicate.EQ, right, zero(right)))
+        builder.call(runtime.divideByZero, MirType.VOID)
+        builder.unreachable()
+        flow.enterFalse(isZero)
+        val isNegation = builder.compare(IntPredicate.EQ, right, builder.const(type, -1))
+        val divisor = builder.select(isNegation, builder.const(type, 1), right)
+        val quotient = builder.binary(if (isRemainder) MirOp.SREM else MirOp.SDIV, left, divisor)
+        return if (isRemainder) quotient else builder.select(isNegation, builder.binary(MirOp.SUB, zero(left), left), quotient)
+    }
+
+    private fun shift(op: MirOp, value: Int, amount: Int): Int {
+        val type = builder.type(value)
+        val mask = if (type == MirType.I64) Long.SIZE_BITS - 1 else Int.SIZE_BITS - 1
+        val masked = builder.binary(MirOp.AND, amount, builder.const(MirType.I32, mask.toLong()))
+        return builder.binary(op, value, if (type == MirType.I64) builder.convert(MirOp.ZEXT, masked, type) else masked)
+    }
+
+    private fun compareTo(less: IntPredicate, operand: Representation, left: Int, right: Int): Int {
+        if (operand.isFloating) throw UnsupportedFeatureException("Floating-point compareTo")
+        val greater = builder.compare(IntPredicate.NE, left, right)
+        val whenNotLess = builder.convert(MirOp.ZEXT, greater, MirType.I32)
+        return builder.select(builder.compare(less, left, right), builder.const(MirType.I32, -1), whenNotLess)
+    }
+}
