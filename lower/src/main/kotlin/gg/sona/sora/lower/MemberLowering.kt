@@ -39,9 +39,14 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     fun instance(node: Int): Int {
         val type = context.resolve(node)
         val storage = program.storages.ofObject(type)
-        if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) program.storages.of(checkNotNull(type.owner)).initializer?.let(::ensure)
+        if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) ensureOwner(checkNotNull(type.owner))
         storage.initializer?.let(::ensure)
         return builder.objectAddress(storage.global)
+    }
+
+    private fun ensureOwner(owner: Declaration) {
+        val storage = if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer
+        storage?.let(::ensure)
     }
 
     fun ensure(initializer: LazyInitializer) {

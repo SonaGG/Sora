@@ -24,4 +24,6 @@ fun main() {
     for (index in 0..9) counts[Direction.entries[index % 3]] = index
     println(counts[Direction.NORTH])
     println(Planet.heaviest)
+    println(Signal.Tower.locate())
+    println(Signal.count())
 }
