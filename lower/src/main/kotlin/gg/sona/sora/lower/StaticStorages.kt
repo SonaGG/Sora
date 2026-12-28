@@ -37,9 +37,10 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     fun ofObject(type: Declaration): StaticStorage = objects[type] ?: run {
         val shape = program.shapes.of(type)
-        val global = program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape)
+        val isConstant = isConstant(type, shape)
+        val global = program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape, storesConstants = isConstant)
         val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR }
-        val initializer = if (isConstant(type, shape)) null else program.initializer(type.name, type.scope) { flag ->
+        val initializer = if (isConstant) null else program.initializer(type.name, type.scope) { flag ->
             initializers.instance(flag, global, constructor)
         }
         StaticStorage(global, shape, initializer).also { objects[type] = it }
@@ -48,6 +49,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     fun ofEnum(type: Declaration): EnumStorage = enums[type] ?: run {
         val entries = type.members.filter { it.kind == NodeKind.ENUM_ENTRY }
         val instances = LinkedHashMap<Declaration, Int>()
+        val isConstant = entries.all { isConstantEntry(type, it) }
         entries.forEachIndexed { ordinal, entry ->
             val name = entry.simpleName
             val instanceType = entry.members.firstOrNull() ?: type
@@ -56,9 +58,8 @@ internal class StaticStorages(private val program: ProgramLowering) {
                 enumSlot(shape, "kotlin/Enum.name") to StaticValue(program.string(name).toLong()),
                 enumSlot(shape, "kotlin/Enum.ordinal") to StaticValue(ordinal.toLong()),
             )
-            instances[entry] = program.statics.instance("enum:${type.name}.$name", program.classes.of(instanceType).typeInfo, shape, values)
+            instances[entry] = program.statics.instance("enum:${type.name}.$name", program.classes.of(instanceType).typeInfo, shape, values, isConstant)
         }
-        val isConstant = entries.all { isConstantEntry(type, it) }
         val initializer = if (isConstant) null else program.initializer(type.name, type.scope) { flag -> initializers.enumEntries(flag, type, instances) }
         val values = program.statics.array("values:${type.name}", instances.values.toList())
         EnumStorage(instances, values, initializer) { entryList(type, it) }.also { enums[type] = it }

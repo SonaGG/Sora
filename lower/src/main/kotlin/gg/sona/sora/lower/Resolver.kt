@@ -10,6 +10,7 @@ import gg.sona.sora.klib.SignatureHasher
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.klib.Visibility
 
 internal class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
@@ -62,6 +63,11 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     fun functionNamed(name: String): Declaration? = functionInterfaces.find(name)
+
+    fun withoutSuspension(type: Declaration): Declaration? {
+        if (!type.isSynthetic || !type.name.startsWith(SUSPENDING)) return null
+        return functionNamed("kotlin/Function${type.name.removePrefix(SUSPENDING).toInt() + 1}")
+    }
 
     fun define(type: Declaration, supertypes: List<Declaration>) {
         superclasses[type] = supertypes
@@ -172,7 +178,7 @@ internal class Resolver(private val libraries: List<Library>) {
         for (supertype in supertypes(type)) {
             val (packageName, name) = supertype.name.split('/')
             hasher.hash(packageName, "$name.${member.member}", member.hash, member.flags)
-            supertype.source.library.declarations[hasher.fingerprint()]?.let { return it }
+            supertype.source.library.declarations[hasher.fingerprint()]?.takeUnless { it.function.visibility == Visibility.PRIVATE }?.let { return it }
             inheritedMember(supertype, member)?.let { return it }
         }
         return null
@@ -243,5 +249,6 @@ internal class Resolver(private val libraries: List<Library>) {
 
     private companion object {
         const val ANY = "kotlin/Any"
+        const val SUSPENDING = "kotlin.coroutines/SuspendFunction"
     }
 }

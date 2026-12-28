@@ -27,6 +27,8 @@ internal class ReferenceLowering(
         return propertyReference(node, bound)
     }
 
+    fun name(node: Int): String = reflection.name(node)
+
     fun create(node: Int, bound: IntArray): Int =
         if (tree.kind(node) == NodeKind.RICH_FUNCTION_REFERENCE) functionReference(node, bound) else propertyReference(node, bound)
 
@@ -47,7 +49,7 @@ internal class ReferenceLowering(
         if (setter != IrTree.NONE) accessors.add(accessor(node, "kotlin", "Function${arity + 1}", setter, bound.size))
         val prefix = if (setter == IrTree.NONE) "KProperty" else "KMutableProperty"
         val type = program.resolver.classNamed("kotlin.native.internal", "$prefix${arity}Impl")
-        val name = program.string(reflection.name(node))
+        val name = program.string(name(node))
         if (accessors.all { checkNotNull(it.closure).isEmpty }) {
             val values = PROPERTY_FIELDS.zip(listOf(name) + accessors.map(program.closures::instance))
             return builder.objectAddress(program.reflection.instance(type, *values.toTypedArray()))

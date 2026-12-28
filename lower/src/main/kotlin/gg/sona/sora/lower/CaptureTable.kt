@@ -6,7 +6,7 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
-internal class CaptureTable(private val types: TypeMapper) {
+internal class CaptureTable(private val types: TypeMapper, private val shared: SharedVariables) {
     private val uses = HashMap<Declaration, CaptureUses>()
     private val captures = HashMap<Declaration, List<Capture>>()
 
@@ -45,7 +45,11 @@ internal class CaptureTable(private val types: TypeMapper) {
         val kind = tree.kind(node)
         when (kind) {
             NodeKind.VARIABLE, NodeKind.VALUE_PARAMETER -> uses.declared.add(tree[node, Slot.SYMBOL])
-            NodeKind.GET_VALUE -> uses.values.putIfAbsent(tree[node, Slot.SYMBOL], types.stored(scope, tree[node, Slot.TYPE]))
+            NodeKind.GET_VALUE, NodeKind.SET_VALUE -> {
+                val symbol = tree[node, Slot.SYMBOL]
+                if (shared.contains(scope.source, symbol)) uses.values.putIfAbsent(symbol, Representation.REFERENCE)
+                else if (kind == NodeKind.GET_VALUE) uses.values.putIfAbsent(symbol, types.stored(scope, tree[node, Slot.TYPE]))
+            }
             NodeKind.FUNCTION, NodeKind.CLASS -> scope.declare(tree, node)
             NodeKind.CALL, NodeKind.CONSTRUCTOR_CALL, NodeKind.DELEGATING_CONSTRUCTOR_CALL -> {
                 val callee = scope[SymbolReference(tree[node, Slot.SYMBOL])]

@@ -81,7 +81,9 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     }
 
     fun initialize(holder: Int, slot: FieldSlot) {
-        val value = initialValue(checkNotNull(slot.declaration), slot.representation) ?: return
+        val field = checkNotNull(slot.declaration)
+        if (field.constant?.isZero(slot.representation) == true) return
+        val value = initialValue(field, slot.representation) ?: return
         if (flow.isReachable) store(holder, slot, value)
     }
 

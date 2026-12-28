@@ -13,6 +13,8 @@ import gg.sona.sora.klib.TypeProjection
 
 internal class TypeMapper(private val resolver: Resolver) {
     private val pointed = HashMap<Declaration, Boolean>()
+    private val open = HashSet<Declaration>()
+    private val recursive = HashSet<Declaration>()
     private val primitives = ValueKind.entries.filter { it.className != null }.associate { "kotlin/${it.className}" to Representation(it) }
 
     fun representation(scope: Scope, type: Int): Representation {
@@ -73,8 +75,13 @@ internal class TypeMapper(private val resolver: Resolver) {
             return if (isNullable && type.name == NATIVE_POINTER) Representation.REFERENCE else Representation(ValueKind.POINTER, type, isNullable)
         }
         if (isPointed(type)) return Representation(ValueKind.POINTER, resolver.classNamed("kotlinx.cinterop", "NativePointed"), isNullable)
+        if (!open.add(type)) {
+            recursive.add(type)
+            return Representation.REFERENCE
+        }
         val (scope, underlying) = underlyingType(type)
         val kind = stored(scope, underlying).kind
+        open.remove(type)
         if (!isNullable) return Representation(kind, type)
         val hasSpareNull = (kind == ValueKind.REFERENCE || kind == ValueKind.POINTER) && !acceptsNull(scope, underlying)
         return if (hasSpareNull) Representation(kind, type, isNullable = true) else Representation.REFERENCE
@@ -146,7 +153,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     private fun ofParameter(scope: Scope, parameter: SymbolReference): Representation? {
         scope.typeArgument(parameter)?.let { return representation(it.scope, it.type) }
         val bound = scope.source.bound(parameter) ?: return null
-        return representation(scope, bound)
+        return representation(scope, bound).takeUnless { it.valueClass in recursive }
     }
 
     private fun ofArgument(representation: Representation?, isNullable: Boolean): Representation {

@@ -21,6 +21,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val foreign = ForeignLowering(context, function)
     private val foreignCalls = ForeignCallLowering(context, function)
     private val foreignMembers = ForeignMemberLowering(context, function)
+    private val folding = ConstantFolding(context, function)
     private val atomics = AtomicLowering(context, function, externals)
 
     fun lower(node: Int, expected: Representation): Int {
@@ -60,6 +61,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
+        folding.lower(node, callee)?.let { return it }
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
         return ENUM_OPERATIONS[intrinsic]?.let { enumOperation(it, node) }
     }
@@ -128,14 +130,26 @@ internal class CallLowering(private val context: LoweringContext, private val fu
 
     fun concatenate(node: Int): Int {
         var result = Flow.NONE
+        var constant = ""
+        fun append(text: Int) {
+            result = if (result == Flow.NONE) text else concatenate(result, text)
+        }
+        fun appendConstant() {
+            if (constant.isNotEmpty()) append(builder.objectAddress(program.string(constant)))
+            constant = ""
+        }
         tree.forEachChild(node, Slot.ARGUMENTS) { argument ->
+            folding.text(argument)?.let {
+                constant += it
+                return@forEachChild
+            }
+            appendConstant()
             val representation = function.representation(argument)
             val value = function.lower(argument, representation)
             if (!flow.isReachable) return Flow.NONE
-            val isString = program.types.className(context.scope, tree[argument, Slot.TYPE]) == "kotlin/String"
-            val text = text(value, representation, isString)
-            result = if (result == Flow.NONE) text else concatenate(result, text)
+            append(text(value, representation, program.types.className(context.scope, tree[argument, Slot.TYPE]) == "kotlin/String"))
         }
+        appendConstant()
         return if (result == Flow.NONE) builder.objectAddress(program.string("")) else result
     }
 

@@ -9,6 +9,7 @@ import gg.sona.sora.mir.MirType
 internal class Dispatch(private val program: ProgramLowering) {
     private val classes = ArrayList<ClassInfo>()
     private val selectors = LinkedHashMap<Declaration, Selector>()
+    private var acceptsUnsuspending = false
 
     fun selector(function: Declaration): Selector = selectors[function] ?: run {
         val signature = program.signature(function)
@@ -25,6 +26,12 @@ internal class Dispatch(private val program: ProgramLowering) {
         selectors.values.toList().forEach { connect(type, it) }
     }
 
+    fun acceptsUnsuspending() {
+        if (acceptsUnsuspending) return
+        acceptsUnsuspending = true
+        for (selector in selectors.values.toList()) classes.toList().forEach { connect(it, selector) }
+    }
+
     fun complete() {
         for (selector in selectors.values) {
             when (selector.targets.values.distinct().size) {
@@ -37,17 +44,25 @@ internal class Dispatch(private val program: ProgramLowering) {
 
     private fun connect(type: ClassInfo, selector: Selector) {
         if (type in selector.targets) return
+        val declaration = selector.declaration
+        val target = target(type, selector, declaration) ?: unsuspending(type, selector) ?: return
+        selector.targets[type] = target
+    }
+
+    private fun target(type: ClassInfo, selector: Selector, declaration: Declaration): Int? {
         val closure = type.closure
-        if (closure != null && closure.methods.any { program.resolver.overrides(it, selector.declaration) }) {
-            selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration, program.guards.of(type, selector.declaration))
-            return
+        if (closure != null && closure.methods.any { program.resolver.overrides(it, declaration) }) {
+            return program.adapt(closure.function, closure.signature, selector.signature, declaration, program.guards.of(type, declaration))
         }
-        program.synthetics.member(type, selector)?.let {
-            selector.targets[type] = it
-            return
-        }
-        val implementation = type.supertypes.firstNotNullOfOrNull { program.resolver.implementation(it, selector.declaration) } ?: return
-        selector.targets[type] = program.bridge(implementation, selector.signature, program.guards.of(implementation, selector.declaration))
+        program.synthetics.member(type, selector)?.let { return it }
+        val implementation = type.supertypes.firstNotNullOfOrNull { program.resolver.implementation(it, declaration) } ?: return null
+        return program.bridge(implementation, selector.signature, program.guards.of(implementation, declaration))
+    }
+
+    private fun unsuspending(type: ClassInfo, selector: Selector): Int? {
+        if (!acceptsUnsuspending) return null
+        val plain = program.resolver.withoutSuspension(checkNotNull(selector.declaration.owner)) ?: return null
+        return target(type, selector, plain.functions.single())
     }
 
     private fun emitUnreachable(selector: Selector) {

@@ -171,6 +171,7 @@ double Kotlin_math_Double_pow(double base, double exponent) {
 }
 
 float Kotlin_math_Float_pow(float base, float exponent) {
+    if (exponent == 0) return 1;
     return hasUndefinedPower(base, exponent) ? __builtin_nanf("") : powf(base, exponent);
 }
 

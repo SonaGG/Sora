@@ -2,7 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.klib.Slot
 
-internal class LocalTable(private val context: LoweringContext, private val members: MemberLowering) {
+internal class LocalTable(private val context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
     private val program = context.program
     private val source = context.source
     private val flow = context.flow
@@ -12,7 +12,7 @@ internal class LocalTable(private val context: LoweringContext, private val memb
     var self = Flow.NONE
 
     fun bind(symbol: Int, value: Int, representation: Representation) {
-        locals[symbol] = Local(value, isMutable = false, representation)
+        locals[symbol] = Local(value, isMutable = false, representation, program.sharedVariables.contains(source, symbol))
     }
 
     fun bind(symbol: Int, lambda: InlineLambda) {
@@ -25,16 +25,35 @@ internal class LocalTable(private val context: LoweringContext, private val memb
         locals[symbol] = local
     }
 
+    fun declare(symbol: Int, value: Int, isMutable: Boolean, representation: Representation) {
+        if (program.sharedVariables.contains(source, symbol)) return bind(symbol, share(value, representation), Representation.REFERENCE)
+        declare(symbol, Local(if (isMutable) flow.declare(value, representation) else value, isMutable, representation))
+    }
+
+    fun write(local: Local, value: Int) =
+        if (local.isShared) members.store(local.value, program.sharedVariables.element, value) else flow.write(local.value, value)
+
     fun enter(owner: Declaration, instance: Int, representation: Representation) {
         type = owner
         self = instance
         bind(receiver(owner), instance, representation)
     }
 
-    fun value(local: Local): Int = if (local.isMutable) flow.read(local.value) else local.value
+    fun value(local: Local): Int = when {
+        local.isShared -> members.load(local.value, program.sharedVariables.element)
+        local.isMutable -> flow.read(local.value)
+        else -> local.value
+    }
 
     fun find(symbol: Int): Local = locals[symbol] ?: lambda(symbol)?.materialize() ?: enclosing(symbol)
         ?: throw UnsupportedFeatureException("Captured variable ${source.name(context.reference(symbol))} in ${type?.name}")
+
+    private fun share(value: Int, representation: Representation): Int {
+        val holder = context.heap.allocate(program.sharedVariables.type.typeInfo, program.sharedVariables.type.layout)
+        val content = if (value == Flow.NONE) context.builder.nullRef() else function.coerce(value, representation, Representation.REFERENCE)
+        members.store(holder, program.sharedVariables.element, content)
+        return holder
+    }
 
     private fun receiver(owner: Declaration): Int = owner.tree[owner[Slot.THIS_RECEIVER], Slot.SYMBOL]
 

@@ -10,10 +10,10 @@ internal class Statics(private val program: ProgramLowering) {
     private val roots = ArrayList<Int>()
     private val references = ArrayList<Relocation>()
 
-    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap()): Int {
+    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap(), storesConstants: Boolean = true): Int {
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
-        for (slot in shape.all) {
+        if (storesConstants) for (slot in shape.all) {
             val constant = slot.declaration?.constant ?: continue
             if (constant.isStorable(slot.representation)) store(bytes, slot, constant.bits)
         }

@@ -5,7 +5,8 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 
-internal class ControlLowering(context: LoweringContext, private val function: FunctionLowering) {
+internal class ControlLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+    private val program = context.program
     private val tree = context.tree
     private val flow = context.flow
     private val regions = context.regions
@@ -17,7 +18,7 @@ internal class ControlLowering(context: LoweringContext, private val function: F
 
     fun lower(node: Int): Int = when (tree.kind(node)) {
         NodeKind.RETURNABLE_BLOCK -> returnableBlock(node)
-        NodeKind.WHEN -> choose(node)
+        NodeKind.WHEN -> choose(node, function.representation(node))
         NodeKind.WHILE -> whileLoop(node)
         NodeKind.DO_WHILE -> doWhileLoop(node)
         NodeKind.RETURN -> leave(node)
@@ -25,9 +26,18 @@ internal class ControlLowering(context: LoweringContext, private val function: F
         else -> leaveLoop(node)
     }
 
-    fun block(node: Int): Int {
+    fun yieldsReference(node: Int): Boolean = function.representation(node).isPrimitive && when (tree.kind(node)) {
+        NodeKind.CALL -> program.resolver.declared(context.scope, context.symbol(node))?.let(program.types::ofReturn) == Representation.REFERENCE
+        NodeKind.BLOCK -> context.children(node, Slot.STATEMENTS).lastOrNull()?.let(::yieldsReference) == true
+        NodeKind.WHEN -> context.children(node, Slot.BRANCHES).any { yieldsReference(tree[it, Slot.VALUE]) }
+        else -> false
+    }
+
+    fun lowerReference(node: Int): Int =
+        if (tree.kind(node) == NodeKind.WHEN) choose(node, Representation.REFERENCE) else block(node, Representation.REFERENCE)
+
+    fun block(node: Int, representation: Representation = function.representation(node)): Int {
         if (tree.kind(node) == NodeKind.BLOCK && iterations.lower(node)) return Flow.NONE
-        val representation = function.representation(node)
         var value = Flow.NONE
         tree.forEachChild(node, Slot.STATEMENTS) { statement ->
             if (tree.next(statement) == IrTree.NONE && representation.isValue && isExpression(statement)) {
@@ -48,8 +58,7 @@ internal class ControlLowering(context: LoweringContext, private val function: F
         return flow.place(join)
     }
 
-    private fun choose(node: Int): Int {
-        val representation = function.representation(node)
+    private fun choose(node: Int, representation: Representation): Int {
         val join = flow.join(representation)
         tree.forEachChild(node, Slot.BRANCHES) { branch ->
             if (!flow.isReachable) return@forEachChild
