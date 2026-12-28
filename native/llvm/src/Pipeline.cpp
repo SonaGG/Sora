@@ -6,6 +6,7 @@
 #include "LengthHoisting.h"
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
+#include "RecursionInlining.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
 #include "llvm/IR/InstIterator.h"
@@ -41,6 +42,16 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(RangeSplittingPass());
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
+}
+
+void unrollRecursion(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {
+    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    passes.addPass(RecursionInliningPass());
+    llvm::FunctionPassManager cleanup;
+    cleanup.addPass(llvm::EarlyCSEPass(true));
+    cleanup.addPass(llvm::InstCombinePass());
+    cleanup.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
 }
 
 void forgetReturnedArguments(llvm::Module& module) {
@@ -79,6 +90,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerLoopAnalyses(loops);
     builder.crossRegisterProxies(loops, functions, components, modules);
 
+    builder.registerOptimizerEarlyEPCallback(unrollRecursion);
     builder.registerVectorizerStartEPCallback(addRangeChecks);
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
