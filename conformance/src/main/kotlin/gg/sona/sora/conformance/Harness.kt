@@ -5,7 +5,9 @@ import java.nio.file.Path
 class Harness(private val home: Path, private val kotlinHome: Path, private val options: Options, private val selection: Selection) {
     private val originals = selection.applicable.associateBy(PreparedTest::id)
     private val parallel = Parallel(options.workers)
-    private val compilation = TestCompilation(KlibStore(home.resolve("out/klibs"), StockCompiler(kotlinHome), kotlinHome.fileName.toString()))
+    private val standardLibrary = kotlinHome.resolve("klib/common/stdlib")
+    private val format = options.abi?.let { OlderFormat(it, standardLibrary, home.resolve("out")) }
+    private val compilation = TestCompilation(KlibStore(home.resolve("out/klibs"), StockCompiler(kotlinHome), kotlinHome.fileName.toString(), format))
 
     fun run(): Report {
         val chosen = selection.choose(options)
@@ -13,7 +15,7 @@ class Harness(private val home: Path, private val kotlinHome: Path, private val 
         val compiled = compile(chosen)
         System.gc()
         val (rejected, ready) = compiled.partition { it.failure != null }
-        SoraRunner(home.resolve("build/programs"), kotlinHome.resolve("klib/common/stdlib"), options).use { sora ->
+        SoraRunner(home.resolve("build/programs"), standardLibrary, options).use { sora ->
             val results = parallel.map("Sora", ready) { result(it, sora) }
             return Report(selection, options, rejected.associate { it.test.id to it.failure.orEmpty() }, results.sortedBy(TestResult::id))
         }

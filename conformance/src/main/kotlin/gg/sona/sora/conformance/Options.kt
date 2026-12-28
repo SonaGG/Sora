@@ -10,6 +10,7 @@ class Options(
     val includesReflect: Boolean,
     val keepsPrograms: Boolean,
     val fetches: Boolean,
+    val abi: String?,
 ) {
     val selection: String
         get() = listOfNotNull(filter?.let { "filter $it" }, sample?.let { "sample of $it, seed $seed" }).joinToString(", ").ifEmpty { "full run" }
@@ -23,6 +24,7 @@ class Options(
               --filter <regex>   run the tests whose path matches
               --level <level>    DEBUG, BASIC, RELEASE, AGGRESSIVE or SIZE (default DEBUG)
               --workers <count>  parallel compilers and programs, at most half the processors
+              --abi <version>    klib format of the compiled tests, such as 2.3 (default the compiler's own)
               --alone            compile every test on its own, without renaming its packages
               --with-reflect     include tests marked WITH_REFLECT
               --keep             keep the compiled programs
@@ -31,7 +33,7 @@ class Options(
 
         private const val DEFAULT_SAMPLE = 300
         private val FLAGS = setOf("--full", "--alone", "--with-reflect", "--keep", "--fetch")
-        private val VALUES = setOf("--sample", "--seed", "--filter", "--level", "--workers")
+        private val VALUES = setOf("--sample", "--seed", "--filter", "--level", "--workers", "--abi")
 
         fun parse(arguments: List<String>, maximumWorkers: Int): Options {
             val flags = HashSet<String>()
@@ -56,6 +58,7 @@ class Options(
                 includesReflect = "--with-reflect" in flags,
                 keepsPrograms = "--keep" in flags,
                 fetches = "--fetch" in flags,
+                abi = values["--abi"],
             )
         }
     }
