@@ -11,7 +11,7 @@ internal object Annotations {
     fun has(declaration: Declaration, node: Int, annotation: String): Boolean {
         val tree = declaration.tree
         tree.forEachChild(node, Slot.ANNOTATIONS) {
-            if (declaration.source.name(SymbolReference(tree[it, Slot.SYMBOL])) == "$annotation.<init>") return true
+            if (isConstructor(declaration.source.name(SymbolReference(tree[it, Slot.SYMBOL])), annotation)) return true
         }
         return false
     }
@@ -19,7 +19,7 @@ internal object Annotations {
     fun numbers(declaration: Declaration, annotation: String): List<Long>? {
         val tree = declaration.tree
         tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
-            if (declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])) != "$annotation.<init>") return@forEachChild
+            if (!isConstructor(declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])), annotation)) return@forEachChild
             return buildList { tree.forEachChild(node, Slot.ARGUMENTS) { add(tree.long(it, Slot.CONST_LOW)) } }
         }
         return null
@@ -28,11 +28,16 @@ internal object Annotations {
     fun argument(declaration: Declaration, annotation: String): String? {
         val tree = declaration.tree
         tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
-            if (declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])) != "$annotation.<init>") return@forEachChild
+            if (!isConstructor(declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])), annotation)) return@forEachChild
             val argument = tree[node, Slot.ARGUMENTS]
             val isText = tree.kind(argument) == NodeKind.CONST && tree[argument, Slot.CONST_KIND] == ConstKind.STRING.ordinal
             if (isText) return declaration.source.string(tree[argument, Slot.CONST_LOW])
         }
         return null
     }
+
+    fun isConstructor(name: String, annotation: String): Boolean =
+        name.length == annotation.length + CONSTRUCTOR.length && name.startsWith(annotation) && name.endsWith(CONSTRUCTOR)
+
+    private const val CONSTRUCTOR = ".<init>"
 }

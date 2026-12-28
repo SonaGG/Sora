@@ -10,10 +10,12 @@ import java.lang.foreign.MemorySegment
 class Library(
     private val klib: Klib,
     val ir: IrComponent? = klib.ir,
+    loadEntries: () -> LibraryEntries = { LibraryEntries.of(ir) },
     loadIndex: () -> KlibIndex? = { ir?.let(KlibIndex::build) },
 ) {
     val name: String = klib.manifest.uniqueName
     internal val declarations = HashMap<Fingerprint, Declaration>()
+    internal val entries by lazy(loadEntries)
     private val index by lazy(loadIndex)
     private val sources = HashMap<IrFile, SourceFile>()
 
@@ -27,6 +29,10 @@ class Library(
             if (it.name.endsWith(".bc")) throw UnsupportedFeatureException("Included bitcode ${it.name} in $name")
             it.content
         }
+
+    internal fun declaration(entry: DeclarationPosition): Declaration = source(entry.file).declaration(entry.position)
+
+    internal fun source(file: Int): SourceFile = source(checkNotNull(ir).file(file))
 
     internal fun source(file: IrFile): SourceFile = sources.getOrPut(file) { SourceFile(this, file) }
 

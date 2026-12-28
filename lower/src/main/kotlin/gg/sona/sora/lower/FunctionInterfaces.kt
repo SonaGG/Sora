@@ -6,6 +6,7 @@ internal class FunctionInterfaces(private val resolver: Resolver) {
     private val interfaces = HashMap<String, Declaration>()
 
     fun find(name: String): Declaration? {
+        if (!name.startsWith(PREFIX)) return null
         val match = PATTERN.matchEntire(name) ?: return null
         val (packageName, prefix, arity, member) = match.destructured
         val type = interfaces.getOrPut(match.groupValues[0].removeSuffix(INVOKE)) { create(packageName, prefix, arity.toInt()) }
@@ -30,9 +31,10 @@ internal class FunctionInterfaces(private val resolver: Resolver) {
     private fun base(prefix: String): String = if (prefix == "KFunction") "kotlin/Function" else "kotlin.coroutines/SuspendFunction"
 
     companion object {
+        private const val PREFIX = "kotlin"
         private const val INVOKE = ".invoke"
         private val PATTERN = Regex("""(kotlin|kotlin\.coroutines|kotlin\.reflect)/(K?(?:Suspend)?Function)(\d+)((?:\.invoke)?)""")
 
-        fun isInterface(name: String): Boolean = PATTERN.matches(name)
+        fun isInterface(name: String): Boolean = name.startsWith(PREFIX) && PATTERN.matches(name)
     }
 }

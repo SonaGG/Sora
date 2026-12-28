@@ -27,10 +27,11 @@ internal class Resolver(private val libraries: List<Library>) {
 
     fun resolve(scope: Scope, symbol: SymbolReference): Declaration {
         scope[symbol]?.let { return it }
-        inheritedLocally[scope to symbol]?.let { return it }
+        if (inheritedLocally.isNotEmpty()) inheritedLocally[scope to symbol]?.let { return it }
         val source = scope.source
+        source.resolved[symbol.signature]?.let { return it }
         val signature = fingerprint(source, symbol)
-        (inherited[signature] ?: declared(source, symbol, signature))?.let { return it }
+        (inherited[signature] ?: declared(source, symbol, signature))?.let { return it.also { source.resolved[symbol.signature] = it } }
         if (symbol.kind == SymbolKind.CLASS || symbol.kind == SymbolKind.FUNCTION) functionInterfaces.find(source.name(symbol))?.let { return it }
         if (symbol.kind == SymbolKind.FUNCTION) {
             inheritedMember(source, symbol)?.let { return it.also { inherited[signature] = it } }
@@ -47,7 +48,8 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     fun declared(scope: Scope, symbol: SymbolReference): Declaration? =
-        scope[symbol] ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))
+        scope[symbol] ?: scope.source.declared[symbol.signature]
+            ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))?.also { scope.source.declared[symbol.signature] = it }
 
     fun classNamed(packageName: String, name: String): Declaration {
         functionInterfaces.find("$packageName/$name")?.let { return it }

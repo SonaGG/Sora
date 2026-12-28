@@ -1,7 +1,6 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.FunctionInterfaceBuilder
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Modality
 import gg.sona.sora.klib.NodeKind
@@ -33,8 +32,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun className(scope: Scope, type: Int): String? {
         if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         if (symbol.kind == SymbolKind.CLASS) return scope.source.name(symbol)
@@ -43,8 +41,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun declaration(scope: Scope, type: Int): Declaration? {
         if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         if (symbol.kind == SymbolKind.CLASS) return resolver.resolve(scope, symbol)
@@ -52,8 +49,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     fun argument(scope: Scope, type: Int, index: Int): Pair<Scope, Int>? {
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         if (symbol.kind != SymbolKind.CLASS) return scope.typeArgument(symbol)?.let { argument(it.scope, it.type, index) }
@@ -88,8 +84,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     fun erased(scope: Scope, type: Int): ErasedType {
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return ErasedType(null, acceptsNull = false)
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
@@ -124,8 +119,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     private fun acceptsNull(scope: Scope, type: Int): Boolean {
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) == NodeKind.DEFINITELY_NOT_NULL_TYPE) return false
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return true
         val isClass = SymbolReference(tree[node, Slot.SYMBOL]).kind == SymbolKind.CLASS
@@ -135,8 +129,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     private fun compute(scope: Scope, type: Int): Representation {
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return Representation.REFERENCE
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
