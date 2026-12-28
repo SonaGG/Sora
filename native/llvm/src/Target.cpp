@@ -5,6 +5,7 @@
 
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Support/CommandLine.h"
+#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/TargetSelect.h"
 
 namespace sora {
@@ -26,6 +27,13 @@ std::string cacheKey(const SoraOptions& options) {
     return key.append("|").append(std::to_string(options.optimizationLevel));
 }
 
+template <typename Value>
+void setDefault(llvm::StringRef name, Value value) {
+    auto* option = llvm::cl::getRegisteredOptions().lookup(name);
+    if (!option) llvm::report_fatal_error("LLVM has no option " + name);
+    static_cast<llvm::cl::opt<Value>*>(option)->setInitialValue(value);
+}
+
 }
 
 void initializeTargets() {
@@ -41,8 +49,8 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
-        const char* arguments[] = {"sora", "-max-registers-for-gc-values=8", "-fixup-allow-gcptr-in-csr"};
-        llvm::cl::ParseCommandLineOptions(3, arguments);
+        setDefault<unsigned>("max-registers-for-gc-values", 8);
+        setDefault<bool>("fixup-allow-gcptr-in-csr", true);
     });
 }
 
