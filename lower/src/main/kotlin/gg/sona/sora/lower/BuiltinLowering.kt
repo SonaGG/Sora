@@ -5,7 +5,6 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FloatPredicate
 import gg.sona.sora.mir.IntPredicate
-import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
@@ -14,6 +13,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
     private val tree = context.tree
     private val builder = context.builder
     private val flow = context.flow
+    private val equalities = EqualityLowering(context)
 
     fun lower(name: String, node: Int): Int {
         val arguments = context.children(node, Slot.ARGUMENTS)
@@ -105,33 +105,16 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val left = operand(arguments[0], shared, isNull[0])
         val right = operand(arguments[1], shared, isNull[1])
         if (!flow.isReachable) return Flow.NONE
-        if (shared.isFloating) return totalEquality(left, right, shared)
+        if (shared.isFloating) return equalities.compare(left, right, shared)
         val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
         if (byIdentity || shared.isPrimitive || isEntry || isNull.any { it }) return builder.compare(IntPredicate.EQ, left, right)
-        return structuralEquality(left, right)
+        return equalities.compare(left, right, Representation.REFERENCE)
     }
 
     private fun operand(node: Int, representation: Representation, isNull: Boolean): Int = when {
         isNull -> builder.nullRef(representation.type)
         tree.kind(node) == NodeKind.GET_ENUM_VALUE -> function.enumEntry(node)
         else -> function.lower(node, representation)
-    }
-
-    private fun totalEquality(left: Int, right: Int, operand: Representation): Int {
-        val bits = if (operand.kind == ValueKind.DOUBLE) MirType.I64 else MirType.I32
-        val leftBits = builder.convert(MirOp.BITCAST, left, bits)
-        val isSame = builder.compare(IntPredicate.EQ, leftBits, builder.convert(MirOp.BITCAST, right, bits))
-        val isUnordered = builder.binary(MirOp.AND, builder.compare(FloatPredicate.UNE, left, left), builder.compare(FloatPredicate.UNE, right, right))
-        return builder.binary(MirOp.OR, isSame, isUnordered)
-    }
-
-    private fun structuralEquality(left: Int, right: Int): Int {
-        val result = flow.join(Representation.BOOLEAN)
-        val isNull = flow.split(builder.compare(IntPredicate.EQ, left, builder.nullRef()))
-        flow.jump(result, builder.compare(IntPredicate.EQ, right, builder.nullRef()))
-        flow.enterFalse(isNull)
-        flow.jump(result, flow.call(program.dispatch.selector(program.known.equals).index, MirType.I1, left, right))
-        return flow.place(result)
     }
 
     private fun isNull(node: Int): Boolean =

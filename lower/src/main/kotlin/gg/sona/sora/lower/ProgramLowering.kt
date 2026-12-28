@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -99,6 +100,12 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         defaults.getOrPut(target to isMissing.toList()) {
             lowered("defaults:${target.name}", signature, target.scope, MANAGED) { lowerDefaults(target, isMissing) }
         }
+
+    internal fun annotationMember(type: ClassInfo, selector: Selector): Int? {
+        val annotation = type.supertypes.single().takeIf { !it.isSynthetic && it.classFlags.kind == ClassKind.ANNOTATION_CLASS } ?: return null
+        val member = listOf(known.equals, known.hashCode, known.toString).firstOrNull { resolver.overrides(selector.declaration, it) } ?: return null
+        return lowered("${annotation.name}.${member.simpleName}", selector.signature, annotation.scope, MANAGED) { annotations.lower(annotation, member) }
+    }
 
     internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)

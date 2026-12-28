@@ -103,6 +103,9 @@ class CompilerTest {
     fun recursion() = checkRecorded("recursion")
 
     @Test
+    fun annotations() = checkRecorded("annotations")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

@@ -28,6 +28,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val initializers = InitializerLowering(context, this, calls, members)
     val locals = LocalTable(context, members)
     private val entry = EntryLowering(context, this, members)
+    val annotations by lazy { AnnotationLowering(context, this, calls, members) }
     private var returnsSelf = false
 
     fun lowerBody(function: Declaration, signature: Signature) {
