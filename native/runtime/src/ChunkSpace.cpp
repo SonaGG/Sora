@@ -13,11 +13,12 @@ void ChunkSpace::initialize(uint8_t* base, size_t size) {
 uint8_t* ChunkSpace::allocate(size_t size) {
     MutexGuard guard(mutex_);
     if (!current_ || size > static_cast<size_t>(current_->end() - current_->top)) {
-        current_ = acquire(1, kUsed);
+        current_ = takePooled();
         add(current_);
     }
     auto* result = current_->top;
     current_->top += size;
+    __builtin_memset(result, 0, size);
     return result;
 }
 
@@ -32,9 +33,39 @@ Object* ChunkSpace::allocateLarge(size_t size) {
 
 Chunk* ChunkSpace::addChunk() {
     MutexGuard guard(mutex_);
-    auto* chunk = acquire(1, kUsed);
+    auto* chunk = takePooled();
     add(chunk);
     return chunk;
+}
+
+Chunk* ChunkSpace::takePooled() {
+    auto* chunk = pool_;
+    if (!chunk) return acquire(1, kUsed);
+    pool_ = chunk->next;
+    --pooledUnits_;
+    ++usedUnits_;
+    states_[unitOf(chunk)] = kUsed;
+    chunk->top = chunk->begin();
+    return chunk;
+}
+
+void ChunkSpace::recycle(Chunk* chunk) {
+    states_[unitOf(chunk)] = kPooled;
+    --usedUnits_;
+    ++pooledUnits_;
+    chunk->next = pool_;
+    pool_ = chunk;
+}
+
+void ChunkSpace::trimPool() {
+    size_t limit = usedUnits_ > kMinimumPool ? usedUnits_ : kMinimumPool;
+    while (pooledUnits_ > limit) {
+        auto* chunk = pool_;
+        pool_ = chunk->next;
+        --pooledUnits_;
+        ++usedUnits_;
+        release(chunk);
+    }
 }
 
 Chunk* ChunkSpace::acquire(size_t units, State state) {
@@ -99,7 +130,7 @@ void ChunkSpace::condemn() {
 void ChunkSpace::finishFullCollection() {
     for (auto* chunk = condemned_; chunk;) {
         auto* next = chunk->next;
-        release(chunk);
+        recycle(chunk);
         chunk = next;
     }
     condemned_ = nullptr;
@@ -114,6 +145,7 @@ void ChunkSpace::finishFullCollection() {
             release(chunk);
         }
     }
+    trimPool();
 }
 
 }
