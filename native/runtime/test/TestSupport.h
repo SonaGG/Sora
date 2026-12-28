@@ -86,6 +86,7 @@ void testMath();
 void testSystem();
 void testCommandLine();
 void testPinning();
+void testForeignStack();
 void testReferenceTable();
 
 }

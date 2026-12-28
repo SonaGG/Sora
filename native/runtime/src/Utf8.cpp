@@ -140,6 +140,17 @@ String* decodeArray(Array* array, int32_t start, int32_t count, bool isStrict) {
 
 }
 
+size_t encodedUtf8Size(String* string) {
+    size_t count = string->length();
+    return string->isWide ? encodedSize(string->wide(), count, false) : encodedSize(string->narrow(), count);
+}
+
+void writeUtf8(String* string, uint8_t* target) {
+    size_t count = string->length();
+    if (string->isWide) encode(string->wide(), count, target);
+    else encode(string->narrow(), count, target);
+}
+
 String* decodeUtf8(Object* owner, const uint8_t* bytes, size_t count, bool isStrict) {
     auto* end = bytes + count;
     size_t length = asciiPrefix(bytes, count);

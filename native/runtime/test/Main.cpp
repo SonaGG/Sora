@@ -34,6 +34,7 @@ void runAll() {
     testSystem();
     testCommandLine();
     testPinning();
+    testForeignStack();
     testReferenceTable();
 }
 
