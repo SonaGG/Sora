@@ -1,0 +1,5 @@
+headers = vulkan/vulkan.h
+headerFilter = vulkan/*
+package = vulkan
+compilerOpts = -DVK_USE_PLATFORM_WIN32_KHR
+linkerOpts = -lvulkan-1

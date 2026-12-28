@@ -43,6 +43,11 @@ bool reserveAt(uintptr_t address, size_t size) {
 
 }
 
+void* reserve(size_t size) {
+    auto* memory = mmap(nullptr, size, PROT_NONE, kReserved, -1, 0);
+    return memory == MAP_FAILED ? nullptr : memory;
+}
+
 void* reserveLow(size_t size, uintptr_t limit) {
     static uintptr_t candidate = kFirstCandidate;
     for (; candidate + size <= limit; candidate += kCandidateStep) {

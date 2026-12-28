@@ -32,6 +32,8 @@ bool startsWith(const BYTE* text, const char* prefix) {
 
 }
 
+void* reserve(size_t size) { return VirtualAlloc(nullptr, size, MEM_RESERVE, PAGE_NOACCESS); }
+
 void* reserveLow(size_t size, uintptr_t limit) {
     for (uintptr_t address = kFirstCandidate; address + size <= limit; address += kCandidateStep) {
         if (auto* memory = VirtualAlloc(reinterpret_cast<void*>(address), size, MEM_RESERVE, PAGE_NOACCESS)) return memory;
