@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "flint"
 
-include(":mir", ":codegen", ":native:llvm", ":bench")
+include(":mir", ":codegen", ":native:llvm", ":bench", ":klib")
