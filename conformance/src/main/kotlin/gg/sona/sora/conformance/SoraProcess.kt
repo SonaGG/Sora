@@ -12,11 +12,12 @@ class SoraProcess(private val log: Path, private val level: String, private val 
     private val replies = LinkedBlockingQueue<List<String>>()
     private var process: Process? = null
 
-    fun compile(output: Path, entry: String, checksAssertions: Boolean, klibs: List<Path>): Outcome? {
+    fun compile(output: Path, test: CompiledTest, klibs: List<Path>): Outcome? {
         val process = process?.takeIf(Process::isAlive) ?: start()
         try {
             process.outputWriter().apply {
-                write(WireFormat.encode(listOf(output.toString(), entry, checksAssertions.toString()) + klibs.map(Path::toString)))
+                val checks = listOf(test.test.checksAssertions, test.test.requiresCastChecks).map(Boolean::toString)
+                write(WireFormat.encode(listOf(output.toString(), test.entry) + checks + klibs.map(Path::toString)))
                 newLine()
                 flush()
             }
