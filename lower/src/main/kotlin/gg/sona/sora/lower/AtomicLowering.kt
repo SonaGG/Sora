@@ -22,9 +22,9 @@ internal class AtomicLowering(
         if (tree.kind(reference) != NodeKind.RICH_PROPERTY_REFERENCE) throw UnsupportedFeatureException("Atomic access through a stored property reference")
         val property = program.resolver.resolve(context.scope, SymbolReference(tree[reference, Slot.REFLECTION_TARGET]))
         val field = property.members.first { it.kind == NodeKind.FIELD }
-        val shape = if (field.field.isStatic) program.storages.of(field.source).shape else program.shapes.of(checkNotNull(field.owner))
+        val shape = if (field.field.isStatic) program.storages.holding(field).shape else program.shapes.of(checkNotNull(field.owner))
         val holder = when {
-            field.field.isStatic -> builder.objectAddress(program.storages.of(field.source).global)
+            field.field.isStatic -> builder.objectAddress(program.storages.holding(field).global)
             else -> function.lower(tree[reference, Slot.ARGUMENTS], Representation.REFERENCE)
         }
         val slot = shape.slot(field)

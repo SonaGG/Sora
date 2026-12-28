@@ -91,7 +91,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun enterInline(callee: Declaration, arguments: List<InlineArgument>) {
         for (argument in arguments) bind(callee, argument)
-        if (callee.owner == null) program.storages.of(source).initializer?.let(members::ensure)
+        entry.statics(callee)
     }
 
     fun bind(callee: Declaration, argument: InlineArgument) {

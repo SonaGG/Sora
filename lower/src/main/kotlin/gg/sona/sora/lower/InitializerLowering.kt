@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.mir.MirType
 
 internal class InitializerLowering(
@@ -13,11 +14,13 @@ internal class InitializerLowering(
     private val builder = context.builder
     private val flow = context.flow
 
-    fun file(flag: Int, fields: List<Declaration>) {
+    fun fields(flag: Int, owner: Declaration?, fields: List<Declaration>) {
         start(flag)
-        val storage = program.storages.of(source)
+        if (owner?.classFlags?.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer?.let(members::ensure)
+        val storage = if (owner == null) program.storages.of(source) else program.storages.of(owner)
         val holder = builder.objectAddress(storage.global)
         for (field in fields) if (flow.isReachable) members.initialize(holder, storage.shape.slot(field))
+        if (owner != null && flow.isReachable) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
         function.finish()
     }
 
@@ -34,6 +37,7 @@ internal class InitializerLowering(
             function.enterInstance(builder.objectAddress(instance))
             function.lowerStatement(context.initializer(entry))
         }
+        if (flow.isReachable) program.storages.of(type).initializer?.let(members::ensure)
         if (flow.isReachable) program.storages.initializerOfCompanion(type)?.let(members::ensure)
         function.finish()
     }

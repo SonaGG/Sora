@@ -21,6 +21,7 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         captures(captures, first = 1)
         val shape = program.shapes.of(owner)
         captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), builder.parameter(index + 1)) }
+        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.of(owner).initializer?.let(members::ensure)
         if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
         shape.outer?.let { members.store(locals.self, it, builder.parameter(first)) }
     }
@@ -32,7 +33,13 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         if (declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
             locals.enter(checkNotNull(declaration.owner), builder.parameter(captures.size), signature.parameters[captures.size])
         }
-        if (declaration.owner == null && !declaration.isLocal) program.storages.of(source).initializer?.let(members::ensure)
+        statics(declaration)
+    }
+
+    fun statics(declaration: Declaration) {
+        if (declaration.isLocal || declaration.isSynthetic || declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) return
+        val storage = declaration.owner?.let(program.storages::of) ?: program.storages.of(source)
+        storage.initializer?.let(members::ensure)
     }
 
     fun captures(captures: List<Capture>, first: Int) {

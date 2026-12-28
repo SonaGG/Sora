@@ -7,19 +7,32 @@ import gg.sona.sora.klib.Slot
 
 internal class StaticStorages(private val program: ProgramLowering) {
     private val files = HashMap<SourceFile, StaticStorage>()
+    private val classes = HashMap<Declaration, StaticStorage>()
     private val objects = HashMap<Declaration, StaticStorage>()
     private val enums = HashMap<Declaration, EnumStorage>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
-        val fields = source.staticFields.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
         val name = "statics:${source.packageName}:${source.file.index}"
+        create(name, source.scope, source.staticFields, null).also { files[source] = it }
+    }
+
+    fun of(type: Declaration): StaticStorage = classes[type] ?: run {
+        val properties = type.members.filter { it.kind == NodeKind.PROPERTY }.flatMap { it.members }
+        val fields = properties.filter { it.kind == NodeKind.FIELD && it.field.isStatic }
+        create("statics:${type.name}", type.scope, fields, type).also { classes[type] = it }
+    }
+
+    fun holding(field: Declaration): StaticStorage = field.owner?.let(::of) ?: of(field.source)
+
+    private fun create(name: String, scope: Scope, declared: List<Declaration>, owner: Declaration?): StaticStorage {
+        val fields = declared.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
         val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.module.add(shape.layout.typeInfo()), shape)
         val pending = shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.toSet()
-        val initializer = if (pending.isEmpty()) null else program.initializer(name, source.scope) { flag ->
-            initializers.file(flag, fields.filter { it in pending })
+        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope) { flag ->
+            initializers.fields(flag, owner, fields.filter { it in pending })
         }
-        StaticStorage(global, shape, initializer).also { files[source] = it }
+        return StaticStorage(global, shape, initializer)
     }
 
     fun ofObject(type: Declaration): StaticStorage = objects[type] ?: run {
@@ -74,7 +87,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private fun enumSlot(shape: ClassShape, property: String): FieldSlot = shape.all.first { it.declaration?.parent?.name == property }
 
     private fun isConstantEntry(type: Declaration, entry: Declaration): Boolean {
-        if (companion(type) != null) return false
+        if (companion(type) != null || of(type).initializer != null) return false
         val instanceType = entry.members.firstOrNull() ?: type
         val hasInitializers = listOf(type, instanceType).any { owner ->
             owner.members.any { it.kind == NodeKind.ANONYMOUS_INITIALIZER } || program.shapes.of(owner).own.any(::needsCode)
