@@ -13,6 +13,7 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val names = arrayOfNulls<String>(file.signatureCount)
     private val topLevel = arrayOfNulls<Declaration>(file.declarationCount)
     private val forLoopOrigins = HashMap<Int, Boolean>()
+    private val lineTables = HashMap<Int, LineTable>()
     private val bounds = HashMap<Int, Int>()
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
@@ -23,8 +24,15 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         file.qualifiedName(tree, tree[file.header(IrDecoder(tree)), Slot.PACKAGE_NAME])
     }
 
+    internal val unit: String by lazy { "${library.name}/$packageName/${lines.path.substringAfterLast('/').substringAfterLast('\\')}" }
+
     internal val staticFields: List<Declaration> by lazy {
         topLevel.indices.map(::declaration).filter { it.kind == NodeKind.PROPERTY }.flatMap { it.members }.filter { it.kind == NodeKind.FIELD }
+    }
+
+    internal fun lines(tree: IrTree, owner: Int): LineTable = when {
+        tree[owner, Slot.FILE_ENTRY] != IrTree.NONE -> LineTable.of(file, tree, owner)
+        else -> lineTables.getOrPut(tree[owner, Slot.FILE_ENTRY_ID]) { LineTable.of(file, tree, owner) }
     }
 
     internal val lines: LineTable by lazy {

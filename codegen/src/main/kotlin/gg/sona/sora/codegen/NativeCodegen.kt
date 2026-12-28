@@ -11,7 +11,11 @@ import java.lang.invoke.MethodHandle
 import java.nio.file.Path
 
 class NativeCodegen(directory: Path) {
-    private val symbols = SymbolLookup.libraryLookup(directory.resolve(System.mapLibraryName("sora_llvm")), Arena.global())
+    private val library = directory.resolve(System.mapLibraryName("sora_llvm"))
+    private val symbols = SymbolLookup.libraryLookup(library, Arena.global())
+
+    val identity: String by lazy { LibraryIdentity.of(library) }
+
     private val compile = bind(
         "sora_compile",
         FunctionDescriptor.ofVoid(
@@ -30,7 +34,12 @@ class NativeCodegen(directory: Path) {
 
     fun compile(module: MirModule, options: CompileOptions, libraries: List<MemorySegment> = emptyList()): ByteArray =
         Arena.ofConfined().use { arena ->
-            val input = ModulePacker(module).pack(arena)
+            val plan = UnitPlan.single(module)
+            compile(UnitPacker(plan).pack(plan.units.single(), arena), options, libraries)
+        }
+
+    fun compile(input: MemorySegment, options: CompileOptions, libraries: List<MemorySegment> = emptyList()): ByteArray =
+        Arena.ofConfined().use { arena ->
             val bitcode = arena.allocate(BITCODE_SIZE * libraries.size, ValueLayout.ADDRESS.byteAlignment())
             libraries.forEachIndexed { index, library ->
                 bitcode.set(ValueLayout.ADDRESS, index * BITCODE_SIZE, library)

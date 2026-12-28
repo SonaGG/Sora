@@ -132,7 +132,7 @@ class ProgramLowering(
 
     internal fun defaults(target: Declaration, isMissing: BooleanArray, signature: Signature): Int =
         defaults.getOrPut(target to isMissing.toList()) {
-            lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend) { lowerDefaults(target, isMissing) }
+            lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend, isShared = true) { lowerDefaults(target, isMissing) }
         }
 
     internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
@@ -148,17 +148,24 @@ class ProgramLowering(
         scope: Scope,
         flags: Int = MANAGED,
         isSuspend: Boolean = false,
+        isShared: Boolean = false,
         body: FunctionLowering.() -> Unit,
     ): Int {
         val index = declare(name, signature, flags)
+        if (!isShared) place(index, scope)
         pending.addLast { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
         return index
     }
 
     internal fun lowered(function: MirFunction, scope: Scope, body: FunctionLowering.() -> Unit): Int {
         val index = module.add(function)
+        place(index, scope)
         pending.addLast { lowering(scope, index, Representation.UNIT).body() }
         return index
+    }
+
+    private fun place(function: Int, scope: Scope) {
+        module.functions[function].origin = scope.source.unit
     }
 
     private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
@@ -195,6 +202,7 @@ class ProgramLowering(
     }
 
     private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {
+        place(index, declaration.scope)
         val intrinsic = Annotations.argument(declaration, INTRINSIC_ANNOTATION)
         val hasBody = declaration[Slot.BODY] != IrTree.NONE
         val isForeign = !hasBody && ForeignTypes.isForeign(declaration, resolver)

@@ -7,6 +7,7 @@ import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
@@ -35,6 +36,9 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Input
     abstract val target: Property<String>
 
+    @get:Internal
+    abstract val sourceRoot: DirectoryProperty
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -49,6 +53,7 @@ abstract class TestProgramsTask @Inject constructor(
             args("org.jetbrains.kotlin.cli.utilities.MainKt", "konanc")
             args(sources.files.map { it.path }.sorted())
             libraries.files.forEach { args("-l", it.path) }
+            if (sourceRoot.isPresent) args("-Xklib-relative-path-base=${sourceRoot.get().asFile.path}")
             args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve("programs").path)
         }
     }

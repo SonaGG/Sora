@@ -11,6 +11,7 @@ import gg.sona.sora.mir.MirType
 internal class Dispatch(private val program: ProgramLowering) {
     private val classes = ArrayList<ClassInfo>()
     private val selectors = LinkedHashMap<Declaration, Selector>()
+    private val index = InheritanceIndex(program.resolver)
     private var acceptsUnsuspending = false
 
     val all: Collection<Selector> get() = selectors.values
@@ -21,14 +22,18 @@ internal class Dispatch(private val program: ProgramLowering) {
         val thunk = program.declare("dispatch:${function.name}", signature, flags)
         val selector = Selector(function, program.module.functions[thunk], thunk, signature)
         selectors[function] = selector
-        classes.toList().forEach { connect(it, selector) }
+        index.add(selector)
+        candidates(selector).forEach { connect(it, selector) }
         selector
     }
 
     fun add(type: ClassInfo) {
         classes.add(type)
-        selectors.values.toList().forEach { connect(type, it) }
+        index.add(type)
+        if (acceptsUnsuspending) selectors.values.toList().forEach { connect(type, it) } else index.selectorsOf(type).forEach { connect(type, it) }
     }
+
+    fun inheriting(type: Declaration): List<ClassInfo> = index.classesOf(type)
 
     fun acceptsUnsuspending() {
         if (acceptsUnsuspending) return
@@ -45,6 +50,9 @@ internal class Dispatch(private val program: ProgramLowering) {
             }
         }
     }
+
+    private fun candidates(selector: Selector): List<ClassInfo> =
+        if (acceptsUnsuspending && selector.declaration.isSynthetic) classes.toList() else index.classesOf(selector)
 
     private fun connect(type: ClassInfo, selector: Selector) {
         if (type in selector.targets) return

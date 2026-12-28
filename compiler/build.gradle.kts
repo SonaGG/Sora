@@ -26,6 +26,7 @@ val kotlinNative = konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21
 
 val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
+val testEdits = tasks.register<Sync>("testEdits") { into(layout.buildDirectory.dir("test-edits")) }
 
 for (platform in RuntimePlatform.entries) {
     val suffix = platform.taskSuffix
@@ -44,6 +45,26 @@ for (platform in RuntimePlatform.entries) {
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
+    }
+
+    for (edit in listOf("original", "body", "text", "addition")) {
+        val name = edit.replaceFirstChar(Char::uppercase)
+        val root = layout.buildDirectory.dir("edit-sources/${platform.directory}/$edit")
+        val editedSources = tasks.register<Sync>("testEditSources$suffix$name") {
+            val changes = layout.projectDirectory.dir("src/test/edits/$edit")
+            val replaced = changes.asFile.list().orEmpty().toSet()
+            from(changes)
+            if (edit != "original") from("src/test/edits/original") { exclude { it.name in replaced } }
+            into(root)
+        }
+        val library = tasks.register<TestProgramsTask>("testEdits$suffix$name") {
+            sources.from(editedSources.map { it.outputs.files.asFileTree })
+            sourceRoot.set(root)
+            kotlinNativeHome.set(kotlinNative)
+            target.set(platform.klibName)
+            outputDirectory.set(layout.buildDirectory.dir("edits/${platform.directory}/$edit"))
+        }
+        testEdits.configure { into("${platform.klibName}/$edit") { from(library) } }
     }
 
     testInterop.configure { into(platform.klibName) { from(interop) } }
@@ -78,7 +99,8 @@ tasks.test {
     val interop = layout.buildDirectory.dir("test-interop")
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
     val platform = kotlinNative.map { "$it/klib/platform" }
-    inputs.files(driverPath, runtimePath, testPrograms, testInterop)
+    inputs.files(driverPath, runtimePath, testPrograms, testInterop, testEdits)
+    val edits = layout.buildDirectory.dir("test-edits")
     maxHeapSize = "2g"
     systemProperty("junit.jupiter.execution.parallel.enabled", true)
     systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
@@ -86,6 +108,7 @@ tasks.test {
     jvmArgumentProviders.add {
         listOf(
             "-Dsora.test.programs=${programs.get().asFile}",
+            "-Dsora.test.edits=${edits.get().asFile}",
             "-Dsora.test.interop=${interop.get().asFile}",
             "-Dsora.test.stdlib=${standardLibrary.get()}",
             "-Dsora.test.platform=${platform.get()}",

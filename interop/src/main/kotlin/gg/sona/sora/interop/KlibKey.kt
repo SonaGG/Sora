@@ -8,7 +8,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.HexFormat
 
-internal object KlibKey {
+object KlibKey {
     private const val FORMAT_VERSION = 1
 
     fun of(path: Path): String {

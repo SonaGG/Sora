@@ -1,6 +1,7 @@
 #include "PollPlacement.h"
 
 #include "AllocationChecks.h"
+#include "Format.h"
 #include "LoopPolls.h"
 #include "llvm/ADT/SCCIterator.h"
 #include "llvm/Analysis/CallGraph.h"
@@ -14,13 +15,17 @@ namespace {
 
 using Members = llvm::SmallPtrSet<llvm::Function*, 8>;
 
+bool mayRecur(const llvm::Function& function, llvm::Function* callee, const Members& members) {
+    if (!callee) return function.hasFnAttribute(kSharedName) || function.hasAddressTaken();
+    return members.contains(callee) || callee->hasFnAttribute(kBackwardName);
+}
+
 llvm::BasicBlock* recursionPoint(llvm::Function& function, const Members& members, llvm::DominatorTree& dominators) {
     llvm::BasicBlock* point = nullptr;
     for (auto& instruction : llvm::instructions(function)) {
         auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
         if (!call || llvm::isa<llvm::IntrinsicInst>(call) || !dominators.isReachableFromEntry(call->getParent())) continue;
-        auto* callee = call->getCalledFunction();
-        if (callee ? !members.contains(callee) : !function.hasAddressTaken()) continue;
+        if (!mayRecur(function, call->getCalledFunction(), members)) continue;
         point = point ? dominators.findNearestCommonDominator(point, call->getParent()) : call->getParent();
     }
     return point;

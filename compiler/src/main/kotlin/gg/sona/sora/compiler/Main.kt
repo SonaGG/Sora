@@ -17,8 +17,10 @@ object Main {
         val name = flags.firstOrNull { it.startsWith(TARGET) }?.removePrefix(TARGET) ?: Target.WINDOWS_X64.klibName
         val target = Target.entries.first { it.klibName == name }
         val level = if ("-debug" in flags) OptimizationLevel.DEBUG else OptimizationLevel.RELEASE
-        val compiler = Compiler.fromSystemProperties()
+        val cache = ObjectCache()
+        val compiler = Compiler.fromSystemProperties(cache)
         compiler.compile(klibs, values[1], Path.of(values[0]), target, level, collectsAlways = "-stress" in flags, debuggable = "-g" in flags)
+        cache.finish()
     }
 
     private const val TARGET = "-target="

@@ -26,6 +26,10 @@ class MirFunction(
         private set
     var location = 0
 
+    var origin: String? = null
+
+    val line: Int get() = sources?.scopes?.takeIf { it.size > 0 }?.get(SourceTable.LINE_WORD) ?: 0
+
     val isDeclaration: Boolean get() = blockStarts.size == 0
 
     fun op(instruction: Int): MirOp = OPS[heads[instruction] and 0xFF]

@@ -7,10 +7,14 @@ import gg.sona.sora.klib.Klib
 import gg.sona.sora.klib.KlibIndex
 import java.lang.foreign.MemorySegment
 
-class Library(private val klib: Klib, val ir: IrComponent? = klib.ir) {
+class Library(
+    private val klib: Klib,
+    val ir: IrComponent? = klib.ir,
+    loadIndex: () -> KlibIndex? = { ir?.let(KlibIndex::build) },
+) {
     val name: String = klib.manifest.uniqueName
     internal val declarations = HashMap<Fingerprint, Declaration>()
-    private val index by lazy { ir?.let(KlibIndex::build) }
+    private val index by lazy(loadIndex)
     private val sources = HashMap<IrFile, SourceFile>()
 
     fun linkerOptions(target: String): List<String> = klib.manifest.words("linkerOpts") + klib.manifest.words("linkerOpts.$target")

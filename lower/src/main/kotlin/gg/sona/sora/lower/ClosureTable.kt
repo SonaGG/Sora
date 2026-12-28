@@ -22,7 +22,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val signature = program.signature(method)
         val name = "convert:${type.name}"
         val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE))
-        val index = program.lowered(name, signature, method.scope, isSuspend = method.isSuspend) { thunks.convert(method, shape.own.single(), signature) }
+        val index = program.lowered(name, signature, method.scope, isSuspend = method.isSuspend, isShared = true) { thunks.convert(method, shape.own.single(), signature) }
         val closure = Closure(listOf(method), index, signature, shape, 1, emptyList(), listOf(method), Reflection(listOf(type), 1))
         program.classes.closure(name, type, listOf(type), closure)
     }

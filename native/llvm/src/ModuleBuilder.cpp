@@ -57,7 +57,9 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
         if (!reader_.failed()) declare(records_.back());
     }
     if (reader_.failed()) return nullptr;
-    for (uint32_t index = 0; index < globalCount; ++index) globals_[index]->setInitializer(initializer(globals[index]));
+    for (uint32_t index = 0; index < globalCount; ++index) {
+        if (!(globals[index].flags & kImportedData)) globals_[index]->setInitializer(initializer(globals[index]));
+    }
     for (uint32_t index = 0; index < functionCount; ++index) {
         if (!records_[index].blockStarts.empty()) FunctionBuilder(*this, records_[index], *functions_[index]).build();
     }
@@ -168,6 +170,7 @@ void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
     global->setAlignment(llvm::Align(record.alignment));
     if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
     placeInProgram(*global);
+    if (record.flags & kImportedData) global->setDSOLocal(true);
     globals_.push_back(global);
 }
 
@@ -186,7 +189,11 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
         if (record.flags & kManaged) function->setGC(kGcName);
     }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
-    if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
+    bool imported = record.blockStarts.empty() && record.flags & kManaged;
+    if (imported) function->setDSOLocal(true);
+    else if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
+    if (record.flags & kShared) function->addFnAttr(kSharedName);
+    if (record.flags & kBackward) function->addFnAttr(kBackwardName);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
     else {
         placeInProgram(*function);

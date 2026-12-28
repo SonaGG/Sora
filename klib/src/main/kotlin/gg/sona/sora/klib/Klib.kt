@@ -46,8 +46,12 @@ class Klib private constructor(val path: Path, private val storage: KlibStorage)
     }
 
     companion object {
-        fun open(path: Path): Klib {
-            val storage = if (Files.isDirectory(path)) DirectoryStorage(path) else ZipStorage(path)
+        fun open(path: Path): Klib = open(path, isDetached = false)
+
+        fun load(path: Path): Klib = open(path, isDetached = true)
+
+        private fun open(path: Path, isDetached: Boolean): Klib {
+            val storage = if (Files.isDirectory(path)) DirectoryStorage(path, isDetached) else ZipStorage(path, isDetached)
             try {
                 return Klib(path, storage)
             } catch (failure: Throwable) {
