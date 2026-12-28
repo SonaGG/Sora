@@ -43,4 +43,11 @@ fun comparesNumbers() {
 @Suppress("UNCHECKED_CAST")
 fun <T> forged(value: Any) = value as T
 
-fun castsGenerically() = println(forged<String>(Box(1)).length)
+fun compareLengths(first: String, second: String) = first.length - second.length
+
+fun castsGenerically() {
+    val unit: Any = forged<Unit>(Box(0))
+    check(unit === Unit)
+    check(listOf("three", "one").sortedWith(::compareLengths).first() == "one")
+    println(forged<String>(Box(1)).length)
+}

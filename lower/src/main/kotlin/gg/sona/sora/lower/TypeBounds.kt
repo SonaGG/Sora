@@ -28,7 +28,7 @@ internal class TypeBounds(private val resolver: Resolver) {
     }
 
     fun missing(actual: Bounds, expected: Bounds): List<Declaration> =
-        expected.types.filter { type -> type.name != ANY && actual.types.none { resolver.isSubclass(it, type) } }
+        expected.types.filter { type -> type.name !in UNCHECKED && actual.types.none { resolver.isSubclass(it, type) } }
 
     private fun ofParameter(symbol: SymbolReference, container: Declaration?): Bounds {
         if (container == null) return UNKNOWN
@@ -43,7 +43,7 @@ internal class TypeBounds(private val resolver: Resolver) {
     }
 
     companion object {
-        private const val ANY = "kotlin/Any"
+        private val UNCHECKED = setOf("kotlin/Any", "kotlin/Unit")
         val UNKNOWN = Bounds(emptyList(), acceptsNull = true)
     }
 }

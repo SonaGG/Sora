@@ -73,7 +73,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
         if (own == Representation.NOTHING || !flow.isReachable) return function.coerce(value, from, own)
         if (expected == Representation.UNIT) return Flow.NONE
         if (from != Representation.REFERENCE) return function.coerce(function.coerce(value, from, own), own, expected)
-        val isKept = expected == Representation.REFERENCE
+        val isKept = expected == Representation.REFERENCE && own != Representation.UNIT
         if (program.checksCasts) check(value, source(), bounds(node), isKept || !own.isPrimitive || own.isNullable)
         return if (isKept) value else function.coerce(function.coerce(value, from, own), own, expected)
     }

@@ -8,7 +8,7 @@ internal class Guards(private val program: ProgramLowering) {
         if (target === base) emptyList() else guards(target, target.parameters.drop(1), base, Barrier.of(base, program.resolver))
 
     fun of(closure: ClassInfo, base: Declaration): List<Guard> {
-        val function = closure.function ?: return emptyList()
+        val function = closure.function?.takeIf { it !== closure.closure?.method } ?: return emptyList()
         return guards(function, function.parameters.drop(checkNotNull(closure.closure).boundCount), base, null)
     }
 
