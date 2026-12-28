@@ -1,0 +1,35 @@
+twice
+greet: function greet, kotlin.String
+later: suspend function later, kotlin.Int
+local: function local, kotlin.Int
+<init>: constructor, references.Counter
+add: function add, kotlin.Int
+total: property total (Kotlin reflection is not available), kotlin.Int
+start: property start (Kotlin reflection is not available), kotlin.Int
+level: property level (Kotlin reflection is not available), kotlin.Int
+shown: function shown, kotlin.String
+same function: true true true
+same overload: true true true
+other overload: false false true
+bound equal: true true true
+bound different: false false true
+bound and unbound: false false true
+bound numbers: true true true
+bound strings: false false true
+constructor: true true true
+coerced to unit: true true true
+coerced and plain: false false true
+suspend conversion: false false true
+suspend: true true true
+property bound: true true true
+property and function: false false true
+lambdas: false false true
+1 2 true 2
+wrapped same: true true true
+wrapped other: false false true
+wrapped reference: true true true
+wrapper constructor: true true true
+true
+<1>
+4
+4

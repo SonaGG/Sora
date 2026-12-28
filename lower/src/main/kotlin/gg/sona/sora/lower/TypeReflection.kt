@@ -70,7 +70,7 @@ internal class TypeReflection(private val program: ProgramLowering) {
         )
     }
 
-    private fun instance(owner: Declaration, vararg values: Pair<String, Int?>): Int = objects.getOrPut(listOf(owner, *values)) {
+    fun instance(owner: Declaration, vararg values: Pair<String, Int?>): Int = objects.getOrPut(listOf(owner, *values)) {
         val shape = program.shapes.of(owner)
         val slots = shape.all.associateBy { it.declaration?.parent?.simpleName }
         val stored = values.mapNotNull { (name, value) -> value?.let { slots.getValue(name) to StaticValue(it.toLong()) } }

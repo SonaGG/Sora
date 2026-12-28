@@ -8,9 +8,9 @@ internal class ClosureTable(private val program: ProgramLowering) {
     private val conversions = HashMap<Declaration, ClassInfo>()
     private val instances = HashMap<ClassInfo, Int>()
 
-    fun of(scope: Scope, tree: IrTree, node: Int, method: Declaration, type: Declaration, boundCount: Int): ClassInfo {
+    fun of(scope: Scope, tree: IrTree, node: Int, method: Declaration, type: Declaration, boundCount: Int, reflection: Reflection?): ClassInfo {
         val function = scope.declare(tree, node)
-        return closures.getOrPut(function to method) { create(function, method, type, boundCount) }
+        return closures.getOrPut(function to method) { create(function, method, type, boundCount, reflection) }
     }
 
     fun instance(type: ClassInfo): Int = instances.getOrPut(type) {
@@ -23,22 +23,24 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val name = "convert:${type.name}"
         val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE))
         val index = program.lowered(name, signature, method.scope, isSuspend = method.isSuspend) { thunks.convert(method, shape.own.single(), signature) }
-        program.classes.closure(name, method, listOf(type), Closure(listOf(method), index, signature, shape, 0, emptyList(), listOf(method)))
+        program.classes.closure(name, method, listOf(type), Closure(listOf(method), index, signature, shape, 1, emptyList(), listOf(method), Reflection(listOf(type), 1)))
     }
 
-    private fun create(function: Declaration, method: Declaration, type: Declaration, boundCount: Int): ClassInfo {
+    private fun create(function: Declaration, method: Declaration, type: Declaration, boundCount: Int, reflection: Reflection?): ClassInfo {
         val name = "${function.source.packageName}.${function.uniqueName}"
         val parameters = program.types.ofParameters(function)
         val captures = program.captures.of(function)
         val fields = List(boundCount) { index -> function.tree[function.parameters[index], Slot.SYMBOL] as Any to parameters[index] } +
             captures.map { it.symbol as Any to it.representation }
-        val shape = ClassShape("closure:$name", null, fields)
+        val shape = ClassShape("closure:${reflection?.name ?: name}", null, fields)
         val signature = program.suspending(function, Signature(listOf(Representation.REFERENCE) + parameters.drop(boundCount), program.types.ofReturn(function)))
         val index = program.lowered("closure:$name", signature, function.scope, isSuspend = function.isSuspend) {
             lowerClosure(function, signature, shape, boundCount)
         }
         val plain = if (method.isSuspend && method.isSynthetic) program.resolver.functionNamed("kotlin/Function${method.regularParameterCount + 1}") else null
         val methods = listOf(method) + plain?.functions.orEmpty()
-        return program.classes.closure(name, function, listOfNotNull(type, plain), Closure(methods, index, signature, shape, boundCount, captures, fields.map { it.first }))
+        val callable = if (reflection == null) null else program.resolver.classNamed("kotlin.reflect", "KFunction")
+        val closure = Closure(methods, index, signature, shape, boundCount, captures, fields.map { it.first }, reflection)
+        return program.classes.closure(name, function, listOfNotNull(type, plain, callable), closure)
     }
 }

@@ -37,6 +37,12 @@ internal class Resolver(private val libraries: List<Library>) {
         throw UnresolvedSymbolException(source.name(symbol))
     }
 
+    fun identity(scope: Scope, symbol: SymbolReference): Any {
+        if (scope[symbol] != null) return scope.source to symbol
+        val signature = fingerprint(scope.source, symbol)
+        return if (hasher.isPublic) signature else scope.source.library to signature
+    }
+
     fun declared(scope: Scope, symbol: SymbolReference): Declaration? =
         scope[symbol] ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))
 

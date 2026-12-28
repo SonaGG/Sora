@@ -11,30 +11,38 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 internal class TypeTests(private val program: ProgramLowering) {
-    private val tests = LinkedHashMap<Declaration, Int>()
+    private val tests = LinkedHashMap<Any, TypeTest>()
 
-    fun test(type: Declaration): Int = tests.getOrPut(type) {
-        val flags = FunctionFlag.MANAGED.mask or FunctionFlag.ALWAYS_INLINE.mask
-        program.declare("is:${type.uniqueName}", Signature(listOf(Representation.REFERENCE), Representation.BOOLEAN), flags)
+    fun test(type: Declaration): Int = test(type, type.uniqueName, type.name == ANY) { program.classes.inheriting(type) }
+
+    fun test(closure: Closure): Int {
+        val identity = checkNotNull(closure.identity)
+        return test(identity, closure.shape.layout.name, matchesAll = false) { program.classes.instantiated.filter { it.closure?.identity == identity } }
     }
 
+    private fun test(key: Any, name: String, matchesAll: Boolean, matches: () -> List<ClassInfo>): Int = tests.getOrPut(key) {
+        val flags = FunctionFlag.MANAGED.mask or FunctionFlag.ALWAYS_INLINE.mask
+        val signature = Signature(listOf(Representation.REFERENCE), Representation.BOOLEAN)
+        TypeTest(program.declare("is:$name", signature, flags), name, matchesAll, matches)
+    }.function
+
     fun complete() {
-        for ((type, function) in tests) {
-            val matches = program.classes.instantiated.filter { it.supertypes.any { supertype -> program.resolver.isSubclass(supertype, type) } }
-            val builder = MirBuilder(program.module.functions[function])
+        for (test in tests.values) {
+            val builder = MirBuilder(program.module.functions[test.function])
             builder.startBlock()
-            builder.ret(emit(builder, type, matches))
+            builder.ret(emit(builder, test))
         }
     }
 
-    private fun emit(builder: MirBuilder, type: Declaration, matches: List<ClassInfo>): Int {
+    private fun emit(builder: MirBuilder, test: TypeTest): Int {
+        val matches = test.matches()
         if (matches.isEmpty()) return builder.const(MirType.I1, 0)
-        if (type.name == ANY) return builder.const(MirType.I1, 1)
+        if (test.matchesAll) return builder.const(MirType.I1, 1)
         val actual = builder.toPointer(builder.load(MirType.I32, builder.parameter(0), Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         if (matches.size == 1) return builder.compare(IntPredicate.EQ, actual, builder.globalAddress(matches.single().typeInfo))
         val id = builder.load(MirType.I32, actual, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask)
         val ranges = IdRanges.of(matches.map { it.id }.sorted())
-        if (ranges.size > MAXIMUM_RANGES) return lookUp(builder, id, type, matches)
+        if (ranges.size > MAXIMUM_RANGES) return lookUp(builder, id, test.name, matches)
         return ranges.map { contains(builder, id, it) }.reduce { left, right -> builder.binary(MirOp.OR, left, right) }
     }
 
@@ -43,12 +51,12 @@ internal class TypeTests(private val program: ProgramLowering) {
         return builder.compare(IntPredicate.ULE, distance, builder.const(MirType.I32, (range.last - range.first).toLong()))
     }
 
-    private fun lookUp(builder: MirBuilder, id: Int, type: Declaration, matches: List<ClassInfo>): Int {
+    private fun lookUp(builder: MirBuilder, id: Int, name: String, matches: List<ClassInfo>): Int {
         val words = IntArray(program.classes.instantiated.size / Int.SIZE_BITS + 1)
         for (match in matches) words[match.id / Int.SIZE_BITS] = words[match.id / Int.SIZE_BITS] or (1 shl match.id % Int.SIZE_BITS)
         val bytes = ByteBuffer.allocate(words.size * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         words.forEach(bytes::putInt)
-        val table = program.module.add(MirGlobal("subclasses:${type.name}", bytes.array(), Int.SIZE_BYTES, isConstant = true, isExported = false))
+        val table = program.module.add(MirGlobal("subclasses:$name", bytes.array(), Int.SIZE_BYTES, isConstant = true, isExported = false))
         val position = builder.binary(MirOp.LSHR, id, builder.const(MirType.I32, 5))
         val address = builder.index(builder.globalAddress(table), builder.convert(MirOp.ZEXT, position, MirType.I64), Int.SIZE_BYTES)
         val word = builder.load(MirType.I32, address, Int.SIZE_BYTES)

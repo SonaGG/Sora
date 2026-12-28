@@ -55,6 +55,9 @@ class CompilerTest {
     fun classes() = checkRecorded("classes")
 
     @Test
+    fun references() = checkRecorded("references")
+
+    @Test
     fun inheritance() = checkRecorded("inheritance")
 
     @Test

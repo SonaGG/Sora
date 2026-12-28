@@ -42,7 +42,7 @@ internal class Dispatch(private val program: ProgramLowering) {
             selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration, program.guards.of(type, selector.declaration))
             return
         }
-        program.annotationMember(type, selector)?.let {
+        program.synthetics.member(type, selector)?.let {
             selector.targets[type] = it
             return
         }
