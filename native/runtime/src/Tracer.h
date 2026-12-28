@@ -15,6 +15,8 @@ public:
     [[gnu::noinline]] void scan(Object* object);
     void run(uint32_t round);
     void abandonChunk();
+    size_t visitedRoots() const { return visitedRoots_; }
+    size_t scanned() const { return scanned_; }
 
 private:
     static constexpr size_t kBigSize = size_t{8} << 10;
@@ -37,6 +39,8 @@ private:
     uint8_t* open_;
     Chunk* holed_;
     size_t line_;
+    size_t visitedRoots_;
+    size_t scanned_;
     bool sawPinned_;
 };
 

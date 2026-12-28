@@ -8,6 +8,12 @@ void Tracing::abandonChunks() {
     for (uint32_t index = 0; index <= helpers_; ++index) tracers_[index].abandonChunk();
 }
 
+size_t Tracing::scannedObjects() const {
+    size_t count = 0;
+    for (uint32_t index = 0; index <= helpers_; ++index) count += tracers_[index].scanned();
+    return count;
+}
+
 void Tracing::share(const TraceRange& range) {
     if (queue_.share(range)) wakeHelpers();
 }

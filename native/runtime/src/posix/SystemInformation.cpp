@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -22,6 +23,16 @@ int64_t monotonicNanoseconds() { return nanoseconds(CLOCK_MONOTONIC); }
 int64_t systemNanoseconds() { return nanoseconds(CLOCK_REALTIME); }
 
 String* processorLimit() { return decodeText(getenv("KOTLIN_NATIVE_AVAILABLE_PROCESSORS")); }
+
+int64_t peakResidentBytes() {
+#ifdef __APPLE__
+    constexpr int64_t kUnit = 1;
+#else
+    constexpr int64_t kUnit = 1024;
+#endif
+    rusage usage;
+    return getrusage(RUSAGE_SELF, &usage) ? 0 : int64_t{usage.ru_maxrss} * kUnit;
+}
 
 int processorCount() { return static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN)); }
 

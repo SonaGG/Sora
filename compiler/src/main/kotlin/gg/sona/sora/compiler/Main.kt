@@ -10,14 +10,15 @@ object Main {
     fun main(arguments: Array<String>) {
         val (flags, values) = arguments.partition { it.startsWith("-") }
         if (values.size < 3) {
-            System.err.println("Usage: sora [-g] [-debug] [-target=<name>] <output> <package/main> <klib>...")
+            System.err.println("Usage: sora [-g] [-debug] [-stress] [-target=<name>] <output> <package/main> <klib>...")
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)
         val name = flags.firstOrNull { it.startsWith(TARGET) }?.removePrefix(TARGET) ?: Target.WINDOWS_X64.klibName
         val target = Target.entries.first { it.klibName == name }
         val level = if ("-debug" in flags) OptimizationLevel.DEBUG else OptimizationLevel.RELEASE
-        Compiler.fromSystemProperties().compile(klibs, values[1], Path.of(values[0]), target, level, debuggable = "-g" in flags)
+        val compiler = Compiler.fromSystemProperties()
+        compiler.compile(klibs, values[1], Path.of(values[0]), target, level, collectsAlways = "-stress" in flags, debuggable = "-g" in flags)
     }
 
     private const val TARGET = "-target="

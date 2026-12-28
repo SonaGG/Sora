@@ -11,6 +11,7 @@ void Marker::visitRoot(void* marker, uintptr_t* slot) { static_cast<Marker*>(mar
 void Marker::begin() {
     if (!workerCount_) startWorkers();
     isActive_ = true;
+    for (uint32_t index = 0; index < workerCount_; ++index) workers_[index].resetCount();
     sora_marking = true;
 }
 
@@ -47,8 +48,10 @@ bool Marker::finish() {
     mutex_.lock();
     auto isReady = idle_ == workerCount_ && added_.size() < kWakeSize && !shared_.size();
     if (isReady) {
+        isFinishing_ = true;
         takeBatch(workers_[0]);
         workers_[0].drain();
+        isFinishing_ = false;
         end();
     }
     mutex_.unlock();
@@ -67,6 +70,12 @@ void Marker::cancel() {
     isCancelled_ = false;
     end();
     mutex_.unlock();
+}
+
+size_t Marker::markedObjects() const {
+    size_t count = 0;
+    for (uint32_t index = 0; index < workerCount_; ++index) count += workers_[index].visitedCount();
+    return count;
 }
 
 void Marker::end() {
@@ -106,7 +115,7 @@ void Marker::takeBatch(MarkWorker& worker) {
 
 bool Marker::shouldContinue(MarkWorker& worker) {
     if (__atomic_load_n(&isCancelled_, __ATOMIC_RELAXED)) return false;
-    if (worker.pendingCount() >= kMinimumDonation && __atomic_load_n(&idle_, __ATOMIC_RELAXED)) donate(worker);
+    if (!isFinishing_ && worker.pendingCount() >= kMinimumDonation && __atomic_load_n(&idle_, __ATOMIC_RELAXED)) donate(worker);
     return true;
 }
 

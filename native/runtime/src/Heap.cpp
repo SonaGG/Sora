@@ -96,8 +96,13 @@ void Heap::remember(Object* object) {
 }
 
 void Heap::collect() {
+    Pause pause;
+    pause.requestTime = monotonicNanoseconds();
     if (!world.stop()) return;
+    pause.startTime = monotonicNanoseconds();
     collectStopped();
+    pause.endTime = monotonicNanoseconds();
+    log_.add(pause);
     world.resume();
 }
 
@@ -109,138 +114,31 @@ void Heap::collectFully() {
     }
 }
 
-template <typename Visit>
-void Heap::visitStatics(Visit visit) {
-    if (!&sora_static_objects) return;
-    for (uint32_t index = 0; index < sora_static_objects.count; ++index) {
-        visit(reinterpret_cast<Object*>(static_cast<uintptr_t>(sora_static_objects.addresses[index])));
-    }
-}
-
 void Heap::visitRoots() {
     auto& tracer = tracing_.leader();
+    auto& record = log_.current();
+    auto visitedBefore = tracer.visitedRoots();
     world.visitThreads([&](Thread& thread) {
         walkStack(stackMaps_, thread, Tracer::visitRoot, &tracer);
         if (thread.locals) thread.locals = tracer.forward(thread.locals);
+        record.threadLocals += full_ && thread.locals;
         for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(Tracer::visitRoot, &tracer);
     });
-    references_.visitStrong([&](Object* object) { return tracer.forward(object); });
-    if (full_) visitStatics([&](Object* object) { tracer.scan(object); });
-    else visitRemembered();
+    references_.visitStrong([&](Object* object) {
+        record.retainedReferences += full_;
+        return tracer.forward(object);
+    });
+    if (!full_) return visitRemembered();
+    record.stackReferences = static_cast<int64_t>(tracer.visitedRoots() - visitedBefore);
+    visitStaticObjects([&](Object* object) {
+        tracer.scan(object);
+        ++record.staticObjects;
+    });
 }
 
 void Heap::visitRemembered() {
     if (remembered_.size() >= kSharedListSize) tracing_.shareList(remembered_.entries(), remembered_.size());
     else remembered_.visit([this](Object* object) { tracing_.leader().scan(object); });
-}
-
-bool Heap::shouldCompact() const {
-    if (fullRequested_ || (stress_ && youngCollections_ % 8 == 7)) return true;
-    size_t used = old_.usedBytes();
-    return used > limit() && (marker_.isActive() || used < kConcurrentMinimum);
-}
-
-void Heap::collectStopped() {
-    full_ = shouldCompact();
-    if (full_) prepareFull();
-    if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
-    tracing_.begin();
-    if (full_) pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
-    visitRoots();
-    tracing_.run();
-    examine();
-    collectNursery();
-    ++youngCollections_;
-    if (full_) finishFull();
-    else advanceMarking();
-}
-
-void Heap::examine() {
-    references_.updateWeak([this](Object* object) { return survivor(object); });
-    for (auto* step : afterMarking_) {
-        if (step) step(*this);
-    }
-}
-
-void Heap::prepareFull() {
-    if (marker_.isActive()) {
-        marker_.cancel();
-        old_.cancelMarking();
-        markedWeak_.clear();
-    }
-    pins_.visit([this](Object* object) { old_.retain(object); });
-    old_.beginFullCollection();
-    tracing_.abandonChunks();
-}
-
-void Heap::finishFull() {
-    fullRequested_ = false;
-    old_.finishFullCollection();
-    resetThreshold();
-    ++fullCollections_;
-    __atomic_fetch_add(&compactions_, 1, __ATOMIC_RELAXED);
-}
-
-void Heap::resetThreshold() {
-    auto doubled = old_.usedBytes() * 2;
-    fullThreshold_ = doubled > kMinimumFullThreshold ? doubled : kMinimumFullThreshold;
-}
-
-void Heap::collectNursery() {
-    releasePins();
-    remembered_.clear();
-    size_t allocating = 0;
-    world.visitThreads([&](Thread& thread) {
-        allocating += thread.bufferEnd != nullptr;
-        thread.resetBuffers();
-    });
-    while (auto* object = retained_.pop()) remembered_.add(object);
-    if (stress_) nursery_.poison();
-    if (allocating) nursery_.resize(allocating);
-    nursery_.clear();
-    old_.trimPool();
-}
-
-void Heap::advanceMarking() {
-    if (marker_.isActive()) {
-        if (marker_.finish()) finishMarking();
-    } else if (old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 8 == 1)) {
-        startMarking();
-    }
-}
-
-void Heap::startMarking() {
-    old_.beginMarking();
-    tracing_.abandonChunks();
-    marker_.begin();
-    world.visitThreads([this](Thread& thread) {
-        walkStack(stackMaps_, thread, Marker::visitRoot, &marker_);
-        marker_.add(thread.locals);
-        for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(Marker::visitRoot, &marker_);
-    });
-    references_.visitStrong([this](Object* object) {
-        marker_.add(object);
-        return object;
-    });
-    visitStatics([this](Object* object) { marker_.addReferences(object); });
-    remembered_.visit([this](Object* object) { marker_.addReferences(object); });
-    pins_.visit([this](Object* object) {
-        if (isYoung(object)) marker_.addReferences(object);
-        else marker_.add(object);
-    });
-    marker_.start();
-}
-
-void Heap::finishMarking() {
-    sweeping_ = true;
-    while (auto* object = markedWeak_.pop()) weakReferences_.add(object);
-    examine();
-    sweeping_ = false;
-    remembered_.retain([this](Object* object) { return old_.isLive(object); });
-    old_.finishMarking();
-    resetThreshold();
-    ++fullCollections_;
-    if (old_.reservedBytes() > old_.usedBytes() * 4 + kMinimumFullThreshold) fullRequested_ = true;
 }
 
 uint32_t Heap::identityHash(Object* object) {

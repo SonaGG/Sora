@@ -1,5 +1,7 @@
 #include <windows.h>
 
+#include <psapi.h>
+
 #include "Platform.h"
 #include "String.h"
 
@@ -42,6 +44,11 @@ int processorCount() {
     DWORD_PTR system;
     if (!GetProcessAffinityMask(GetCurrentProcess(), &process, &system)) return 1;
     return __builtin_popcountll(process);
+}
+
+int64_t peakResidentBytes() {
+    PROCESS_MEMORY_COUNTERS counters;
+    return K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) ? static_cast<int64_t>(counters.PeakWorkingSetSize) : 0;
 }
 
 uint64_t threadIdentifier() { return GetCurrentThreadId(); }

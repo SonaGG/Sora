@@ -163,6 +163,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun marking() = check("marking", "[637500, 637500, 637500, 637500]", collections = NORMAL)
 
     @Test
+    fun statistics() = checkRecorded("statistics")
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test

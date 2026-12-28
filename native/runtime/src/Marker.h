@@ -16,6 +16,8 @@ public:
     void start() { wake(); }
     bool finish();
     void cancel();
+    size_t addedCount() const { return added_.size(); }
+    size_t markedObjects() const;
     bool shouldContinue(MarkWorker& worker);
 
 private:
@@ -43,6 +45,7 @@ private:
     uint32_t signal_;
     bool isActive_;
     bool isCancelled_;
+    bool isFinishing_;
 };
 
 }

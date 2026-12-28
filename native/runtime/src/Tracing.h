@@ -13,6 +13,7 @@ public:
     void begin() { queue_.begin(); }
     void run() { leader().run(queue_.round()); }
     void abandonChunks();
+    size_t scannedObjects() const;
     [[gnu::noinline]] void share(const TraceRange& range);
     void shareList(Object** objects, size_t count);
 

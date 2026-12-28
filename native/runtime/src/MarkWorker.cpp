@@ -38,6 +38,7 @@ void MarkWorker::visit(uint64_t entry) {
     auto slice = static_cast<uint32_t>(entry >> 32);
     auto* info = object->typeInfo();
     if (!slice) {
+        ++visited_;
         size_t size = object->size(info);
         space_->marks().markLines(object, size < Chunk::kUnit ? size : kObjectAlignment);
         for (uint32_t index = 0; index < info->referenceCount; ++index) visitReference(*object->field(info->referenceOffsets()[index]));

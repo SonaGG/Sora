@@ -2,6 +2,7 @@
 
 #include "ChunkSpace.h"
 #include "Cleaners.h"
+#include "CollectionLog.h"
 #include "Marker.h"
 #include "Nursery.h"
 #include "PinTable.h"
@@ -15,6 +16,8 @@ namespace sora {
 
 class Heap {
 public:
+    static constexpr size_t kReservation = size_t{8} << 30;
+
     void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
     void remember(Object* object);
@@ -39,7 +42,11 @@ public:
     enum Step { kWeakReferences, kCleaners, kSteps };
     void afterMarking(Step step, void (*action)(Heap&)) { __atomic_store_n(&afterMarking_[step], action, __ATOMIC_RELAXED); }
 
+    bool contains(const void* address) const {
+        return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
+    }
     void collectFully();
+    CollectionLog& log() { return log_; }
     size_t fullThreshold() const { return fullThreshold_; }
     void setFullThreshold(size_t bytes) { fullThreshold_ = bytes; }
     void setStress(bool enabled);
@@ -48,7 +55,6 @@ public:
     int64_t fullCollections() const { return fullCollections_; }
 
 private:
-    static constexpr size_t kReservation = size_t{8} << 30;
     static constexpr int kAttempts = 3;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
     static constexpr size_t kSharedListSize = 4096;
@@ -75,11 +81,6 @@ private:
     void resetThreshold();
     void visitRoots();
     void visitRemembered();
-    template <typename Visit>
-    void visitStatics(Visit visit);
-    bool contains(const void* address) const {
-        return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
-    }
 
     Mutex retainedMutex_;
     Mutex pinMutex_;
@@ -89,6 +90,7 @@ private:
     ObjectList retained_;
     Tracing tracing_;
     Marker marker_;
+    CollectionLog log_;
     ObjectList markedWeak_;
     PinTable pins_;
     Nursery nursery_;

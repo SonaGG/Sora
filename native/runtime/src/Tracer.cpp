@@ -20,8 +20,10 @@ constexpr size_t kInlineCopy = 256;
 
 }
 
-void Tracer::visitRoot(void* tracer, uintptr_t* slot) {
-    *slot = reinterpret_cast<uintptr_t>(static_cast<Tracer*>(tracer)->forward(reinterpret_cast<Object*>(*slot)));
+void Tracer::visitRoot(void* context, uintptr_t* slot) {
+    auto& tracer = *static_cast<Tracer*>(context);
+    ++tracer.visitedRoots_;
+    *slot = reinterpret_cast<uintptr_t>(tracer.forward(reinterpret_cast<Object*>(*slot)));
 }
 
 Object* Tracer::forward(Object* object) {
@@ -84,6 +86,7 @@ void Tracer::mark(Object* object) {
 
 void Tracer::scan(Object* object) {
     sawPinned_ = false;
+    ++scanned_;
     object->visitReferences([this](CompressedReference& reference) {
         if (reference) reference = compress(forward(decompress<Object>(reference)));
     });
@@ -167,6 +170,7 @@ void Tracer::abandonChunk() {
     holed_ = nullptr;
     line_ = 0;
     use(nullptr, nullptr);
+    scanned_ = 0;
 }
 
 }

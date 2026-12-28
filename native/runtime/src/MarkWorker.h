@@ -16,6 +16,8 @@ public:
     void clear();
     size_t pendingCount() const { return pending_.size(); }
     uint64_t takePending() { return pending_.pop(); }
+    size_t visitedCount() const { return visited_; }
+    void resetCount() { visited_ = 0; }
     Marker& marker() { return *marker_; }
 
 private:
@@ -34,6 +36,7 @@ private:
     ReservedList<uint64_t> pending_;
     uint64_t upcoming_[kLookahead];
     uint32_t position_;
+    size_t visited_;
 };
 
 }
