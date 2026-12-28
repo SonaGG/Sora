@@ -45,7 +45,7 @@ private:
     static constexpr int kAttempts = 3;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
     static constexpr size_t kSharedListSize = 4096;
-    static constexpr size_t kPinnedNurseryLimit = Nursery::kSize / 8;
+    static constexpr size_t kPinnedNurseryLimit = Nursery::kShare / 8;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
 
     uint8_t* allocateYoung(size_t size);

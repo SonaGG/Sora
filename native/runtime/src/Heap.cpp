@@ -14,10 +14,10 @@ Heap heap;
 void Heap::initialize() {
     if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
     auto* memory = static_cast<uint8_t*>(reserveLow(kReservation, kAddressLimit));
-    if (!memory || !commit(memory, Nursery::kSize)) fail("cannot reserve the heap");
+    if (!memory) fail("cannot reserve the heap");
     base_ = memory;
     nursery_.initialize(memory);
-    old_.initialize(memory + Nursery::kSize, kReservation - Nursery::kSize);
+    old_.initialize(memory + Nursery::kReservation, kReservation - Nursery::kReservation);
     remembered_.initialize();
     retained_.initialize();
     tracing_.initialize();
@@ -139,9 +139,15 @@ void Heap::collectStopped() {
     }
     releasePins();
     remembered_.clear();
-    world.visitThreads([](Thread& thread) { thread.resetBuffers(); });
+    size_t allocating = 0;
+    world.visitThreads([&](Thread& thread) {
+        allocating += thread.bufferEnd != nullptr;
+        thread.resetBuffers();
+    });
     while (auto* object = retained_.pop()) remembered_.add(object);
-    nursery_.clear(stress_);
+    if (stress_) nursery_.poison();
+    if (allocating) nursery_.resize(allocating);
+    nursery_.clear();
     ++youngCollections_;
     if (!full_) return;
     fullRequested_ = false;
