@@ -7,7 +7,7 @@ namespace sora {
 namespace {
 
 constexpr uint16_t kStackPointer = 7;
-constexpr uint32_t kMaxPairs = 512;
+constexpr uint32_t kMaxReferences = 512;
 constexpr uint8_t kNativeRegister[] = {0, 2, 1, 3, 6, 7, 5, 4, 8, 9, 10, 11, 12, 13, 14, 15};
 
 struct Frame {
@@ -20,8 +20,8 @@ struct Frame {
         return reinterpret_cast<uintptr_t*>(slot);
     }
 
-    uintptr_t* slot(const StackLocation& location) const {
-        if (location.kind == StackLocation::kRegister) return registerSlot(location.dwarfRegister);
+    uintptr_t* slot(const StackSlot& location) const {
+        if (location.isRegister) return registerSlot(location.dwarfRegister);
         auto base = location.dwarfRegister == kStackPointer ? context.Rsp : *registerSlot(location.dwarfRegister);
         return reinterpret_cast<uintptr_t*>(base + location.offset);
     }
@@ -42,27 +42,28 @@ bool unwind(Frame& frame) {
     return frame.context.Rip != 0;
 }
 
-void visitFrame(const Frame& frame, StackRecord record, RootVisitor visit, void* context) {
-    uintptr_t* derived[kMaxPairs];
-    uintptr_t* bases[kMaxPairs];
-    intptr_t distances[kMaxPairs];
-    uint32_t derivedCount = 0;
-    for (uint32_t index = 0; index + 1 < record.count; index += 2) {
-        auto& base = record.locations[index];
-        auto& value = record.locations[index + 1];
-        if (!base.holdsReference() || !value.holdsReference()) continue;
-        auto* baseSlot = frame.slot(base);
-        auto* valueSlot = frame.slot(value);
-        if (baseSlot == valueSlot) continue;
-        if (derivedCount == kMaxPairs) fail("too many derived references in one frame");
-        derived[derivedCount] = valueSlot;
-        bases[derivedCount] = baseSlot;
-        distances[derivedCount++] = static_cast<intptr_t>(*valueSlot - *baseSlot);
+void visitFrame(const Frame& frame, const uint8_t* map, RootVisitor visit, void* context) {
+    StackMapReader reader(map);
+    auto header = reader.next();
+    auto baseCount = static_cast<uint32_t>(header >> 1);
+    if (!(header & 1)) {
+        while (baseCount--) visit(context, frame.slot(reader.slot()));
+        return;
     }
-    for (uint32_t index = 0; index < record.count; index += 2) {
-        if (record.locations[index].holdsReference()) visit(context, frame.slot(record.locations[index]));
+    uintptr_t* bases[kMaxReferences];
+    uintptr_t* derived[kMaxReferences];
+    uint32_t origins[kMaxReferences];
+    if (baseCount > kMaxReferences) fail("too many references in one frame");
+    for (uint32_t index = 0; index < baseCount; ++index) bases[index] = frame.slot(reader.slot());
+    auto derivedCount = static_cast<uint32_t>(reader.next());
+    if (derivedCount > kMaxReferences) fail("too many derived references in one frame");
+    for (uint32_t index = 0; index < derivedCount; ++index) {
+        derived[index] = frame.slot(reader.slot());
+        origins[index] = static_cast<uint32_t>(reader.next());
+        *derived[index] -= *bases[origins[index]];
     }
-    for (uint32_t index = 0; index < derivedCount; ++index) *derived[index] = *bases[index] + distances[index];
+    for (uint32_t index = 0; index < baseCount; ++index) visit(context, bases[index]);
+    for (uint32_t index = 0; index < derivedCount; ++index) *derived[index] += *bases[origins[index]];
 }
 
 }
@@ -71,8 +72,7 @@ void walkStack(const StackMapTable& table, RootVisitor visit, void* context) {
     Frame frame{};
     RtlCaptureContext(&frame.context);
     while (unwind(frame)) {
-        auto record = table.find(frame.context.Rip);
-        if (record.count) visitFrame(frame, record, visit, context);
+        if (auto* map = table.find(frame.context.Rip)) visitFrame(frame, map, visit, context);
     }
 }
 

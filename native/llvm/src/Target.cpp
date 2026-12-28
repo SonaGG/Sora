@@ -50,7 +50,6 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target) return nullptr;
         llvm::TargetOptions settings;
-        settings.FunctionSections = true;
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;

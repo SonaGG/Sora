@@ -6,22 +6,12 @@ namespace sora {
 
 namespace {
 
-constexpr uint32_t kStatepointConstants = 3;
-constexpr size_t kRecordHeaderSize = 16;
+constexpr uint16_t kStackPointer = 7;
 
-struct SectionHeader {
-    uint8_t version;
-    uint8_t reserved0;
-    uint16_t reserved1;
-    uint32_t functionCount;
-    uint32_t constantCount;
+struct ObjectHeader {
     uint32_t recordCount;
-};
-
-struct FunctionEntry {
-    uint64_t address;
-    uint64_t stackSize;
-    uint64_t recordCount;
+    uint32_t functionCount;
+    uint32_t mapSize;
 };
 
 template <typename T>
@@ -31,66 +21,78 @@ T read(const uint8_t* address) {
     return value;
 }
 
-const uint8_t* align8(const uint8_t* address) {
-    return reinterpret_cast<const uint8_t*>((reinterpret_cast<uintptr_t>(address) + 7) & ~uintptr_t{7});
-}
-
-const uint8_t* nextRecord(const uint8_t* record) {
-    auto locationCount = read<uint16_t>(record + 14);
-    auto* tail = align8(record + kRecordHeaderSize + locationCount * sizeof(StackLocation));
-    auto liveOutCount = read<uint16_t>(tail + 2);
-    return align8(tail + 4 + liveOutCount * 4u);
-}
-
-}
-
 template <typename Visit>
-void StackMapTable::visitRecords(ByteRange section, Visit visit) {
-    auto* cursor = align8(section.begin);
-    while (cursor + sizeof(SectionHeader) <= section.end) {
-        auto header = read<SectionHeader>(cursor);
-        if (header.version != 3) return;
-        auto* functions = cursor + sizeof(SectionHeader);
-        auto* record = functions + header.functionCount * sizeof(FunctionEntry) + header.constantCount * sizeof(uint64_t);
-        for (uint32_t index = 0; index < header.functionCount; ++index) {
-            auto function = read<FunctionEntry>(functions + index * sizeof(FunctionEntry));
-            for (uint64_t item = 0; item < function.recordCount; ++item) {
-                visit(static_cast<uintptr_t>(function.address) + read<uint32_t>(record + 8), record);
-                record = nextRecord(record);
-            }
+const uint8_t* visitRecords(const uint8_t* object, const ObjectHeader& header, Visit visit) {
+    auto* maps = object + sizeof(ObjectHeader);
+    auto* cursor = maps + header.mapSize;
+    for (uint32_t function = 0; function < header.functionCount; ++function) {
+        auto address = reinterpret_cast<uintptr_t>(cursor) + static_cast<intptr_t>(read<int32_t>(cursor));
+        StackMapReader reader(cursor + sizeof(int32_t));
+        for (auto count = reader.next(); count; --count) {
+            address += reader.next();
+            visit(address, maps + reader.next());
         }
-        cursor = record;
+        cursor = reader.cursor();
     }
+    return cursor;
+}
+
+const uint8_t* align4(const uint8_t* address) {
+    return reinterpret_cast<const uint8_t*>((reinterpret_cast<uintptr_t>(address) + 3) & ~uintptr_t{3});
+}
+
+}
+
+StackSlot StackMapReader::slot() {
+    auto code = next();
+    if (!(code & 1)) return {static_cast<int32_t>(code >> 1) * 8, kStackPointer, false};
+    auto dwarfRegister = static_cast<uint16_t>(code >> 2);
+    if (code & 2) return {0, dwarfRegister, true};
+    return {static_cast<int32_t>(nextSigned()), dwarfRegister, false};
+}
+
+int64_t StackMapReader::nextSigned() {
+    uint64_t value = 0;
+    unsigned shift = 0;
+    uint8_t byte;
+    do {
+        byte = *cursor_++;
+        value |= static_cast<uint64_t>(byte & 0x7F) << shift;
+        shift += 7;
+    } while (byte & 0x80);
+    if (shift < 64 && byte & 0x40) value |= ~uint64_t{0} << shift;
+    return static_cast<int64_t>(value);
 }
 
 void StackMapTable::load(ByteRange section) {
-    if (!section.begin) return;
     size_t count = 0;
-    visitRecords(section, [&](uintptr_t, const uint8_t*) { ++count; });
+    for (auto* cursor = section.begin; cursor + sizeof(ObjectHeader) <= section.end;) {
+        auto header = read<ObjectHeader>(cursor);
+        count += header.recordCount;
+        cursor = align4(visitRecords(cursor, header, [](uintptr_t, const uint8_t*) {}));
+    }
     size_t capacity = 16;
     while (capacity < count * 2) capacity *= 2;
     entries_ = static_cast<Entry*>(reserveLow(capacity * sizeof(Entry), kAddressLimit));
     if (!entries_ || !commit(entries_, capacity * sizeof(Entry))) fail("cannot allocate the stack map table");
     mask_ = capacity - 1;
-    visitRecords(section, [&](uintptr_t address, const uint8_t* record) { insert(address, record); });
+    for (auto* cursor = section.begin; cursor + sizeof(ObjectHeader) <= section.end;) {
+        auto header = read<ObjectHeader>(cursor);
+        cursor = align4(visitRecords(cursor, header, [&](uintptr_t address, const uint8_t* map) { insert(address, map); }));
+    }
 }
 
-void StackMapTable::insert(uintptr_t address, const uint8_t* record) {
+void StackMapTable::insert(uintptr_t address, const uint8_t* map) {
     size_t slot = hash(address) & mask_;
     while (entries_[slot].address) slot = (slot + 1) & mask_;
-    entries_[slot] = {address, record};
+    entries_[slot] = {static_cast<uint32_t>(address), static_cast<uint32_t>(reinterpret_cast<uintptr_t>(map))};
 }
 
-StackRecord StackMapTable::find(uintptr_t returnAddress) const {
-    if (!entries_) return {nullptr, 0};
+const uint8_t* StackMapTable::find(uintptr_t returnAddress) const {
     for (size_t slot = hash(returnAddress) & mask_; entries_[slot].address; slot = (slot + 1) & mask_) {
-        if (entries_[slot].address != returnAddress) continue;
-        auto* record = entries_[slot].record;
-        auto* locations = reinterpret_cast<const StackLocation*>(record + kRecordHeaderSize);
-        auto skipped = kStatepointConstants + static_cast<uint32_t>(locations[2].offset);
-        return {locations + skipped, read<uint16_t>(record + 14) - skipped};
+        if (entries_[slot].address == returnAddress) return reinterpret_cast<const uint8_t*>(uintptr_t{entries_[slot].map});
     }
-    return {nullptr, 0};
+    return nullptr;
 }
 
 }

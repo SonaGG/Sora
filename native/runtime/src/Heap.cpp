@@ -23,7 +23,6 @@ void Heap::initialize() {
     holes_.initialize();
     references_.initialize();
     fullThreshold_ = kMinimumFullThreshold;
-    stackMaps_.load(stackMapSection());
     resetNursery();
 }
 
@@ -144,6 +143,7 @@ void Heap::collect() {
         pins_.visit([this](Object* object) { old_.retain(object); });
         old_.beginFullCollection();
     }
+    if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
     walkStack(stackMaps_, visitRoot, this);
     for (auto* scope = sora_thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
     references_.visitStrong([this](Object* object) { return forward(object); });

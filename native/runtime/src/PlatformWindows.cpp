@@ -67,7 +67,7 @@ ByteRange stackMapSection() {
     auto* headers = imageHeaders();
     auto* section = IMAGE_FIRST_SECTION(headers);
     for (WORD index = 0; index < headers->FileHeader.NumberOfSections; ++index, ++section) {
-        if (startsWith(section->Name, ".llvm_st")) {
+        if (startsWith(section->Name, ".gcmaps")) {
             auto* begin = base + section->VirtualAddress;
             return {begin, begin + section->Misc.VirtualSize};
         }

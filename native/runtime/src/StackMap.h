@@ -7,41 +7,50 @@
 
 namespace sora {
 
-struct StackLocation {
-    enum Kind : uint8_t { kRegister = 1, kDirect = 2, kIndirect = 3, kConstant = 4, kConstantIndex = 5 };
-
-    uint8_t kind;
-    uint8_t reserved0;
-    uint16_t size;
-    uint16_t dwarfRegister;
-    uint16_t reserved1;
+struct StackSlot {
     int32_t offset;
-
-    bool holdsReference() const { return kind == kRegister || kind == kIndirect; }
+    uint16_t dwarfRegister;
+    bool isRegister;
 };
 
-static_assert(sizeof(StackLocation) == 12);
+class StackMapReader {
+public:
+    explicit StackMapReader(const uint8_t* cursor) : cursor_(cursor) {}
 
-struct StackRecord {
-    const StackLocation* locations;
-    uint32_t count;
+    uint64_t next() {
+        uint64_t value = *cursor_++;
+        if (value < 0x80) return value;
+        value &= 0x7F;
+        for (unsigned shift = 7;; shift += 7) {
+            uint64_t byte = *cursor_++;
+            value |= (byte & 0x7F) << shift;
+            if (byte < 0x80) return value;
+        }
+    }
+
+    StackSlot slot();
+    const uint8_t* cursor() const { return cursor_; }
+
+private:
+    int64_t nextSigned();
+
+    const uint8_t* cursor_;
 };
 
 class StackMapTable {
 public:
     void load(ByteRange section);
-    StackRecord find(uintptr_t returnAddress) const;
+    const uint8_t* find(uintptr_t returnAddress) const;
+    bool isLoaded() const { return entries_; }
 
 private:
     struct Entry {
-        uintptr_t address;
-        const uint8_t* record;
+        uint32_t address;
+        uint32_t map;
     };
 
-    template <typename Visit>
-    static void visitRecords(ByteRange section, Visit visit);
-    void insert(uintptr_t address, const uint8_t* record);
-    static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 20); }
+    void insert(uintptr_t address, const uint8_t* map);
+    static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 32); }
 
     Entry* entries_;
     size_t mask_;
