@@ -28,6 +28,7 @@ void Heap::setStress(bool enabled) {
 }
 
 void Heap::resetNursery() {
+    if (stress_) __builtin_memset(nursery_, kPoison, static_cast<size_t>(cursor_ - nursery_));
     cursor_ = nursery_;
     sora_thread.top = sora_thread.limit = nursery_;
 }

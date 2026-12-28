@@ -6,8 +6,9 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
+import gg.sona.sora.mir.MirType
 
-class ProgramLowering(private val libraries: List<Library>) {
+class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val resolver = Resolver(libraries)
@@ -28,6 +29,7 @@ class ProgramLowering(private val libraries: List<Library>) {
         val start = module.add(MirFunction("sora_main", Representation.UNIT.type, emptyList(), MANAGED or FunctionFlag.EXPORTED.mask))
         val builder = MirBuilder(module.functions[start])
         builder.startBlock()
+        if (collectsAlways) builder.call(runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         builder.call(function(main), signature.result.type)
         builder.ret()
         while (pending.isNotEmpty()) pending.removeFirst()()

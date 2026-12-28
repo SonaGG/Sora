@@ -74,15 +74,17 @@ class CompilerTest {
 
     private fun check(name: String, vararg lines: String) {
         for (level in OptimizationLevel.entries) {
-            val (code, output) = run(compile("$name/main", level))
-            assertEquals(0, code, "$level: $output")
-            assertEquals(lines.joinToString("") { "$it\r\n" }, output, "$level")
+            for (collectsAlways in listOf(false, true)) {
+                val (code, output) = run(compile("$name/main", level, collectsAlways))
+                assertEquals(0, code, "$level, $collectsAlways: $output")
+                assertEquals(lines.joinToString("") { "$it\r\n" }, output, "$level, $collectsAlways")
+            }
         }
     }
 
-    private fun compile(entry: String, level: OptimizationLevel): Path {
+    private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false): Path {
         val executable = directory.resolve("${entry.replace('/', '-')}-$level.exe")
-        compiler.compile(klibs, entry, executable, level)
+        compiler.compile(klibs, entry, executable, level, collectsAlways)
         return executable
     }
 

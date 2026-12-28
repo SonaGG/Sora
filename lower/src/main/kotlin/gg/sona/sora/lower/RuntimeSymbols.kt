@@ -17,6 +17,9 @@ class RuntimeSymbols(module: MirModule) {
             FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.NO_SAFEPOINT.mask,
         ),
     )
+    val setStress by lazy {
+        module.add(MirFunction("sora_set_stress", MirType.VOID, listOf(MirType.I1), FunctionFlag.NO_SAFEPOINT.mask))
+    }
     val divideByZero = module.add(
         MirFunction(
             "sora_divide_by_zero",

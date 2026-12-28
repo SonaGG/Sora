@@ -18,6 +18,7 @@ public:
 private:
     static constexpr size_t kReservation = size_t{8} << 30;
     static constexpr size_t kNurserySize = size_t{4} << 20;
+    static constexpr int kPoison = 0xDB;
     static constexpr size_t kLocalBufferSize = size_t{32} << 10;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
