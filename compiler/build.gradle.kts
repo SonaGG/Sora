@@ -11,8 +11,8 @@ val runtime = configurations.dependencyScope("runtime")
 val runtimePath = configurations.resolvable("runtimePath") { extendsFrom(runtime.get()) }
 
 dependencies {
-    implementation(project(":lower"))
-    implementation(project(":link"))
+    api(project(":lower"))
+    api(project(":link"))
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }

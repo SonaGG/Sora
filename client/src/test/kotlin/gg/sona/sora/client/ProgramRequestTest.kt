@@ -1,0 +1,35 @@
+package gg.sona.sora.client
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class ProgramRequestTest {
+    private val program = listOf("-target", "mingw_x64", "-produce", "program", "-output", "app.exe")
+
+    @Test
+    fun takesProgramsForSupportedTargets() {
+        assertNotNull(ProgramRequest.of(program + "-Xinclude=main.klib"))
+        assertNull(ProgramRequest.of(listOf("-target", "ios_arm64", "-produce", "program", "-Xinclude=main.klib")))
+        assertNull(ProgramRequest.of(listOf("-target", "mingw_x64", "-produce", "library", "main.kt")))
+    }
+
+    @Test
+    fun leavesNativeLinkingToTheStockCompiler() {
+        assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-linker-options", "-lcurl")))
+    }
+
+    @Test
+    fun splitsSourceCompilationIntoLibraryAndProgram() {
+        val request = assertNotNull(ProgramRequest.of(program + listOf("main.kt", "-library", "a.klib", "-opt", "-entry", "main")))
+        val library = File("temporary.klib")
+        assertContentEquals(
+            arrayOf("-target", "mingw_x64", "main.kt", "-library", "a.klib", "-produce", "library", "-output", "temporary.klib"),
+            request.libraryArguments(library),
+        )
+        assertEquals(program + listOf("-library", "a.klib", "-opt", "-entry", "main", "-Xinclude=temporary.klib"), request.programArguments(library))
+    }
+}

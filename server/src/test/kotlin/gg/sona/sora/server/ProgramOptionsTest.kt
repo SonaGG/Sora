@@ -1,0 +1,31 @@
+package gg.sona.sora.server
+
+import gg.sona.sora.codegen.OptimizationLevel
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ProgramOptionsTest {
+    private val directory = Path.of("project").toAbsolutePath()
+
+    @Test
+    fun readsTheArgumentsOfTheGradlePlugin() {
+        val options = ProgramOptions.parse(
+            directory,
+            listOf("-Xinclude=main", "-library", "first", "-l", "second", "-entry", "sample.app.main", "-opt", "-output", "app", "-produce", "program"),
+        )
+        assertEquals(listOf("main", "first", "second").map(directory::resolve), options.klibs)
+        assertEquals("sample.app/main", options.entry)
+        assertEquals(directory.resolve("app.exe"), options.output)
+        assertEquals(OptimizationLevel.RELEASE, options.level)
+    }
+
+    @Test
+    fun usesTheDefaultsOfTheStockCompiler() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
+        assertEquals("/main", options.entry)
+        assertEquals(directory.resolve("program.exe"), options.output)
+        assertEquals(OptimizationLevel.DEBUG, options.level)
+        assertEquals(listOf("-Xbinary=gc=noop"), options.ignored)
+    }
+}
