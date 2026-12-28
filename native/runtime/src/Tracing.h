@@ -12,7 +12,7 @@ public:
     Tracer& leader() { return tracers_[0]; }
     void begin(bool isFull);
     void run();
-    void share(const TraceRange& range);
+    [[gnu::noinline]] void share(const TraceRange& range);
     void shareList(Object** objects, size_t count);
 
 private:

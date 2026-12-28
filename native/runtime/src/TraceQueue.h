@@ -13,7 +13,7 @@ public:
     uint32_t round() const { return round_; }
     bool isShared() const { return isShared_; }
     size_t shareSize() const { return __atomic_load_n(&shareSize_, __ATOMIC_RELAXED); }
-    void push(const TraceRange& range);
+    [[gnu::noinline]] void push(const TraceRange& range);
     bool share(const TraceRange& range);
     bool join(uint32_t& round);
     bool take(TraceRange& range, uint32_t round);

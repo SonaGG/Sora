@@ -69,6 +69,7 @@ internal class AtomicLowering(
         values: IntArray,
         node: Int,
     ): Int {
+        if (representation.isReference && operation.exchanges) heap.remember(holder)
         val result = when (operation) {
             AtomicOperation.GET -> heap.load(address, representation, aliasGroup, isVolatile = true)
             AtomicOperation.SET -> {
@@ -76,15 +77,14 @@ internal class AtomicLowering(
                 return Flow.NONE
             }
             AtomicOperation.GET_AND_ADD -> builder.atomicAdd(address, values[0])
-            AtomicOperation.GET_AND_SET -> decode(builder.atomicExchange(address, encode(values[0], representation)), holder, representation)
+            AtomicOperation.GET_AND_SET -> decode(builder.atomicExchange(address, encode(values[0], representation)), representation)
             AtomicOperation.COMPARE_AND_SET, AtomicOperation.COMPARE_AND_EXCHANGE -> {
                 val expected = encode(values[0], representation)
                 val previous = builder.compareExchange(address, expected, encode(values[1], representation))
                 if (operation == AtomicOperation.COMPARE_AND_EXCHANGE) {
-                    decode(previous, holder, representation)
+                    decode(previous, representation)
                 } else {
                     val succeeded = builder.compare(IntPredicate.EQ, previous, expected)
-                    if (representation.isReference) heap.remember(holder)
                     return function.coerce(succeeded, Representation.BOOLEAN, function.representation(node))
                 }
             }
@@ -100,8 +100,8 @@ internal class AtomicLowering(
         else -> value
     }
 
-    private fun decode(value: Int, holder: Int, representation: Representation): Int = when (representation.kind) {
-        ValueKind.REFERENCE -> builder.decode(value).also { heap.remember(holder) }
+    private fun decode(value: Int, representation: Representation): Int = when (representation.kind) {
+        ValueKind.REFERENCE -> builder.decode(value)
         ValueKind.BOOLEAN -> builder.convert(MirOp.TRUNC, value, MirType.I1)
         ValueKind.FLOAT, ValueKind.DOUBLE -> builder.convert(MirOp.BITCAST, value, representation.type)
         else -> value

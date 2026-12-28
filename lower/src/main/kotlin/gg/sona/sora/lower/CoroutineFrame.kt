@@ -22,9 +22,10 @@ internal class CoroutineFrame(
     }
 
     fun save(builder: MirBuilder, heap: HeapEmitter, frame: Int, suspension: Suspension, value: (Int) -> Int) {
-        val storesReferences = fill(builder, heap, frame, suspension, value)
-        for (stale in analysis.staleSlots(suspension)) initialize(builder, heap, frame, shape.slot(stale), builder.nullRef())
-        if (storesReferences) heap.remember(frame)
+        val stale = analysis.staleSlots(suspension).map(shape::slot)
+        if (stale.isNotEmpty() || filled(suspension).any { it.second.representation.isReference }) heap.remember(frame)
+        fill(builder, heap, frame, suspension, value)
+        for (slot in stale) initialize(builder, heap, frame, slot, builder.nullRef())
     }
 
     fun store(builder: MirBuilder, heap: HeapEmitter, frame: Int, value: Int, stored: Int) {
@@ -38,17 +39,13 @@ internal class CoroutineFrame(
 
     fun loadCompletion(builder: MirBuilder, heap: HeapEmitter, frame: Int): Int = load(builder, heap, frame, completion)
 
-    private fun fill(builder: MirBuilder, heap: HeapEmitter, frame: Int, suspension: Suspension, value: (Int) -> Int): Boolean {
-        var storesReferences = false
+    private fun fill(builder: MirBuilder, heap: HeapEmitter, frame: Int, suspension: Suspension, value: (Int) -> Int) {
         label?.let { initialize(builder, heap, frame, it, builder.const(MirType.I32, suspension.label.toLong())) }
-        for (spilled in analysis.spilledAt(suspension)) {
-            if (!analysis.isDefinedBefore(spilled, suspension)) continue
-            val slot = shape.slot(analysis.slot(spilled))
-            initialize(builder, heap, frame, slot, value(spilled))
-            storesReferences = storesReferences || slot.representation.isReference
-        }
-        return storesReferences
+        for ((spilled, slot) in filled(suspension)) initialize(builder, heap, frame, slot, value(spilled))
     }
+
+    private fun filled(suspension: Suspension): List<Pair<Int, FieldSlot>> =
+        analysis.spilledAt(suspension).filter { analysis.isDefinedBefore(it, suspension) }.map { it to shape.slot(analysis.slot(it)) }
 
     private fun initialize(builder: MirBuilder, heap: HeapEmitter, frame: Int, slot: FieldSlot, value: Int) =
         heap.initialize(builder.offset(frame, slot.offset), slot.representation, value, slot.aliasGroup)

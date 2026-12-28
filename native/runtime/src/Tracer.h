@@ -12,20 +12,18 @@ public:
     static void visitRoot(void* tracer, uintptr_t* slot);
 
     Object* forward(Object* object);
-    void scan(Object* object);
+    [[gnu::noinline]] void scan(Object* object);
     void run(uint32_t round);
     void close();
     void abandonChunk() { chunk_ = nullptr; }
 
 private:
-    static constexpr size_t kPrefetchDistance = 256;
-
-    Object* evacuate(Object* object);
-    void mark(Object* object);
+    [[gnu::noinline]] Object* evacuate(Object* object);
+    [[gnu::noinline]] void mark(Object* object);
     void drain();
     void scan(const TraceRange& range);
-    void share();
-    void replaceChunk();
+    [[gnu::always_inline]] void share();
+    [[gnu::noinline]] void replaceChunk();
     TraceRange takeOpen();
 
     uint8_t* top_;
