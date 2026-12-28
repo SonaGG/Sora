@@ -11,8 +11,8 @@ namespace sora {
 
 namespace {
 
-llvm::CodeGenOptLevel codegenLevel(uint32_t level) {
-    if (level == 0) return llvm::CodeGenOptLevel::None;
+llvm::CodeGenOptLevel codegenLevel(uint32_t level, const llvm::Triple& triple) {
+    if (level == 0) return triple.isOSBinFormatELF() ? llvm::CodeGenOptLevel::Less : llvm::CodeGenOptLevel::None;
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
 }
 
@@ -58,7 +58,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
-                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel)));
+                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, triple)));
     }
     return machine.get();
 }
