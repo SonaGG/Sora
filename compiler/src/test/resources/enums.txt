@@ -11,3 +11,9 @@ Invalid enum value name: UP
 false
 9
 EARTH
+tower
+hill
+signal 1
+signal 2
+signals
+2
