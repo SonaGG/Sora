@@ -24,17 +24,23 @@ abstract class ProgramLinker internal constructor(
     ) {
         val inputs = ArrayList<Path>()
         try {
-            objects.forEach { inputs.add(temporary(".o", ByteBuffer.wrap(it))) }
+            val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
+            inputs.add(program)
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
             inputs.plusElement(runtimeDirectory.resolve(target.directory).resolve(RUNTIME)).let {
-                codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols))
+                codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols, objects.size))
             }
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
     }
 
-    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean): List<String>
+    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String>
+
+    protected fun MutableList<String>.addInputs(inputs: List<Path>, objectCount: Int) {
+        if (objectCount == 1) add(inputs.first().toString()) else addAll(listOf("--whole-archive", inputs.first().toString(), "--no-whole-archive"))
+        inputs.drop(1).mapTo(this, Path::toString)
+    }
 
     private fun temporary(extension: String, contents: ByteBuffer): Path {
         val file = Files.createTempFile("sora", extension)

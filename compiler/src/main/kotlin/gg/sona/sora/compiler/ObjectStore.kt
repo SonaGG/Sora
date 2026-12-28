@@ -1,0 +1,102 @@
+package gg.sona.sora.compiler
+
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
+
+internal class ObjectStore(private val directory: Path, private val limit: Long?) {
+    private val writtenSinceTrim = AtomicLong(TRIM_INTERVAL)
+
+    fun read(key: String): ByteArray? {
+        val file = file(key)
+        val stored = try {
+            Files.readAllBytes(file)
+        } catch (_: IOException) {
+            return null
+        }
+        val content = if (stored.size < CHECKSUM_SIZE) null else stored.copyOfRange(CHECKSUM_SIZE, stored.size)
+        if (content == null || !MessageDigest.isEqual(checksum(key, content), stored.copyOf(CHECKSUM_SIZE))) {
+            attempt { Files.deleteIfExists(file) }
+            return null
+        }
+        attempt { Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis())) }
+        return content
+    }
+
+    fun write(key: String, content: ByteArray) = attempt {
+        val file = file(key)
+        Files.createDirectories(file.parent)
+        val temporary = Files.createTempFile(file.parent, "", TEMPORARY)
+        try {
+            Files.newOutputStream(temporary).use {
+                it.write(checksum(key, content))
+                it.write(content)
+            }
+            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            writtenSinceTrim.addAndGet(content.size.toLong())
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
+
+    fun trim() {
+        if (writtenSinceTrim.get() < TRIM_INTERVAL) return
+        writtenSinceTrim.set(0)
+        attempt {
+            if (!Files.isDirectory(directory)) return@attempt
+            val entries = Files.walk(directory).use { files -> files.toList() }.mapNotNull(::entry).sortedBy { it.second.lastModifiedTime() }
+            removeAbandoned(entries)
+            var excess = entries.sumOf { it.second.size() } - (limit ?: defaultLimit())
+            for ((file, attributes) in entries) {
+                if (excess <= 0) break
+                attempt { Files.deleteIfExists(file) }
+                excess -= attributes.size()
+            }
+        }
+    }
+
+    private fun removeAbandoned(entries: List<Pair<Path, BasicFileAttributes>>) {
+        val oldest = System.currentTimeMillis() - ABANDONED_MILLISECONDS
+        for ((file, attributes) in entries) {
+            if (file.toString().endsWith(TEMPORARY) && attributes.lastModifiedTime().toMillis() < oldest) attempt { Files.deleteIfExists(file) }
+        }
+    }
+
+    private fun entry(file: Path): Pair<Path, BasicFileAttributes>? = try {
+        Files.readAttributes(file, BasicFileAttributes::class.java).takeIf { it.isRegularFile }?.let { file to it }
+    } catch (_: IOException) {
+        null
+    }
+
+    private fun defaultLimit(): Long = minOf(MAXIMUM_SIZE, Files.getFileStore(directory).usableSpace / FREE_SPACE_SHARE)
+
+    private fun checksum(key: String, content: ByteArray): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(key.encodeToByteArray())
+        return digest.digest(content)
+    }
+
+    private fun file(key: String): Path = directory.resolve(key.take(PREFIX_LENGTH)).resolve(key)
+
+    private inline fun attempt(action: () -> Unit) {
+        try {
+            action()
+        } catch (_: IOException) {
+        }
+    }
+
+    private companion object {
+        const val CHECKSUM_SIZE = 32
+        const val PREFIX_LENGTH = 2
+        const val TEMPORARY = ".tmp"
+        const val TRIM_INTERVAL = 256L * 1024 * 1024
+        const val MAXIMUM_SIZE = 10L * 1024 * 1024 * 1024
+        const val FREE_SPACE_SHARE = 10
+        const val ABANDONED_MILLISECONDS = 60L * 60 * 1000
+    }
+}

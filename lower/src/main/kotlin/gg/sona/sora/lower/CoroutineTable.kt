@@ -37,6 +37,7 @@ internal class CoroutineTable(private val program: ProgramLowering) {
         if (analysis.suspensions.isEmpty()) return ramp.emit(null, NO_FUNCTION)
         val signature = program.signature(invokeSuspend)
         val resume = program.declare("resume:${body.name}", signature, FunctionFlag.MANAGED.mask or FunctionFlag.NO_INLINE.mask)
+        program.module.functions[resume].origin = target.origin
         val frame = frame(analysis, resume, signature)
         ramp.emit(frame, resume)
         ResumeEmitter(analysis, program.module.functions[resume], program.runtime, completion, suspended, frame).emit()

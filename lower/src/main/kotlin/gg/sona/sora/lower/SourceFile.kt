@@ -23,6 +23,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         file.qualifiedName(tree, tree[file.header(IrDecoder(tree)), Slot.PACKAGE_NAME])
     }
 
+    internal val unit: String by lazy { "${library.name}/$packageName/${lines.path.substringAfterLast('/').substringAfterLast('\\')}" }
+
     internal val staticFields: List<Declaration> by lazy {
         topLevel.indices.map(::declaration).filter { it.kind == NodeKind.PROPERTY }.flatMap { it.members }.filter { it.kind == NodeKind.FIELD }
     }

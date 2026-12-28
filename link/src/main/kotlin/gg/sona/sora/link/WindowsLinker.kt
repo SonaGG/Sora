@@ -8,12 +8,12 @@ internal class WindowsLinker(codegen: NativeCodegen, runtimeDirectory: Path, dep
     ProgramLinker(codegen, runtimeDirectory, Target.WINDOWS_X64) {
     private val sysroot = dependencies.resolve("msys2-mingw-w64-x86_64-2")
 
-    override fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean): List<String> = buildList {
+    override fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String> = buildList {
         addAll(listOf("ld.lld", "-m", "i386pep", "-o", output.toString()))
         addAll(listOf("--entry=sora_start", "--subsystem=console", "--image-base=0x10000000"))
         addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp"))
         if (!keepsSymbols) add("--strip-all")
-        inputs.mapTo(this, Path::toString)
+        addInputs(inputs, objectCount)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
         addAll(options)
         addAll(SYSTEM_LIBRARIES)

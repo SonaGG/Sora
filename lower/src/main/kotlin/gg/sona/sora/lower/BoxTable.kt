@@ -25,7 +25,7 @@ internal class BoxTable(private val program: ProgramLowering) {
         return functions.getOrPut(kind) {
             val signature = Signature(listOf(representation), Representation.REFERENCE)
             val scope = program.resolver.classNamed("kotlin", checkNotNull(kind.className)).scope
-            program.lowered("box:${kind.className}", signature, scope) { thunks.box(representation, FIRST.getValue(kind), table(kind)) }
+            program.lowered("box:${kind.className}", signature, scope, isShared = true) { thunks.box(representation, FIRST.getValue(kind), table(kind)) }
         }
     }
 

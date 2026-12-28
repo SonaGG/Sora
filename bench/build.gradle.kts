@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":codegen"))
     implementation(testFixtures(project(":link")))
     implementation(project(":link"))
+    implementation(project(":compiler"))
     runtime(project(":native:runtime", "nativeLibrary"))
     nativeLibrary(project(":native:llvm", "nativeLibrary"))
 }
@@ -44,4 +45,23 @@ tasks.register<JavaExec>("buildTrees") {
     argumentProviders.add {
         listOf(library.get().path, runtimeDirectory.get().path, dependencies.get(), output.get().asFile.path, iterations.get(), target.get())
     }
+}
+
+tasks.register<JavaExec>("buildTimes") {
+    val library = nativeLibraryPath.map { it.singleFile }
+    val runtimeDirectory = runtimePath.map { it.singleFile }
+    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
+    val parameters = providers.gradleProperty("parameters")
+    inputs.files(nativeLibraryPath, runtimePath)
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "gg.sona.sora.bench.BuildBenchmark"
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xmx2g", "-Xss64m", "-XX:+UseParallelGC")
+    jvmArgumentProviders.add {
+        listOf(
+            "-Dsora.native.dir=${library.get()}",
+            "-Dsora.runtime.dir=${runtimeDirectory.get()}",
+            "-Dsora.dependencies=${dependencies.get()}",
+        )
+    }
+    argumentProviders.add { parameters.get().split(',') }
 }

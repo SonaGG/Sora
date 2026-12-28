@@ -4,6 +4,7 @@ import gg.sona.sora.codegen.CompileOptions
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
+import gg.sona.sora.codegen.UnitPlan
 import gg.sona.sora.interop.InteropCache
 import gg.sona.sora.klib.Klib
 import gg.sona.sora.link.ProgramLinker
@@ -16,8 +17,10 @@ class Compiler(
     private val codegen: NativeCodegen,
     private val linkers: (Target) -> ProgramLinker,
     interopDirectory: Path = InteropCache.defaultDirectory,
+    cache: ObjectCache? = null,
 ) {
     private val interop = InteropCache(interopDirectory)
+    private val units = UnitCompiler(codegen, cache)
 
     fun compile(
         klibs: List<Path>,
@@ -30,33 +33,42 @@ class Compiler(
         linkerOptions: List<String> = emptyList(),
         checksAssertions: Boolean = false,
         debuggable: Boolean = false,
-    ) {
+    ): BuildReport {
+        val report = BuildReport()
         val linker = linkers(target)
         val opened = ArrayList<Klib>()
         try {
-            klibs.mapTo(opened, Klib::open)
-            val libraries = opened.map { Library(it, it.ir ?: interop.component(it)) }
+            val libraries = report.measure(BuildPhase.LOAD) {
+                klibs.mapTo(opened, Klib::open)
+                opened.map { Library(it, it.ir ?: interop.component(it)) }
+            }
             val program = ProgramLowering(libraries, collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions, abi(target))
-            val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
+            val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested }) }
             val foreign = program.foreignLibraries
             val name = target.klibName
-            val artifact = codegen.compile(module, CompileOptions(target, level, debuggable = debuggable), foreign.flatMap { it.stubs(name) })
+            val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.single(module) }
+            val objects = report.measure(BuildPhase.COMPILE) {
+                units.compile(plan, CompileOptions(target, level, debuggable = debuggable), foreign.flatMap { it.stubs(name) }, report)
+            }
             RuntimeSymbolCheck.guard(module) {
-                linker.link(listOf(artifact), output, foreign.flatMap { it.included(name) }, foreign.flatMap { it.linkerOptions(name) } + linkerOptions, debuggable)
+                report.measure(BuildPhase.LINK) {
+                    linker.link(objects, output, foreign.flatMap { it.included(name) }, foreign.flatMap { it.linkerOptions(name) } + linkerOptions, debuggable)
+                }
             }
         } finally {
             opened.forEach(Klib::close)
         }
+        return report
     }
 
     private fun abi(target: Target): ForeignAbi = if (target == Target.WINDOWS_X64) ForeignAbi.WINDOWS_X64 else ForeignAbi.SYSTEM_V_X64
 
     companion object {
-        fun fromSystemProperties(): Compiler {
+        fun fromSystemProperties(cache: ObjectCache? = null): Compiler {
             val codegen = NativeCodegen(directory("sora.native.dir"))
             val runtime = directory("sora.runtime.dir")
             val dependencies = directory("sora.dependencies")
-            return Compiler(codegen, { ProgramLinker.of(it, codegen, runtime, dependencies) })
+            return Compiler(codegen, { ProgramLinker.of(it, codegen, runtime, dependencies) }, cache = cache)
         }
 
         private fun directory(property: String): Path =

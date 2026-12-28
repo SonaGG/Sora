@@ -18,5 +18,9 @@ class IntBuffer(capacity: Int = 16) {
         words[index] = value
     }
 
+    fun clear() {
+        size = 0
+    }
+
     fun array(): IntArray = words
 }

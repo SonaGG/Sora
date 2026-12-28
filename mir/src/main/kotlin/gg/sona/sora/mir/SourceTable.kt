@@ -35,6 +35,7 @@ class SourceTable {
 
     companion object {
         const val SCOPE_WORDS = 5
+        const val LINE_WORD = 2
         const val POSITION_WORDS = 3
     }
 }
