@@ -1,6 +1,7 @@
 #include "Pipeline.h"
 
 #include "Conversions.h"
+#include "FailureOutlining.h"
 #include "FrameTables.h"
 #include "InitializationChecks.h"
 #include "InlineCredits.h"
@@ -57,7 +58,10 @@ std::string verify(llvm::Module& module) {
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
-    if (level != 0) creditCheapCalls(module);
+    if (level != 0) {
+        outlineFailures(module);
+        creditCheapCalls(module);
+    }
     llvm::LoopAnalysisManager loops;
     llvm::FunctionAnalysisManager functions;
     llvm::CGSCCAnalysisManager components;
