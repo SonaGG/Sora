@@ -40,18 +40,18 @@ enum Instruction : uint8_t {
 
 class RowBuilder {
 public:
-    RowBuilder(const CommonDescription& common, UnwindRow& row) : common_(common), row_(row) {}
+    RowBuilder(const CommonDescription& common, UnwindRow& row) : common_(common), row_(row), reader_(common.instructions) {}
 
     void run(const uint8_t* instructions, const uint8_t* end, uintptr_t location, uintptr_t address) {
-        ByteReader reader(instructions);
-        while (reader.cursor() < end) {
-            auto code = reader.take<uint8_t>();
+        reader_ = ByteReader(instructions);
+        while (reader_.cursor() < end) {
+            auto code = reader_.take<uint8_t>();
             auto operand = static_cast<uint8_t>(code & kOperandMask);
             switch (code & ~kOperandMask) {
                 case kAdvance: location += operand * common_.codeAlignment; break;
-                case kOffset: set(operand, UnwindRow::kSaved, scaled(reader.next())); break;
+                case kOffset: set(operand, UnwindRow::kSaved, scaled(number())); break;
                 case kRestore: restore(operand); break;
-                default: location += execute(code, reader, location); break;
+                default: location += execute(code, location); break;
             }
             if (location > address) return;
         }
@@ -60,16 +60,21 @@ public:
     void finishCommon() { initial_ = row_; }
 
 private:
-    intptr_t scaled(uint64_t factor) const { return static_cast<intptr_t>(factor) * common_.dataAlignment; }
+    [[gnu::noinline]] intptr_t number() { return static_cast<intptr_t>(reader_.next()); }
 
-    void set(uint64_t number, UnwindRow::Kind kind, intptr_t value) {
+    [[gnu::noinline]] intptr_t signedNumber() { return reader_.nextSigned(); }
+
+    intptr_t scaled(intptr_t factor) const { return factor * common_.dataAlignment; }
+
+    [[gnu::noinline]] void set(uint64_t number, UnwindRow::Kind kind, intptr_t value) {
         auto index = registerIndex(number);
         if (index < kRegisterCount) row_.rules[index] = {kind, value};
     }
 
-    void setExpression(uint64_t number, UnwindRow::Kind kind, ByteReader& reader) {
-        set(number, kind, reinterpret_cast<intptr_t>(reader.cursor()));
-        reader.skip(reader.next());
+    void setExpression(UnwindRow::Kind kind) {
+        auto index = number();
+        set(index, kind, reinterpret_cast<intptr_t>(reader_.cursor()));
+        reader_.skip(number());
     }
 
     void restore(uint64_t number) {
@@ -77,38 +82,37 @@ private:
         if (index < kRegisterCount) row_.rules[index] = initial_.rules[index];
     }
 
-    void defineFrame(uint64_t number, intptr_t offset) {
+    void defineFrame(uint64_t number) {
         row_.frameRegister = number;
-        row_.frameOffset = offset;
         row_.frameExpression = nullptr;
     }
 
-    uintptr_t execute(uint8_t code, ByteReader& reader, uintptr_t location) {
-        uint64_t number;
+    uintptr_t execute(uint8_t code, uintptr_t location) {
+        intptr_t index;
         switch (code) {
             case kNop: break;
-            case kSetLocation: return common_.pointers.read(reader) - location;
-            case kAdvance1: return reader.take<uint8_t>() * common_.codeAlignment;
-            case kAdvance2: return reader.take<uint16_t>() * common_.codeAlignment;
-            case kAdvance4: return reader.take<uint32_t>() * common_.codeAlignment;
-            case kOffsetExtended: number = reader.next(); set(number, UnwindRow::kSaved, scaled(reader.next())); break;
-            case kOffsetExtendedSigned: number = reader.next(); set(number, UnwindRow::kSaved, scaled(static_cast<uint64_t>(reader.nextSigned()))); break;
-            case kRestoreExtended: restore(reader.next()); break;
-            case kUndefinedRegister: set(reader.next(), UnwindRow::kUndefined, 0); break;
-            case kSameValue: set(reader.next(), UnwindRow::kUnchanged, 0); break;
-            case kInRegister: number = reader.next(); set(number, UnwindRow::kRegister, static_cast<intptr_t>(reader.next())); break;
+            case kSetLocation: return common_.pointers.read(reader_) - location;
+            case kAdvance1: return reader_.take<uint8_t>() * common_.codeAlignment;
+            case kAdvance2: return reader_.take<uint16_t>() * common_.codeAlignment;
+            case kAdvance4: return reader_.take<uint32_t>() * common_.codeAlignment;
+            case kOffsetExtended: index = number(); set(index, UnwindRow::kSaved, scaled(number())); break;
+            case kOffsetExtendedSigned: index = number(); set(index, UnwindRow::kSaved, scaled(signedNumber())); break;
+            case kRestoreExtended: restore(number()); break;
+            case kUndefinedRegister: set(number(), UnwindRow::kUndefined, 0); break;
+            case kSameValue: set(number(), UnwindRow::kUnchanged, 0); break;
+            case kInRegister: index = number(); set(index, UnwindRow::kRegister, number()); break;
             case kRememberState: remember(); break;
             case kRestoreState: recall(); break;
-            case kDefineFrame: number = reader.next(); defineFrame(number, static_cast<intptr_t>(reader.next())); break;
-            case kDefineFrameSigned: number = reader.next(); defineFrame(number, scaled(static_cast<uint64_t>(reader.nextSigned()))); break;
-            case kDefineFrameRegister: row_.frameRegister = reader.next(); break;
-            case kDefineFrameOffset: row_.frameOffset = static_cast<intptr_t>(reader.next()); break;
-            case kDefineFrameOffsetSigned: row_.frameOffset = scaled(static_cast<uint64_t>(reader.nextSigned())); break;
-            case kDefineFrameExpression: row_.frameExpression = reader.cursor(); reader.skip(reader.next()); break;
-            case kExpression: number = reader.next(); setExpression(number, UnwindRow::kSavedAt, reader); break;
-            case kValueExpression: number = reader.next(); setExpression(number, UnwindRow::kValueAt, reader); break;
-            case kValueOffset: number = reader.next(); set(number, UnwindRow::kValue, scaled(reader.next())); break;
-            case kArgumentsSize: row_.argumentsSize = reader.next(); break;
+            case kDefineFrame: defineFrame(number()); row_.frameOffset = number(); break;
+            case kDefineFrameSigned: defineFrame(number()); row_.frameOffset = scaled(signedNumber()); break;
+            case kDefineFrameRegister: row_.frameRegister = number(); break;
+            case kDefineFrameOffset: row_.frameOffset = number(); break;
+            case kDefineFrameOffsetSigned: row_.frameOffset = scaled(signedNumber()); break;
+            case kDefineFrameExpression: row_.frameExpression = reader_.cursor(); reader_.skip(number()); break;
+            case kExpression: setExpression(UnwindRow::kSavedAt); break;
+            case kValueExpression: setExpression(UnwindRow::kValueAt); break;
+            case kValueOffset: index = number(); set(index, UnwindRow::kValue, scaled(number())); break;
+            case kArgumentsSize: row_.argumentsSize = number(); break;
             default: fail("unknown instruction in unwind data");
         }
         return 0;
@@ -128,6 +132,7 @@ private:
 
     const CommonDescription& common_;
     UnwindRow& row_;
+    ByteReader reader_;
     size_t rememberedCount_ = 0;
     UnwindRow initial_;
     UnwindRow remembered_[kMaxRememberedRows];

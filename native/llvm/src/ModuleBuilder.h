@@ -27,6 +27,7 @@ public:
 private:
     void declareIntrinsics();
     void declareGlobal(const GlobalRecord& record);
+    void extendArguments(llvm::Function& function) const;
     void placeInProgram(llvm::GlobalValue& value) const;
     llvm::Type* globalType(const GlobalRecord& record);
     llvm::Constant* initializer(const GlobalRecord& record);

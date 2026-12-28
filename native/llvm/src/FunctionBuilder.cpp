@@ -16,6 +16,13 @@ constexpr llvm::CmpInst::Predicate kFloatPredicates[] = {
     llvm::CmpInst::FCMP_OLE, llvm::CmpInst::FCMP_OGT, llvm::CmpInst::FCMP_OGE,
 };
 
+void copyParameterAttributes(const llvm::Function& function, llvm::CallBase& call) {
+    auto& context = function.getContext();
+    for (unsigned index = 0; index < call.arg_size(); ++index) {
+        call.addParamAttrs(index, llvm::AttrBuilder(context, function.getAttributes().getParamAttrs(index)));
+    }
+}
+
 }
 
 FunctionBuilder::FunctionBuilder(ModuleBuilder& module, const FunctionRecord& record, llvm::Function& function)
@@ -163,8 +170,10 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
         for (auto* argument : arguments) types.push_back(argument->getType());
         callee = {llvm::FunctionType::get(typeOf(index), types, false), first(index)};
     }
-    if (op == Op::Call || op == Op::CallIndirect) return builder_.CreateCall(callee, arguments);
-    return emitInvoke(index, callee, arguments);
+    bool returns = op == Op::Call || op == Op::CallIndirect;
+    auto* call = returns ? builder_.CreateCall(callee, arguments) : emitInvoke(index, callee, arguments);
+    if (auto* function = llvm::dyn_cast<llvm::Function>(callee.getCallee())) copyParameterAttributes(*function, *call);
+    return call;
 }
 
 llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
@@ -181,7 +190,7 @@ llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
     return builder_.CreateAtomicRMW(operation, address, value, alignment, kOrder);
 }
 
-llvm::Value* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
+llvm::CallBase* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
     uint32_t targets = record_.second[index] + record_.third[index];
     auto* origin = builder_.GetInsertBlock();
     auto* landing = llvm::BasicBlock::Create(function_.getContext(), "", &function_);

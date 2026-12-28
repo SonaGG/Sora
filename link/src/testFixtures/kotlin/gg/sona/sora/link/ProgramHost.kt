@@ -13,7 +13,7 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
     },
     LINUX(Target.LINUX_X64, "", "\n") {
         override fun command(executable: Path): List<String> =
-            listOf("wsl.exe", "-d", DISTRIBUTION, "--cd", executable.parent.toString(), "--exec", "./${executable.fileName}")
+            listOf("wsl.exe", "-d", DISTRIBUTION, "--cd", executable.parent.toString(), "--exec", "sh", "-c", MERGED, "./${executable.fileName}")
     },
     ;
 
@@ -39,14 +39,21 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
 
     private companion object {
         const val TIMEOUT_SECONDS = 20L
-        const val START_TIMEOUT_SECONDS = 60L
+        const val MERGED = """exec "$0" "$@" 2>&1"""
         val DISTRIBUTION: String = System.getProperty("sora.wsl.distribution") ?: "Ubuntu"
 
-        fun startsDistribution(): Boolean = try {
-            val process = ProcessBuilder("wsl.exe", "-d", DISTRIBUTION, "--exec", "true").redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-            process.waitFor(START_TIMEOUT_SECONDS, TimeUnit.SECONDS) && process.exitValue() == 0
+        val session: Process? by lazy(::openSession)
+
+        fun startsDistribution(): Boolean {
+            val process = session ?: return false
+            process.outputWriter().run { write("ready\n"); flush() }
+            return process.inputReader().readLine() == "ready"
+        }
+
+        fun openSession(): Process? = try {
+            ProcessBuilder("wsl.exe", "-d", DISTRIBUTION, "--exec", "cat").redirectError(ProcessBuilder.Redirect.DISCARD).start()
         } catch (_: IOException) {
-            false
+            null
         }
     }
 }

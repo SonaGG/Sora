@@ -1,5 +1,3 @@
-#include <unistd.h>
-
 #include "Platform.h"
 #include "ProgramArguments.h"
 
@@ -26,8 +24,9 @@ namespace sora {
 ByteRange stackMapSection() { return {__start_gcmaps, __stop_gcmaps}; }
 
 void constructForeignObjects() {
+    auto* environment = programArguments.values + programArguments.count + 1;
     for (auto* constructor = __init_array_start; constructor < __init_array_end; ++constructor) {
-        (*constructor)(programArguments.count, programArguments.values, environ);
+        (*constructor)(programArguments.count, programArguments.values, environment);
     }
 }
 

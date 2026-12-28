@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace sora {
@@ -8,7 +9,13 @@ struct Object;
 struct RootScope;
 struct ForeignChunk;
 
-struct alignas(64) Thread {
+#ifdef _WIN32
+constexpr size_t kThreadAlignment = 64;
+#else
+constexpr size_t kThreadAlignment = 8;
+#endif
+
+struct alignas(kThreadAlignment) Thread {
     uint8_t* top;
     uint8_t* limit;
     RootScope* roots;

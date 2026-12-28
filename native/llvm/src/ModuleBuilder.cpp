@@ -67,7 +67,7 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
         auto model = llvm::GlobalValue::LocalExecTLSModel;
         thread_ = new llvm::GlobalVariable(*module_, llvm::ArrayType::get(type(Type::I64), 8), false, llvm::GlobalValue::ExternalLinkage,
                                            nullptr, kThreadName, nullptr, model);
-        thread_->setAlignment(llvm::Align(64));
+        thread_->setAlignment(llvm::Align(module_->getTargetTriple().isOSWindows() ? 64 : 8));
         placeInProgram(*thread_);
     }
     return thread_;
@@ -75,6 +75,13 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
 
 void ModuleBuilder::placeInProgram(llvm::GlobalValue& value) const {
     if (module_->getTargetTriple().isOSBinFormatELF()) value.setDSOLocal(true);
+}
+
+void ModuleBuilder::extendArguments(llvm::Function& function) const {
+    for (auto& argument : function.args()) {
+        if (argument.getType()->isIntegerTy(8)) argument.addAttr(llvm::Attribute::SExt);
+        else if (argument.getType()->isIntegerTy() && argument.getType()->getIntegerBitWidth() < 32) argument.addAttr(llvm::Attribute::ZExt);
+    }
 }
 
 llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
@@ -157,6 +164,7 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
         if (record.flags & kManaged) function->setGC(kGcName);
     }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
+    if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
     else placeInProgram(*function);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);

@@ -13,7 +13,7 @@ internal class LinuxLinker(codegen: NativeCodegen, runtimeDirectory: Path, depen
         addAll(listOf("ld.lld", "-m", "elf_x86_64", "-o", output.toString(), "--sysroot=$sysroot"))
         addAll(listOf("--entry=sora_entry", "--dynamic-linker=/lib64/ld-linux-x86-64.so.2", "--no-pie"))
         addAll(listOf("--gc-sections", "--icf=safe", "--strip-all", "--build-id=none", "--hash-style=gnu", "--eh-frame-hdr", "--as-needed", "-O2"))
-        addAll(listOf("-z", "nostart-stop-gc", "-z", "now"))
+        addAll(listOf("-z", "nostart-stop-gc", "-z", "now", "-z", "norelro", "-z", "nosectionheader", "-z", "nodynamic-undefined-weak"))
         inputs.mapTo(this, Path::toString)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
         add("-L${toolchain.resolve("lib/gcc/x86_64-unknown-linux-gnu/8.3.0")}")
