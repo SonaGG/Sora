@@ -88,6 +88,7 @@ void testCommandLine();
 void testPinning();
 void testForeignStack();
 void testReferenceTable();
+void testThreads();
 
 }
 

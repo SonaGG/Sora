@@ -9,6 +9,7 @@ namespace sora {
 class Frame {
 public:
     explicit Frame(CapturedRegisters& captured);
+    Frame(uintptr_t instructionPointer, uintptr_t stackPointer);
 
     template <typename Visit>
     static void capture(Visit visit) {

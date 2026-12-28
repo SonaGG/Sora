@@ -8,13 +8,12 @@
 
 namespace sora {
 
-Frame::Frame(CapturedRegisters& captured)
-    : instructionPointer_(captured.returnAddress),
-      stackPointer_(captured.stackPointer()),
-      program_(UnwindSection::ofProgram()),
-      library_{},
-      saved_{} {
+Frame::Frame(uintptr_t instructionPointer, uintptr_t stackPointer)
+    : instructionPointer_(instructionPointer), stackPointer_(stackPointer), program_(UnwindSection::ofProgram()), library_{}, saved_{} {
     common_.address = nullptr;
+}
+
+Frame::Frame(CapturedRegisters& captured) : Frame(captured.returnAddress, captured.stackPointer()) {
     for (size_t index = 0; index < sizeof(CapturedRegisters::kNumbers); ++index) {
         saved_[registerIndex(CapturedRegisters::kNumbers[index])] = &captured.values[index];
     }

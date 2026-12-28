@@ -18,6 +18,14 @@ public:
         entries_[count_++] = entry;
     }
 
+    T* append(size_t count) {
+        while (capacity_ - count_ < count) grow();
+        auto* result = entries_ + count_;
+        __builtin_memset(result, 0, count * sizeof(T));
+        count_ += count;
+        return result;
+    }
+
     T pop() { return count_ ? entries_[--count_] : T{}; }
     size_t size() const { return count_; }
     T& operator[](size_t index) { return entries_[index]; }

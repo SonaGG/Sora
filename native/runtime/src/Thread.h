@@ -8,6 +8,7 @@ namespace sora {
 struct Object;
 struct RootScope;
 struct ForeignChunk;
+class Frame;
 
 #ifdef _WIN32
 constexpr size_t kThreadAlignment = 64;
@@ -16,16 +17,34 @@ constexpr size_t kThreadAlignment = 8;
 #endif
 
 struct alignas(kThreadAlignment) Thread {
+    enum State : uint32_t { kDetached, kRunning, kOutside };
+
     uint8_t* top;
     uint8_t* limit;
     RootScope* roots;
     Object* exception;
+    uintptr_t anchorStack;
+    uintptr_t anchorAddress;
+    uint32_t state;
+    uint32_t reserved;
+    uint8_t* bufferEnd;
+    Object** loggedNext;
+    Object** loggedEnd;
     uint8_t* foreignTop;
     ForeignChunk* foreignChunk;
-    uint64_t reserved[2];
+    const Frame* frame;
+    Thread* next;
+
+    void setState(State value) { __atomic_store_n(&state, value, __ATOMIC_RELEASE); }
+    bool isRunning() const { return __atomic_load_n(&state, __ATOMIC_ACQUIRE) == kRunning; }
+
+    void resetBuffers() {
+        top = limit = bufferEnd = nullptr;
+        loggedNext = loggedEnd = nullptr;
+    }
 };
 
-static_assert(sizeof(Thread) == 64);
+static_assert(offsetof(Thread, anchorStack) == 32 && offsetof(Thread, anchorAddress) == 40 && offsetof(Thread, state) == 48);
 
 }
 
