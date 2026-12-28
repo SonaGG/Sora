@@ -18,6 +18,7 @@ internal class Resolver(private val libraries: List<Library>) {
     private val inherited = HashMap<Fingerprint, Declaration>()
     private val inheritedLocally = HashMap<Pair<Scope, SymbolReference>, Declaration>()
     private val mangler = Mangler(this)
+    private val escaping = EscapingDeclarations(this)
     private val functionInterfaces = FunctionInterfaces(this)
 
     fun resolve(scope: Scope, symbol: SymbolReference): Declaration {
@@ -27,19 +28,16 @@ internal class Resolver(private val libraries: List<Library>) {
         val signature = fingerprint(source, symbol)
         (inherited[signature] ?: declared(source, symbol, signature))?.let { return it }
         if (symbol.kind == SymbolKind.CLASS || symbol.kind == SymbolKind.FUNCTION) functionInterfaces.find(source.name(symbol))?.let { return it }
-        val member = if (symbol.kind == SymbolKind.FUNCTION) inheritedMember(source, symbol) ?: localMember(scope, symbol) else null
-        return member?.also { inherited[signature] = it } ?: throw UnresolvedSymbolException(source.name(symbol))
+        if (symbol.kind == SymbolKind.FUNCTION) {
+            inheritedMember(source, symbol)?.let { return it.also { inherited[signature] = it } }
+            localMember(scope, symbol)?.let { return it }
+        }
+        escaping.scopeOf(scope, symbol)?.let { return resolve(it, symbol) }
+        throw UnresolvedSymbolException(source.name(symbol))
     }
 
     fun declared(scope: Scope, symbol: SymbolReference): Declaration? =
         scope[symbol] ?: declared(scope.source, symbol, fingerprint(scope.source, symbol))
-
-    fun find(scope: Scope, symbol: SymbolReference): Declaration? =
-        try {
-            resolve(scope, symbol)
-        } catch (_: UnresolvedSymbolException) {
-            null
-        }
 
     fun classNamed(packageName: String, name: String): Declaration {
         functionInterfaces.find("$packageName/$name")?.let { return it }
@@ -64,7 +62,7 @@ internal class Resolver(private val libraries: List<Library>) {
         val candidates = classes.flatMap { it.functions }.filter { it.simpleName == base.simpleName && it.parameters.size == base.parameters.size }.toList()
         if (candidates.isEmpty()) return null
         val arguments = mangler.typeArguments(type)
-        fun signature(function: Declaration) = mangler.substitute(mangler.signature(function), arguments[function.owner].orEmpty())
+        fun signature(function: Declaration) = mangler.substitute(function, arguments)
         val expected = signature(base)
         return candidates.firstOrNull { signature(it) == expected }?.takeUnless { it.isAbstract }
     }
@@ -83,8 +81,16 @@ internal class Resolver(private val libraries: List<Library>) {
 
     fun isSubclass(type: Declaration, base: Declaration): Boolean = base.name == ANY || base in ancestors(type)
 
-    fun withDefaults(function: Declaration, isMissing: BooleanArray): Declaration = findDefaults(function, isMissing)
-        ?: throw UnsupportedFeatureException("Omitted argument in a call to ${function.name}")
+    fun withDefaults(scope: Scope, symbol: SymbolReference, function: Declaration, isMissing: BooleanArray): Declaration =
+        findDefaults(function, isMissing)
+            ?: inheritedMembers(scope, symbol).firstNotNullOfOrNull { findDefaults(it, isMissing) }
+            ?: throw UnsupportedFeatureException("Omitted argument in a call to ${function.name}")
+
+    private fun inheritedMembers(scope: Scope, symbol: SymbolReference): List<Declaration> {
+        localMembers(scope, symbol)?.let { return it }
+        val member = MemberSignature.read(scope.source, symbol.signature) ?: return emptyList()
+        return exactMembers(owner(scope.source, symbol, member), member)
+    }
 
     fun abstractFunction(type: Declaration): Declaration {
         val candidates = ancestors(type).flatMap { it.functions }.filter(Declaration::isAbstract)
@@ -105,25 +111,45 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     private fun localMember(scope: Scope, symbol: SymbolReference): Declaration? {
-        val member = LocalMemberSignature.read(scope.source, symbol.signature) ?: return null
-        val owner = member.owners.firstNotNullOfOrNull { scope[it] } ?: return null
-        val prefix = mangler.prefix(scope, owner.symbol.signature)
-        val arguments = mangler.typeArguments(owner)
-        val inherited = ancestors(owner).flatMap { it.functions } + classNamed("kotlin", "Any").functions
-        val matches = inherited.filter {
-            CityHash.of(prefix + mangler.substitute(mangler.signature(it), arguments[it.owner].orEmpty())) == member.hash
-        }
-        val specific = matches.filter { candidate -> matches.none { it !== candidate && overrides(it, candidate) } }
+        val specific = localMembers(scope, symbol) ?: return null
         val result = specific.firstOrNull { !it.isAbstract } ?: specific.firstOrNull()
-            ?: throw UnsupportedFeatureException("Inherited member of local class ${owner.name}")
+            ?: throw UnsupportedFeatureException("Inherited member of a local class in ${scope.source.name(symbol)}")
         inheritedLocally[scope to symbol] = result
         return result
     }
 
+    private fun localMembers(scope: Scope, symbol: SymbolReference): List<Declaration>? {
+        val member = LocalMemberSignature.read(scope.source, symbol.signature) ?: return null
+        val owner = member.owners.firstNotNullOfOrNull { owner -> declared(scope, owner)?.takeIf { it.kind == NodeKind.CLASS } } ?: return null
+        val prefix = mangler.prefix(owner)
+        val arguments = mangler.typeArguments(owner)
+        return mostSpecific(membersOf(owner).filter { CityHash.of(prefix + mangler.substitute(it, arguments)) == member.hash })
+    }
+
+    private fun membersOf(type: Declaration): List<Declaration> = (ancestors(type) + classNamed("kotlin", "Any")).flatMap { it.functions }
+
+    private fun mostSpecific(functions: List<Declaration>): List<Declaration> =
+        functions.filter { candidate -> functions.none { it !== candidate && overrides(it, candidate) } }
+
     private fun inheritedMember(source: SourceFile, symbol: SymbolReference): Declaration? {
         val member = MemberSignature.read(source, symbol.signature) ?: return null
-        val owner = functionInterfaces.find("${member.packageName}/${member.owner}") ?: classNamed(member.packageName, member.owner)
+        val owner = owner(source, symbol, member)
         return inheritedMember(owner, member) ?: substitutedMember(owner, member)
+    }
+
+    private fun owner(source: SourceFile, symbol: SymbolReference, member: MemberSignature): Declaration {
+        if (member.isPrivate) return privateOwner(source, symbol, member)
+        return functionInterfaces.find("${member.packageName}/${member.owner}") ?: classNamed(member.packageName, member.owner)
+    }
+
+    private fun privateOwner(source: SourceFile, symbol: SymbolReference, member: MemberSignature): Declaration {
+        check(hasher.hashTopLevel(source.file, symbol.signature)) { "${source.name(symbol)} has no file" }
+        val topLevel = hasher.fingerprint()
+        source.library.load(topLevel)
+        val nested = member.owner.split('.').drop(1)
+        return nested.fold(source.library.declarations.getValue(topLevel)) { owner, name ->
+            owner.members.first { it.kind == NodeKind.CLASS && it.simpleName == name }
+        }
     }
 
     private fun inheritedMember(type: Declaration, member: MemberSignature): Declaration? {
@@ -137,11 +163,19 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     private fun substitutedMember(owner: Declaration, member: MemberSignature): Declaration? {
-        val named = (ancestors(owner) + classNamed("kotlin", "Any")).flatMap { it.functions }.filter { it.memberPath == member.member }
-        val candidates = named.filter { member.parameterCount == null || it.regularParameterCount == member.parameterCount }
-        val specific = candidates.filter { candidate -> candidates.none { it !== candidate && overrides(it, candidate) } }
-        if (specific.size > 1 && specific.any { !it.isAbstract }) throw UnsupportedFeatureException("Choosing between inherited overloads of ${specific.first().name}")
+        val named = membersOf(owner).filter { it.memberPath == member.member }
+        val exact = exactMembers(owner, member, named)
+        if (exact.isNotEmpty()) return exact.firstOrNull { !it.isAbstract } ?: exact.first()
+        val specific = mostSpecific(named.filter { member.parameterCount == null || it.regularParameterCount == member.parameterCount })
+        if (specific.size > 1 && specific.any { !it.isAbstract }) {
+            throw UnsupportedFeatureException("Choosing between inherited overloads of ${specific.first().name}")
+        }
         return specific.firstOrNull()
+    }
+
+    private fun exactMembers(owner: Declaration, member: MemberSignature, candidates: List<Declaration> = membersOf(owner)): List<Declaration> {
+        val arguments = mangler.typeArguments(owner)
+        return mostSpecific(candidates.filter { it.memberPath == member.member && mangler.substitute(it, arguments) == member.description })
     }
 
     fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {

@@ -20,6 +20,25 @@ fun count(): Int {
     return total
 }
 
+fun <A, B : Any> nested(first: A, second: B): String {
+    fun <C> inner(third: C): String {
+        class Local : Source<Map<B, C>> {
+            override val initial get() = mapOf(second to third)
+
+            override fun read(prefix: String, value: Map<B, C>) = prefix + first + value
+        }
+        val run = { Local().read() + Local().identity(emptyMap()) }
+        return run()
+    }
+    return inner(3)
+}
+
+inline fun <reified T> negated(value: T): Any? = when (value) {
+    is Float -> -value
+    is Double -> -value
+    else -> null
+}
+
 fun main() {
     println(greeting)
     println(object : Named() {
@@ -27,4 +46,10 @@ fun main() {
     }.greet())
     println(arrayOf("a", "b").joined())
     println(count())
+    println(Workshop("shop").work())
+    println(reveal())
+    println(nested("a", 'b'))
+    println(TextReader().read() + TextReader().read("["))
+    println(TextReader().pick("x") + TextReader().pick(4))
+    println(listOf(negated(1.5), negated(2.5f), negated("c")))
 }

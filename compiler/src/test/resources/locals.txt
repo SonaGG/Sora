@@ -2,3 +2,9 @@
 Hello, literal
 a+b
 11
+HELLO, SHOPhello, assistant of shop[shop]Hello, shop
+revealed
+<a{b=3}{}
+<text[text
+generic xnumber 8
+[-1.5, -2.5, null]

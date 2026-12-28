@@ -16,7 +16,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
         val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.module.add(shape.layout.typeInfo()), shape)
         val pending = shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.toSet()
-        val initializer = if (pending.isEmpty()) null else program.initializer(name, Scope(source)) { flag ->
+        val initializer = if (pending.isEmpty()) null else program.initializer(name, source.scope) { flag ->
             initializers.file(flag, fields.filter { it in pending })
         }
         StaticStorage(global, shape, initializer).also { files[source] = it }

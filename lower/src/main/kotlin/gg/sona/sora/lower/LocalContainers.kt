@@ -8,18 +8,22 @@ import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
 
 internal object LocalContainers {
-    private val KINDS = listOf(SymbolKind.FUNCTION, SymbolKind.CLASS)
+    val KINDS = listOf(
+        SymbolKind.FUNCTION, SymbolKind.CLASS, SymbolKind.CONSTRUCTOR, SymbolKind.FIELD, SymbolKind.ANONYMOUS_INITIALIZER,
+    )
 
-    fun of(declaration: Declaration, resolver: Resolver): List<Declaration> = buildList {
-        if (declaration.isSynthetic) return@buildList
+    fun of(declaration: Declaration, resolver: Resolver): List<Declaration> =
+        generateSequence(enclosing(declaration, resolver)) { enclosing(it, resolver) }.toList()
+
+    private fun enclosing(declaration: Declaration, resolver: Resolver): Declaration? {
+        if (declaration.isSynthetic || declaration.owner != null || !declaration.isLocal) return declaration.owner
         val tree = IrTree(64)
         var signature = declaration.symbol.signature
         while (true) {
             val node = declaration.source.file.signature(signature, IrDecoder(tree))
-            if (tree.kind(node) != NodeKind.FILE_LOCAL_SIGNATURE) break
+            if (tree.kind(node) != NodeKind.FILE_LOCAL_SIGNATURE) return null
             signature = tree[node, Slot.CONTAINER]
-            KINDS.firstNotNullOfOrNull { resolver.declared(declaration.scope, SymbolReference.of(it, signature)) }?.let(::add)
+            KINDS.firstNotNullOfOrNull { resolver.declared(declaration.scope, SymbolReference.of(it, signature)) }?.let { return it }
         }
-        generateSequence((lastOrNull() ?: declaration).owner) { it.owner }.forEach(::add)
     }
 }

@@ -96,7 +96,7 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (primitive != null) return if (isNullable) Representation.REFERENCE else primitive
         if (name == VECTOR) throw UnsupportedFeatureException("Vector128")
         if (name.startsWith(SignatureName.LOCAL_PREFIX) || FunctionInterfaces.isInterface(name)) return Representation.REFERENCE
-        val declaration = resolver.find(scope, symbol) ?: return Representation.REFERENCE
+        val declaration = resolver.declared(scope, symbol) ?: return Representation.REFERENCE
         return if (isUnboxed(declaration)) ofValueClass(declaration, isNullable) else Representation.REFERENCE
     }
 

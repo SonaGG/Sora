@@ -15,6 +15,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val forLoopOrigins = HashMap<Int, Boolean>()
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
+    internal val scope = Scope(this)
+
     val packageName: String by lazy {
         val tree = IrTree()
         file.qualifiedName(tree, tree[file.header(IrDecoder(tree)), Slot.PACKAGE_NAME])
@@ -37,7 +39,7 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
 
     private fun decode(position: Int): Declaration {
         val tree = IrTree()
-        val declaration = Declaration(Scope(this), tree, file.declaration(position, IrDecoder(tree)), null)
+        val declaration = Declaration(scope, tree, file.declaration(position, IrDecoder(tree)), null)
         topLevel[position] = declaration
         register(declaration)
         return declaration

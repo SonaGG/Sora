@@ -15,7 +15,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
 
     fun accepts(node: Int, callee: Declaration): Boolean {
         if (callee.isSynthetic || !callee.function.isInline || callee[Slot.BODY] == IrTree.NONE) return false
-        if (typeParameters(callee).any { TypeParameterFlags(callee.tree[it, Slot.FLAGS]).isReified }) return true
+        if (callee.isReified) return true
         val arguments = context.children(node, Slot.ARGUMENTS)
         return callee.parameters.withIndex().any { (index, parameter) ->
             acceptsLambda(callee, parameter) && (isMissing(arguments, index) || isLambda(arguments[index]))
@@ -108,11 +108,9 @@ internal class InlineLowering(private val context: LoweringContext, private val 
 
     private fun typeArguments(node: Int, callee: Declaration): Map<Int, TypeArgument> {
         val block = tree[node, Slot.TYPE_ARGUMENTS]
-        return typeParameters(callee).withIndex().associate { (index, parameter) ->
+        return callee.typeParameters.withIndex().associate { (index, parameter) ->
             val isReified = TypeParameterFlags(callee.tree[parameter, Slot.FLAGS]).isReified
             callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified)
         }
     }
-
-    private fun typeParameters(callee: Declaration): List<Int> = buildList { callee.tree.forEachChild(callee.node, Slot.TYPE_PARAMETERS, ::add) }
 }

@@ -1,7 +1,6 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ChildSlots
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
@@ -51,17 +50,6 @@ internal class CaptureTable(private val types: TypeMapper) {
             else -> Unit
         }
         for (slot in ChildSlots.of(kind)) tree.forEachChild(node, slot) { visit(scope, tree, it, uses) }
-        body(scope.source, tree, node, kind)?.let { visit(scope, tree, it, uses) }
-    }
-
-    private fun body(source: SourceFile, tree: IrTree, node: Int, kind: NodeKind): Int? {
-        val start = tree[node, Slot.START_OFFSET]
-        return when (kind) {
-            NodeKind.FUNCTION, NodeKind.CONSTRUCTOR, NodeKind.ANONYMOUS_INITIALIZER ->
-                tree[node, Slot.BODY].takeIf { it != IrTree.NONE }?.let { source.file.statementBody(it, start, IrDecoder(tree)) }
-            NodeKind.FIELD, NodeKind.VALUE_PARAMETER ->
-                tree[node, Slot.INITIALIZER].takeIf { it != IrTree.NONE }?.let { source.file.expressionBody(it, start, IrDecoder(tree)) }
-            else -> null
-        }
+        Bodies.decode(scope.source, tree, node)?.let { visit(scope, tree, it, uses) }
     }
 }

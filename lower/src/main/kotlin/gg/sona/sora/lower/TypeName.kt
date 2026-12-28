@@ -1,5 +1,7 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.NodeKind
+
 internal class TypeName(val text: String, private val packageLength: Int, private val visibility: Int) {
     val flags: Int get() = packageLength or visibility
 
@@ -16,7 +18,7 @@ internal class TypeName(val text: String, private val packageLength: Int, privat
         fun ofReference(function: Declaration, resolver: Resolver): TypeName = local(function, path(function, resolver), 0)
 
         private fun path(declaration: Declaration, resolver: Resolver): String {
-            val enclosing = LocalContainers.of(declaration, resolver).asReversed().filter { !isHidden(it) }.map { it.simpleName }
+            val enclosing = LocalContainers.of(declaration, resolver).asReversed().filter { it.kind != NodeKind.ANONYMOUS_INITIALIZER && !isHidden(it) }.map { it.simpleName }
             val name = when {
                 declaration.simpleName == "<no name provided>" -> "1"
                 isHidden(declaration) -> "lambda\$0"
