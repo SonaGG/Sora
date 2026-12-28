@@ -11,6 +11,7 @@ struct Chunk {
     uint8_t* top;
     size_t size;
     size_t freeBytes;
+    size_t dirtyLines;
 
     static constexpr size_t kUnit = size_t{1} << 20;
     static constexpr size_t kHeaderSize = 64;

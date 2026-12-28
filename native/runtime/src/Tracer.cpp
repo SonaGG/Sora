@@ -28,7 +28,10 @@ void Tracer::visitRoot(void* context, uintptr_t* slot) {
 
 Object* Tracer::forward(Object* object) {
     if (heap.isYoung(object)) return evacuate(object);
-    if (!heap.isFull()) return object;
+    if (!heap.isFull()) {
+        if (heap.oldSpace().isYoungLarge(object)) mark(object);
+        return object;
+    }
     if (heap.oldSpace().isCondemned(object)) return evacuate(object);
     if (heap.oldSpace().staysInPlace(object)) markInPlace(object);
     return object;
@@ -94,6 +97,14 @@ void Tracer::scan(Object* object) {
     if (heap.isYoung(object)) return;
     object->state |= Object::kUnlogged;
     if (sawPinned_) heap.retain(object);
+}
+
+void Tracer::scan(Object* array, CompressedReference* begin, CompressedReference* end) {
+    sawPinned_ = false;
+    for (auto* slot = begin; slot < end; ++slot) {
+        if (*slot) *slot = compress(forward(decompress<Object>(*slot)));
+    }
+    if (sawPinned_ && array->state & Object::kUnlogged) heap.retain(array);
 }
 
 void Tracer::run(uint32_t round) {

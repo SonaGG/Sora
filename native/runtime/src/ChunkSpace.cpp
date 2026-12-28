@@ -23,15 +23,6 @@ uint8_t* ChunkSpace::allocate(size_t size) {
     return result;
 }
 
-Object* ChunkSpace::allocateLarge(size_t size) {
-    MutexGuard guard(mutex_);
-    auto* chunk = acquire((size + Chunk::kHeaderSize + Chunk::kUnit - 1) / Chunk::kUnit, kLarge);
-    chunk->next = large_;
-    large_ = chunk;
-    if (isMarking_) marks_.mark(chunk->begin());
-    return reinterpret_cast<Object*>(chunk->begin());
-}
-
 Chunk* ChunkSpace::addChunk() {
     MutexGuard guard(mutex_);
     auto* chunk = takePooled();
@@ -72,7 +63,7 @@ Chunk* ChunkSpace::acquire(size_t units, State state) {
     size_t start = findUnits(units);
     auto* chunk = reinterpret_cast<Chunk*>(base_ + start * Chunk::kUnit);
     if (!commit(chunk, units * Chunk::kUnit)) fail("out of memory");
-    marks_.cover(chunk, Chunk::kUnit);
+    marks_.cover(chunk, units * Chunk::kUnit);
     marks_.clear(chunk, Chunk::kUnit);
     for (size_t index = start; index < start + units; ++index) states_[index] = state;
     usedUnits_ += units;
@@ -144,6 +135,7 @@ void ChunkSpace::finishMarking() {
 }
 
 void ChunkSpace::beginFullCollection() {
+    keepAllLarge();
     clearMarks();
     condemn();
 }
@@ -200,17 +192,6 @@ void ChunkSpace::sweep() {
         }
         state = kUsed;
         link = &chunk->next;
-    }
-}
-
-void ChunkSpace::sweepLarge() {
-    for (auto** link = &large_; auto* chunk = *link;) {
-        if (marks_.isMarked(chunk->begin())) {
-            link = &chunk->next;
-        } else {
-            *link = chunk->next;
-            release(chunk);
-        }
     }
 }
 
