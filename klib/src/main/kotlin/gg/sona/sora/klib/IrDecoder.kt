@@ -7,6 +7,8 @@ class IrDecoder(val tree: IrTree = IrTree()) {
     private val fields = FieldDecoder(tree, cursor)
     private var ownStart = UNDEFINED_OFFSET
     private var ownEnd = UNDEFINED_OFFSET
+    internal var hasOldReferences = false
+        private set
 
     init {
         Schemas.initialize()
@@ -15,6 +17,7 @@ class IrDecoder(val tree: IrTree = IrTree()) {
     internal fun decode(message: Message, segment: MemorySegment, start: Int, end: Int, parentStart: Int): Int {
         val mark = tree.size
         cursor.reset(segment, start, end)
+        hasOldReferences = false
         try {
             return node(message.ordinal, parentStart, offsetOf(parentStart), offsetOf(parentStart), IrTree.NONE)
         } catch (failure: MalformedKlibException) {
@@ -92,6 +95,7 @@ class IrDecoder(val tree: IrTree = IrTree()) {
 
     private fun record(schema: Schema, parentStart: Int, start: Int, end: Int, type: Int): Int {
         val node = tree.allocate(schema.template)
+        if (schema.isOldReference) hasOldReferences = true
         if (schema.coordinates == Coordinates.INHERITED) {
             place(node, start, end, type)
         } else {

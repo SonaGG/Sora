@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.AbiVersion
 import gg.sona.sora.klib.Fingerprint
 import gg.sona.sora.klib.IrComponent
 import gg.sona.sora.klib.IrFile
@@ -13,6 +14,7 @@ class Library(
     loadIndex: () -> KlibIndex? = { ir?.let(KlibIndex::build) },
 ) {
     val name: String = klib.manifest.uniqueName
+    internal val sharesVariables: Boolean = klib.manifest.abiVersion >= SHARING
     internal val declarations = HashMap<Fingerprint, Declaration>()
     private val index by lazy(loadIndex)
     private val sources = HashMap<IrFile, SourceFile>()
@@ -36,5 +38,9 @@ class Library(
         if (entry == KlibIndex.NOT_FOUND) return false
         source(index.file(entry)).declaration(index.position(entry))
         return true
+    }
+
+    private companion object {
+        val SHARING = AbiVersion(2, 4, 0)
     }
 }

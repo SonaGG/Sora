@@ -43,7 +43,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     fun declaration(position: Int): Declaration = topLevel[position] ?: decode(position)
 
     fun name(symbol: SymbolReference): String =
-        names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
+        if (symbol.signature >= names.size) file.wrapperName(symbol.signature)
+        else names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
     internal fun hash(symbol: SymbolReference): Long {
         val tree = IrTree(64)

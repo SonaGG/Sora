@@ -37,7 +37,7 @@ internal class ReferenceLowering(
     private fun functionReference(node: Int, bound: IntArray): Int {
         val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.TYPE]).declaration)
         val invoke = tree[node, Slot.INVOKE_FUNCTION]
-        val closure = program.closures.of(context.scope, tree, invoke, context.resolve(node), type, bound.size, reflection.ofFunction(node, bound.size))
+        val closure = program.closures.of(context.scope, tree, invoke, method(node, type), type, bound.size, reflection.ofFunction(node, bound.size))
         return instantiate(closure, bound)
     }
 
@@ -61,6 +61,9 @@ internal class ReferenceLowering(
         calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance, *arguments))
         return instance
     }
+
+    private fun method(node: Int, type: Declaration): Declaration =
+        if (tree[node, Slot.SYMBOL] == IrTree.NONE) program.resolver.abstractFunction(type) else context.resolve(node)
 
     fun convert(node: Int): Int {
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)

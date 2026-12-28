@@ -24,6 +24,8 @@ internal class WindowsLinker(codegen: NativeCodegen, runtimeDirectory: Path, dep
     private companion object {
         const val TOOLCHAIN = "msys2-mingw-w64-x86_64-2"
         val LIBRARIES = listOf("x86_64-w64-mingw32/lib", "lib", "lib/gcc/x86_64-w64-mingw32/9.2.0")
-        val SYSTEM_LIBRARIES = listOf("-lmingw32", "-lmingwex", "-lgcc", "-lmsvcrt", "-lkernel32")
+        val SYSTEM_LIBRARIES = listOf(
+            "-l:libwinpthread.a", "-lmingw32", "-lmoldname", "-lmingwex", "-lgcc", "-lmsvcrt", "-lbcrypt", "-ladvapi32", "-lshell32", "-luser32", "-lkernel32",
+        )
     }
 }

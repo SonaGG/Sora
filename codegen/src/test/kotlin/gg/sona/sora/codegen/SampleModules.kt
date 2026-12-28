@@ -49,23 +49,23 @@ internal object SampleModules {
 
     fun decodeAfterCall(): MirModule = module { slow, builder ->
         builder.startBlock()
-        val compressed = builder.load(MirType.I32, builder.parameter(0), 4)
+        val compressed = builder.load(MirType.NARROW, builder.parameter(0), 4)
         builder.call(slow, MirType.VOID)
         builder.ret(builder.load(MirType.I64, builder.decode(compressed), 8))
     }
 
     fun compressedPhiAcrossCall(): MirModule = module { slow, builder ->
         builder.startBlock()
-        val early = builder.load(MirType.I32, builder.parameter(0), 4)
+        val early = builder.load(MirType.NARROW, builder.parameter(0), 4)
         builder.branch(builder.compare(IntPredicate.EQ, builder.parameter(1), builder.const(MirType.I64, 0)), 1, 2)
         builder.startBlock()
         builder.call(slow, MirType.VOID)
         builder.branch(3)
         builder.startBlock()
-        val late = builder.load(MirType.I32, builder.offset(builder.parameter(0), 4), 4)
+        val late = builder.load(MirType.NARROW, builder.offset(builder.parameter(0), 4), 4)
         builder.branch(3)
         builder.startBlock()
-        val merged = builder.phi(MirType.I32, 2)
+        val merged = builder.phi(MirType.NARROW, 2)
         builder.setIncoming(merged, 0, 1, early)
         builder.setIncoming(merged, 1, 2, late)
         builder.ret(builder.load(MirType.I64, builder.decode(merged), 8))
@@ -73,7 +73,7 @@ internal object SampleModules {
 
     fun manyLiveReferences(count: Int): MirModule = module { slow, builder ->
         builder.startBlock()
-        val references = List(count) { builder.decode(builder.load(MirType.I32, builder.offset(builder.parameter(0), it * 4), 4)) }
+        val references = List(count) { builder.decode(builder.load(MirType.NARROW, builder.offset(builder.parameter(0), it * 4), 4)) }
         builder.call(slow, MirType.VOID)
         builder.ret(references.map { builder.load(MirType.I64, it, 8) }.reduce { a, b -> builder.binary(MirOp.XOR, a, b) })
     }

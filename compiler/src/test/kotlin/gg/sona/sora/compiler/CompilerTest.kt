@@ -80,6 +80,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun guards() = checkRecorded("guards")
 
     @Test
+    fun deferral() = checkRecorded("deferral")
+
+    @Test
     fun associations() = checkRecorded("associations")
 
     @Test

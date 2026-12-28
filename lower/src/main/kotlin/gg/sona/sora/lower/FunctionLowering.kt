@@ -47,7 +47,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val instance = builder.parameter(0)
         for (slot in shape.own) bind(slot.key as Int, members.load(instance, slot), slot.representation)
         function.parameters.drop(boundCount).forEachIndexed { index, parameter ->
-            bind(function.tree[parameter, Slot.SYMBOL], builder.parameter(index + 1), signature.parameters[index + 1])
+            locals.bind(function, parameter, builder.parameter(index + 1), signature.parameters[index + 1])
         }
         lowerDeclared(function)
     }
@@ -87,7 +87,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else builder.parameter(provided++)
             if (!flow.isReachable) return
             arguments[index + first] = value
-            bind(target.tree[parameter, Slot.SYMBOL], value, representation)
+            locals.bind(target, parameter, value, representation)
         }
         if (target.isSuspend) arguments[arguments.lastIndex] = builder.parameter(provided)
         val value = calls.invoke(calls.target(target), signature, arguments)
@@ -106,7 +106,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             argument.lambda != null -> locals.bind(symbol, argument.lambda)
             argument.parameter == callee[Slot.DISPATCH_RECEIVER] ->
                 locals.enter(checkNotNull(callee.owner), argument.value, argument.representation).also { bind(symbol, argument.value, argument.representation) }
-            else -> bind(symbol, argument.value, argument.representation)
+            else -> locals.bind(callee, argument.parameter, argument.value, argument.representation)
         }
     }
 
@@ -120,7 +120,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lambda(node: Int): InlineLambda? = locals.lambda(node)
 
     fun lowerStatements(initializer: Declaration) {
-        tree.forEachChild(context.statements(initializer), Slot.STATEMENTS, ::lowerStatement)
+        if (initializer[Slot.BODY] == IrTree.NONE) fail("UnsupportedOperationException")
+        else tree.forEachChild(context.statements(initializer), Slot.STATEMENTS, ::lowerStatement)
     }
 
     fun representation(node: Int): Representation = program.types.representation(context.scope, tree[node, Slot.TYPE])
@@ -230,6 +231,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     private fun lowerDeclared(function: Declaration) {
         context.declare(function)
+        if (function[Slot.BODY] == IrTree.NONE) return lowerStatements(function)
         val body = context.statements(function)
         if (tree.kind(body) == NodeKind.SYNTHETIC_BODY) {
             enums.lowerGenerated(checkNotNull(function.owner), SyntheticBodyKind.entries[tree[body, Slot.SYNTHETIC_KIND]])

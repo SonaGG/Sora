@@ -23,6 +23,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val foreignMembers = ForeignMemberLowering(context, function)
     private val folding = ConstantFolding(context, function)
     private val atomics = AtomicLowering(context, function, externals)
+    private val ranges = RangeLowering(context, function)
 
     fun lower(node: Int, expected: Representation): Int {
         val own = function.representation(node)
@@ -50,6 +51,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
+        ranges.contains(name, node)?.let { return it }
         return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, if (program.checksAssertions) 1 else 0) else null
     }
 

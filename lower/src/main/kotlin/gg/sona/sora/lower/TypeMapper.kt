@@ -19,6 +19,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun representation(scope: Scope, type: Int): Representation {
         if (type == FunctionInterfaceBuilder.ANY_TYPE) return Representation.REFERENCE
+        if (type == FunctionInterfaceBuilder.UNIT_TYPE) return Representation.UNIT
         scope.representations?.let { known -> return known[type] ?: compute(scope, type).also { known[type] = it } }
         return scope.source.representations[type] ?: compute(scope, type).also { scope.source.representations[type] = it }
     }
@@ -32,7 +33,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     fun ofField(field: Declaration): Representation = stored(field.scope, field[Slot.TYPE])
 
     fun className(scope: Scope, type: Int): String? {
-        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        if (type < IrTree.NONE) return null
         val tree = IrTree(64)
         val node = scope.source.file.type(type, IrDecoder(tree))
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
@@ -42,7 +43,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     fun declaration(scope: Scope, type: Int): Declaration? {
-        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        if (type < IrTree.NONE) return null
         val tree = IrTree(64)
         val node = scope.source.file.type(type, IrDecoder(tree))
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
