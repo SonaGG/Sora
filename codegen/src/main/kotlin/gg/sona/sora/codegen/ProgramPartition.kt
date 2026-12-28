@@ -4,6 +4,7 @@ import gg.sona.sora.mir.IntBuffer
 import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.RelocationKind
+import java.util.TreeMap
 
 internal class ProgramPartition(private val module: MirModule, private val names: LinkNames, private val calls: CallGraph) {
     val keys = ArrayList<String>()
@@ -20,12 +21,22 @@ internal class ProgramPartition(private val module: MirModule, private val names
         module.functions.forEachIndexed { index, function ->
             if (!function.isDeclaration) groups.getOrPut(home(index)) { IntBuffer() }.add(index)
         }
-        val files = groups.keys.sorted().map { key -> UnitGroup(key, groups.getValue(key), weight(groups.getValue(key))) }
+        val files = groups.keys.sorted().flatMap { divided(UnitGroup(it, groups.getValue(it), weight(groups.getValue(it)))) }
         val (foreign, others) = files.partition { it.key == FOREIGN }
         for (unit in GroupPacking(LARGEST_UNIT).pack(others) + foreign.map(::listOf)) {
             keys.add(unit.first().key)
             for (group in unit) for (position in 0..<group.members.size) functionUnits[group.members[position]] = keys.lastIndex
         }
+    }
+
+    private fun divided(group: UnitGroup): List<UnitGroup> {
+        if (group.weight <= LARGEST_UNIT || group.key == FOREIGN) return listOf(group)
+        val parts = TreeMap<String, IntBuffer>()
+        for (position in 0..<group.members.size) {
+            val function = group.members[position]
+            parts.getOrPut(module.functions[function].name) { IntBuffer() }.add(function)
+        }
+        return parts.map { (name, members) -> UnitGroup("${group.key}:$name", members, weight(members)) }
     }
 
     private fun weight(members: IntBuffer): Int {

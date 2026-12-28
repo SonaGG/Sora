@@ -77,6 +77,31 @@ class IncrementalBuildTest {
     }
 
     @Test
+    fun releaseEditsRebuildOnlyTheProgram() {
+        for (target in TARGETS) {
+            val compiler = Compiler.fromSystemProperties(ObjectCache(directory.resolve("cache-$target")), smallestSplit = 0)
+            val all = build(compiler, "original", target, OptimizationLevel.RELEASE).second.compiledUnits
+            assertTrue(all.size > 3, "$all")
+            for (edit in EDITS) {
+                val rebuilt = build(compiler, edit, target, OptimizationLevel.RELEASE).second.compiledUnits
+                assertEquals(1, rebuilt.size, "$target, $edit, $rebuilt of $all")
+            }
+        }
+    }
+
+    @Test
+    fun dividedReleaseBuildsMatchCleanBuilds() {
+        for (target in TARGETS) {
+            val clean = Compiler.fromSystemProperties(smallestSplit = 0)
+            val compiler = Compiler.fromSystemProperties(ObjectCache(store), smallestSplit = 0)
+            for (edit in listOf("original") + EDITS) {
+                val expected = build(clean, edit, target, OptimizationLevel.RELEASE).first.readBytes()
+                assertContentEquals(expected, build(compiler, edit, target, OptimizationLevel.RELEASE).first.readBytes(), "$target, $edit")
+            }
+        }
+    }
+
+    @Test
     fun optionsAreNotShared() {
         val compiler = Compiler.fromSystemProperties(ObjectCache(store))
         val all = build(compiler, "original").second.compiledUnits
