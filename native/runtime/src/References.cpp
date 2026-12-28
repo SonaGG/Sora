@@ -25,7 +25,9 @@ sora::Object* Kotlin_native_internal_ref_dereferenceExternalRCRef(sora::Referenc
 [[gnu::alias("Kotlin_native_internal_ref_dereferenceExternalRCRef")]] sora::Object* Kotlin_native_internal_ref_dereferenceExternalRCRefOrNull(sora::ReferenceSlot* slot);
 
 void Kotlin_native_internal_ref_retainExternalRCRef(sora::ReferenceSlot* slot) {
-    if (slot) __atomic_fetch_add(&slot->count, 1, __ATOMIC_RELAXED);
+    if (!slot) return;
+    if (sora_marking) sora_keep(slot->object);
+    __atomic_fetch_add(&slot->count, 1, __ATOMIC_RELAXED);
 }
 
 void Kotlin_native_internal_ref_releaseExternalRCRef(sora::ReferenceSlot* slot) {
