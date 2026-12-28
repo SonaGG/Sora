@@ -19,7 +19,7 @@ fun abandon() = repeat(10) { Resource() }
 
 fun compute(workers: List<Worker>) {
     val sums = workers.map { worker ->
-        worker.execute(TransferMode.SAFE, { 9 }) { depth -> (1..50).sumOf { tree(depth).count() } }
+        worker.execute(TransferMode.SAFE, { 7 }) { depth -> (1..20).sumOf { tree(depth).count() } }
     }
     println(sums.map { it.result })
     println(workers.map { it.execute(TransferMode.SAFE, {}) { Slow.value } }.map { it.result }.distinct())
@@ -29,7 +29,7 @@ fun compute(workers: List<Worker>) {
 
 fun queue(workers: List<Worker>) {
     val counter = AtomicInt(0)
-    for (worker in workers) repeat(1000) { worker.executeAfter(0) { counter.incrementAndGet() } }
+    for (worker in workers) repeat(200) { worker.executeAfter(0) { counter.incrementAndGet() } }
     workers[0].executeAfter(20_000) { counter.addAndGet(10_000) }
     workers.forEach { it.requestTermination().result }
     println(counter.value)

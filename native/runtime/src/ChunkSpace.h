@@ -38,10 +38,14 @@ public:
 
 private:
     static constexpr size_t kMaxUnits = size_t{1} << 15;
-    enum State : uint8_t { kFree, kUsed, kCondemned, kLarge, kRetained };
+    enum State : uint8_t { kFree, kUsed, kCondemned, kLarge, kRetained, kPooled };
+    static constexpr size_t kMinimumPool = 8;
 
     Chunk* acquire(size_t units, State state);
+    Chunk* takePooled();
+    void recycle(Chunk* chunk);
     void release(Chunk* chunk);
+    void trimPool();
     size_t unitOf(const void* address) const { return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) / Chunk::kUnit; }
     State stateOf(const void* address) const {
         size_t unit = unitOf(address);
@@ -60,6 +64,8 @@ private:
     Chunk* current_;
     Chunk* condemned_;
     Chunk* large_;
+    Chunk* pool_;
+    size_t pooledUnits_;
     uint8_t states_[kMaxUnits];
 };
 
