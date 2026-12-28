@@ -29,6 +29,7 @@ class RuntimeSymbols(private val module: MirModule) {
             MirFunction("sora_copy_elements", MirType.VOID, listOf(MirType.REF, MirType.REF, MirType.I32), FunctionFlag.NO_SAFEPOINT.mask),
         )
     }
+    val fillBoxes by lazy { leaf("sora_fill_boxes", MirType.VOID, MirType.REF, MirType.PTR, MirType.I32) }
     val foreignMark by lazy { leaf("sora_foreign_mark", MirType.PTR) }
     val foreignRelease by lazy { leaf("sora_foreign_release", MirType.VOID, MirType.PTR) }
     val foreignAllocate by lazy { leaf("sora_foreign_allocate", MirType.PTR, MirType.I64) }

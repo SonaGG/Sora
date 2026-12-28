@@ -4,6 +4,8 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
 
 internal class AtomicLowering(
     private val context: LoweringContext,
@@ -18,18 +20,10 @@ internal class AtomicLowering(
 
     fun lowerField(operation: AtomicOperation, node: Int): Int {
         val arguments = context.children(node, Slot.ARGUMENTS)
-        val reference = arguments.first()
-        if (tree.kind(reference) != NodeKind.RICH_PROPERTY_REFERENCE) throw UnsupportedFeatureException("Atomic access through a stored property reference")
-        val property = program.resolver.resolve(context.scope, SymbolReference(tree[reference, Slot.REFLECTION_TARGET]))
-        val field = property.members.first { it.kind == NodeKind.FIELD }
-        val shape = if (field.field.isStatic) program.storages.holding(field).shape else program.shapes.of(checkNotNull(field.owner))
-        val holder = when {
-            field.field.isStatic -> builder.objectAddress(program.storages.holding(field).global)
-            else -> function.lower(tree[reference, Slot.ARGUMENTS], Representation.REFERENCE)
-        }
-        val slot = shape.slot(field)
+        val target = target(arguments.first())
+        val slot = target.slot
         val values = values(arguments.drop(1), slot.representation) ?: return Flow.NONE
-        return finish(operation, holder, builder.offset(holder, slot.offset), slot.representation, slot.aliasGroup, values, node)
+        return finish(operation, target.holder, builder.offset(target.holder, slot.offset), slot.representation, slot.aliasGroup, values, node)
     }
 
     fun lowerElement(operation: AtomicOperation, node: Int): Int {
@@ -40,6 +34,25 @@ internal class AtomicLowering(
         val values = values(arguments.drop(2), type.element) ?: return Flow.NONE
         val address = externals.elementAddress(type, array, index)
         return finish(operation, array, address, type.element, AliasGroup.elements(type.element.kind), values, node)
+    }
+
+    private fun target(node: Int): FieldTarget {
+        val expression = InlineLambda.returned(tree, node) ?: node
+        if (tree.kind(expression) == NodeKind.RICH_PROPERTY_REFERENCE) return target(ReturnedReference(function, context, expression))
+        val returned = if (tree.kind(expression) == NodeKind.CALL) function.inlining.lambdaCalled(expression)?.returnedReference() else null
+        return target(returned ?: throw UnsupportedFeatureException("Atomic access through a stored property reference"))
+    }
+
+    private fun target(reference: ReturnedReference): FieldTarget {
+        val tree = reference.context.tree
+        val property = program.resolver.resolve(reference.context.scope, SymbolReference(tree[reference.node, Slot.REFLECTION_TARGET]))
+        val field = property.members.first { it.kind == NodeKind.FIELD }
+        if (field.field.isStatic) {
+            val storage = program.storages.holding(field)
+            return FieldTarget(builder.objectAddress(storage.global), storage.shape.slot(field))
+        }
+        val holder = reference.owner.lower(tree[reference.node, Slot.ARGUMENTS], Representation.REFERENCE)
+        return FieldTarget(holder, program.shapes.of(checkNotNull(field.owner)).slot(field))
     }
 
     private fun values(nodes: List<Int>, representation: Representation): IntArray? {
@@ -56,9 +69,6 @@ internal class AtomicLowering(
         values: IntArray,
         node: Int,
     ): Int {
-        if (representation.kind in UNSUPPORTED && operation >= AtomicOperation.COMPARE_AND_SET) {
-            throw UnsupportedFeatureException("Atomic update of ${representation.kind}")
-        }
         val result = when (operation) {
             AtomicOperation.GET -> heap.load(address, representation, aliasGroup, isVolatile = true)
             AtomicOperation.SET -> {
@@ -82,16 +92,18 @@ internal class AtomicLowering(
         return function.coerce(result, representation, function.representation(node))
     }
 
-    private fun encode(value: Int, representation: Representation): Int = if (representation.isReference) builder.encode(value) else value
-
-    private fun decode(value: Int, holder: Int, representation: Representation): Int {
-        if (!representation.isReference) return value
-        val reference = builder.decode(value)
-        heap.remember(holder)
-        return reference
+    private fun encode(value: Int, representation: Representation): Int = when (representation.kind) {
+        ValueKind.REFERENCE -> builder.encode(value)
+        ValueKind.BOOLEAN -> builder.convert(MirOp.ZEXT, value, MirType.I8)
+        ValueKind.FLOAT -> builder.convert(MirOp.BITCAST, value, MirType.I32)
+        ValueKind.DOUBLE -> builder.convert(MirOp.BITCAST, value, MirType.I64)
+        else -> value
     }
 
-    private companion object {
-        val UNSUPPORTED = setOf(ValueKind.BOOLEAN, ValueKind.FLOAT, ValueKind.DOUBLE)
+    private fun decode(value: Int, holder: Int, representation: Representation): Int = when (representation.kind) {
+        ValueKind.REFERENCE -> builder.decode(value).also { heap.remember(holder) }
+        ValueKind.BOOLEAN -> builder.convert(MirOp.TRUNC, value, MirType.I1)
+        ValueKind.FLOAT, ValueKind.DOUBLE -> builder.convert(MirOp.BITCAST, value, representation.type)
+        else -> value
     }
 }

@@ -1,6 +1,8 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
 
 internal class Coercion(context: LoweringContext) {
     private val program = context.program
@@ -31,6 +33,11 @@ internal class Coercion(context: LoweringContext) {
         heap.load(builder.offset(value, ObjectLayout.HEADER_SIZE), to, AliasGroup.BOX)
 
     private fun box(value: Int, representation: Representation): Int {
+        if (representation == Representation.BOOLEAN) {
+            val offset = builder.binary(MirOp.MUL, builder.convert(MirOp.ZEXT, value, MirType.I64), builder.const(MirType.I64, BoxTable.BOX_SIZE.toLong()))
+            return builder.toReference(builder.binary(MirOp.ADD, builder.addressBits(builder.globalAddress(program.boxes.booleans)), offset))
+        }
+        program.boxes.function(representation)?.let { return builder.call(it, MirType.REF, value) }
         val type = program.classes.box(representation)
         val box = heap.allocate(type.typeInfo, type.layout)
         heap.initialize(builder.offset(box, ObjectLayout.HEADER_SIZE), representation, value, AliasGroup.BOX)

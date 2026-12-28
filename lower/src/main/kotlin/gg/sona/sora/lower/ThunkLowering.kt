@@ -1,5 +1,7 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class ThunkLowering(private val context: LoweringContext, private val function: FunctionLowering, private val calls: CallLowering) {
@@ -48,6 +50,22 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         function.returnValue(function.coerce(value, Representation.REFERENCE, signature.result))
     }
 
+    fun box(representation: Representation, first: Int, table: Int) {
+        flow.start()
+        val value = builder.parameter(0)
+        val distance = builder.binary(MirOp.SUB, value, builder.const(representation.type, first.toLong()))
+        val last = builder.const(representation.type, BoxTable.COUNT - 1L)
+        val isCached = flow.split(builder.compare(IntPredicate.ULE, distance, last))
+        val index = if (representation.type == MirType.I64) distance else builder.convert(MirOp.ZEXT, distance, MirType.I64)
+        val offset = builder.binary(MirOp.MUL, index, builder.const(MirType.I64, BoxTable.BOX_SIZE.toLong()))
+        function.returnValue(builder.toReference(builder.binary(MirOp.ADD, builder.addressBits(builder.globalAddress(table)), offset)))
+        flow.enterFalse(isCached)
+        val type = program.classes.box(representation)
+        val box = heap.allocate(type.typeInfo, type.layout)
+        heap.initialize(builder.offset(box, ObjectLayout.HEADER_SIZE), representation, value, AliasGroup.BOX)
+        function.returnValue(box)
+    }
+
     fun describe() {
         flow.start()
         val getter = program.dispatch.selector(program.known.throwableMessage)
@@ -55,8 +73,9 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
     }
 
-    fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean) {
+    fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean, fill: Int) {
         flow.start()
+        builder.call(fill, MirType.VOID)
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         val onFailure = if (program.runtime.throwsExceptions) flow.join() else null
         flow.handler = onFailure
