@@ -7,7 +7,15 @@
 
 namespace sora {
 
-ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader) : context_(context), reader_(reader) {
+llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment) {
+    llvm::AttrBuilder attributes(context);
+    attributes.addByValAttr(llvm::ArrayType::get(llvm::Type::getInt8Ty(context), size));
+    attributes.addAlignmentAttr(alignment);
+    return attributes;
+}
+
+ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable)
+    : context_(context), reader_(reader), debuggable_(debuggable) {
     types_[static_cast<size_t>(Type::Void)] = llvm::Type::getVoidTy(context);
     types_[static_cast<size_t>(Type::I1)] = llvm::Type::getInt1Ty(context);
     types_[static_cast<size_t>(Type::I8)] = llvm::Type::getInt8Ty(context);
@@ -18,6 +26,12 @@ ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader) : conte
     types_[static_cast<size_t>(Type::F64)] = llvm::Type::getDoubleTy(context);
     types_[static_cast<size_t>(Type::Ref)] = llvm::PointerType::get(context, kManagedAddressSpace);
     types_[static_cast<size_t>(Type::Ptr)] = llvm::PointerType::get(context, 0);
+    auto* integer = type(Type::I64);
+    auto* floating = type(Type::F64);
+    types_[static_cast<size_t>(Type::I64I64)] = llvm::StructType::get(integer, integer);
+    types_[static_cast<size_t>(Type::I64F64)] = llvm::StructType::get(integer, floating);
+    types_[static_cast<size_t>(Type::F64I64)] = llvm::StructType::get(floating, integer);
+    types_[static_cast<size_t>(Type::F64F64)] = llvm::StructType::get(floating, floating);
 }
 
 std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, const llvm::DataLayout& layout) {
@@ -25,6 +39,9 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
     module_ = std::make_unique<llvm::Module>(reader_.string(), context_);
     module_->setTargetTriple(triple);
     module_->setDataLayout(layout.getStringRepresentation() + "-ni:1");
+    std::vector<llvm::StringRef> symbols(reader_.word());
+    for (auto& symbol : symbols) symbol = reader_.string();
+    if (!symbols.empty() && !reader_.failed()) debug_ = std::make_unique<DebugBuilder>(*module_, std::move(symbols), debuggable_);
     uint32_t globalCount = reader_.word();
     uint32_t functionCount = reader_.word();
     declareIntrinsics();
@@ -44,6 +61,7 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
     for (uint32_t index = 0; index < functionCount; ++index) {
         if (!records_[index].blockStarts.empty()) FunctionBuilder(*this, records_[index], *functions_[index]).build();
     }
+    if (debug_) debug_->finish();
     return std::move(module_);
 }
 
@@ -59,6 +77,7 @@ llvm::Function* ModuleBuilder::declareConversion(const char* name, llvm::Type* r
     function->setDoesNotThrow();
     function->setWillReturn();
     function->addFnAttr(kLeafName);
+    function->addFnAttr(kOwnName);
     return function;
 }
 
@@ -67,9 +86,21 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
         auto model = llvm::GlobalValue::LocalExecTLSModel;
         thread_ = new llvm::GlobalVariable(*module_, llvm::ArrayType::get(type(Type::I64), 8), false, llvm::GlobalValue::ExternalLinkage,
                                            nullptr, kThreadName, nullptr, model);
-        thread_->setAlignment(llvm::Align(64));
+        thread_->setAlignment(llvm::Align(module_->getTargetTriple().isOSWindows() ? 64 : 8));
+        placeInProgram(*thread_);
     }
     return thread_;
+}
+
+void ModuleBuilder::placeInProgram(llvm::GlobalValue& value) const {
+    if (module_->getTargetTriple().isOSBinFormatELF()) value.setDSOLocal(true);
+}
+
+void ModuleBuilder::extendArguments(llvm::Function& function) const {
+    for (auto& argument : function.args()) {
+        if (argument.getType()->isIntegerTy(8)) argument.addAttr(llvm::Attribute::SExt);
+        else if (argument.getType()->isIntegerTy() && argument.getType()->getIntegerBitWidth() < 32) argument.addAttr(llvm::Attribute::ZExt);
+    }
 }
 
 llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
@@ -86,8 +117,9 @@ llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
 llvm::Function* ModuleBuilder::personality() {
     if (!personality_) {
         auto* signature = llvm::FunctionType::get(type(Type::I32), true);
-        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "__gxx_personality_v0";
+        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "sora_personality";
         personality_ = llvm::Function::Create(signature, llvm::GlobalValue::ExternalLinkage, name, *module_);
+        placeInProgram(*personality_);
     }
     return personality_;
 }
@@ -135,6 +167,7 @@ void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
                                             nullptr, llvm::GlobalValue::NotThreadLocal, space);
     global->setAlignment(llvm::Align(record.alignment));
     if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    placeInProgram(*global);
     globals_.push_back(global);
 }
 
@@ -145,12 +178,21 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     bool external = record.blockStarts.empty() || record.flags & kExported;
     auto linkage = external ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
+    for (size_t index = 0; index < record.copies.size(); index += 3) {
+        function->addParamAttrs(record.copies[index], passedByValue(context_, record.copies[index + 1], record.copies[index + 2]));
+    }
     if (!record.blockStarts.empty()) {
         function->addFnAttr(llvm::Attribute::NullPointerIsValid);
         if (record.flags & kManaged) function->setGC(kGcName);
     }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
+    if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
+    else {
+        placeInProgram(*function);
+        function->addFnAttr(kOwnName);
+    }
+    if (record.flags & kCallback) function->addFnAttr(kCallbackName);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);
     if (record.flags & kNoInline) function->addFnAttr(llvm::Attribute::NoInline);
     if (record.flags & kAlwaysInline) function->addFnAttr(llvm::Attribute::AlwaysInline);

@@ -12,7 +12,7 @@ public:
         UseStatepoints = true;
         UseRS4GC = true;
         NeededSafePoints = false;
-        UsesMetadata = false;
+        UsesMetadata = true;
     }
 
     std::optional<bool> isGCManagedPointer(const llvm::Type* type) const override {

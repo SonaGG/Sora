@@ -39,7 +39,7 @@ class ServerLauncher(private val installation: Installation, private val state: 
             "--sun-misc-unsafe-memory-access=allow",
             "-Dsora.native.dir=$directory/native",
             "-Dsora.runtime.dir=$directory/runtime",
-            "-Dsora.sysroot=${installation.sysroot}",
+            "-Dsora.dependencies=${installation.dependencies}",
             "-cp",
             "$directory/server/*",
             "gg.sona.sora.server.Main",

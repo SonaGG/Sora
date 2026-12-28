@@ -24,7 +24,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         if (!isStatic && program.types.isUnboxed(checkNotNull(field.owner))) return underlying(field, node)
         val holder = holder(field, node)
         if (!flow.isReachable) return Flow.NONE
-        return convert(load(holder, slot(field)), field, node)
+        return convert(load(holder, slot(field), isVolatile(field)), field, node)
     }
 
     fun set(node: Int): Int {
@@ -32,7 +32,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         val slot = slot(field)
         val holder = holder(field, node)
         val value = function.lower(tree[node, Slot.VALUE], slot.representation)
-        if (flow.isReachable) store(holder, slot, value)
+        if (flow.isReachable) store(holder, slot, value, isVolatile(field))
         return Flow.NONE
     }
 
@@ -42,8 +42,11 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         val storage = program.storages.ofObject(type)
         if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) ensureOwner(checkNotNull(type.owner))
         storage.initializer?.let(::ensure)
-        return builder.objectAddress(storage.global)
+        return holder(storage)
     }
+
+    fun holder(storage: StaticStorage): Int =
+        if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
 
     private fun ensureOwner(owner: Declaration) {
         val storage = if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer
@@ -60,10 +63,11 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         flow.place(done)
     }
 
-    fun load(holder: Int, slot: FieldSlot): Int = heap.load(builder.offset(holder, slot.offset), slot.representation, slot.aliasGroup)
+    fun load(holder: Int, slot: FieldSlot, isVolatile: Boolean = false): Int =
+        heap.load(builder.offset(holder, slot.offset), slot.representation, slot.aliasGroup, isVolatile)
 
-    fun store(holder: Int, slot: FieldSlot, value: Int) =
-        heap.store(holder, builder.offset(holder, slot.offset), slot.representation, value, slot.aliasGroup)
+    fun store(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) =
+        heap.store(holder, builder.offset(holder, slot.offset), slot.representation, value, slot.aliasGroup, isVolatile)
 
     fun initialize(type: Declaration, self: Int) {
         val shape = program.shapes.of(type)
@@ -98,13 +102,15 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         return convert(value, field, node)
     }
 
+    private fun isVolatile(field: Declaration): Boolean = Annotations.has(field, VOLATILE)
+
     private fun field(node: Int): Declaration = context.resolve(node)
 
     private fun slot(field: Declaration): FieldSlot =
         if (field.field.isStatic) program.storages.holding(field).shape.slot(field) else program.shapes.of(checkNotNull(field.owner)).slot(field)
 
     private fun holder(field: Declaration, node: Int): Int =
-        if (field.field.isStatic) builder.objectAddress(program.storages.holding(field).global)
+        if (field.field.isStatic) holder(program.storages.holding(field))
         else function.lower(tree[node, Slot.RECEIVER], Representation.REFERENCE)
 
     private fun convert(value: Int, field: Declaration, node: Int): Int =
@@ -119,5 +125,9 @@ internal class MemberLowering(private val context: LoweringContext, private val 
             constant.kind == ConstKind.NULL -> builder.nullRef()
             else -> builder.objectAddress(program.string(field.source.string(constant.bits.toInt())))
         }
+    }
+
+    private companion object {
+        const val VOLATILE = "kotlin.concurrent/Volatile"
     }
 }

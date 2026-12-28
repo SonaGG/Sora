@@ -19,13 +19,13 @@ dependencies {
 tasks.test {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val sysroot = providers.systemProperty("user.home").map { "$it/.konan/dependencies/msys2-mingw-w64-x86_64-2" }
+    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
     inputs.files(driverPath, runtimePath)
     jvmArgumentProviders.add {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
             "-Dsora.runtime.dir=${runtimeDirectory.get()}",
-            "-Dsora.sysroot=${sysroot.get()}",
+            "-Dsora.dependencies=${dependencies.get()}",
         )
     }
 }

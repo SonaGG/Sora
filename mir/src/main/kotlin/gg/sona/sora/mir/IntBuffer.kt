@@ -7,7 +7,7 @@ class IntBuffer(capacity: Int = 16) {
         private set
 
     fun add(value: Int): Int {
-        if (size == words.size) words = words.copyOf(size * 2)
+        if (size == words.size) words = words.copyOf(maxOf(size * 2, 16))
         words[size] = value
         return size++
     }

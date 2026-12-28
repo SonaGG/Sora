@@ -18,7 +18,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
     val casts = CastLowering(context, this)
-    private val members = MemberLowering(context, this)
+    val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
     val references = ReferenceLowering(context, this, calls)
     val enums = EnumLowering(context, this, members)
@@ -29,6 +29,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val locals = LocalTable(context, this, members)
     private val entry = EntryLowering(context, this, members)
     val annotations by lazy { AnnotationLowering(context, this, calls, members) }
+    val threads by lazy { ThreadStorageLowering(context, this, calls) }
     val identities by lazy { IdentityLowering(context, this, calls, members) }
     private var returnsSelf = false
 
@@ -83,11 +84,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         var provided = first
         target.parameters.forEachIndexed { index, parameter ->
             val representation = signature.parameters[index + first]
-            val value = if (isMissing[index]) {
-                lower(context.initializer(target, parameter), representation)
-            } else {
-                builder.parameter(provided++)
-            }
+            val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else builder.parameter(provided++)
             if (!flow.isReachable) return
             arguments[index + first] = value
             bind(target.tree[parameter, Slot.SYMBOL], value, representation)
@@ -98,6 +95,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     fun enterInline(callee: Declaration, arguments: List<InlineArgument>) {
+        context.declare(callee)
         for (argument in arguments) bind(callee, argument)
         entry.statics(callee)
     }
@@ -141,7 +139,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun lower(node: Int, expected: Representation): Int = when {
         !flow.isReachable -> Flow.NONE
-        tree.kind(node) == NodeKind.CALL -> calls.lower(node, expected)
+        tree.kind(node) == NodeKind.CALL -> context.at(node) { calls.lower(node, expected) }
         expected == Representation.REFERENCE && control.yieldsReference(node) -> control.lowerReference(node)
         else -> coerce(lower(node), representation(node), expected)
     }
@@ -174,8 +172,6 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, result)
 
-    fun instanceOf(type: Declaration): Int = members.instanceOf(type)
-
     fun enumerationOf(type: Declaration, value: Int): Int = enums.ofValue(type, value)
 
     fun enumEntry(node: Int): Int = enums.address(node)
@@ -191,21 +187,22 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lowerStatement(node: Int) {
         if (!flow.isReachable) return
         when (tree.kind(node)) {
-            NodeKind.VARIABLE -> declare(node)
+            NodeKind.VARIABLE -> context.at(node) { declare(node) }
             NodeKind.FUNCTION, NodeKind.CLASS -> context.scope.declare(tree, node)
             NodeKind.LOCAL_DELEGATED_PROPERTY -> {
                 context.scope.declare(tree, node)
                 if (tree[node, Slot.DELEGATE_VARIABLE] != IrTree.NONE) declare(tree[node, Slot.DELEGATE_VARIABLE])
                 for (slot in ACCESSORS) if (tree[node, slot] != IrTree.NONE) context.scope.declare(tree, tree[node, slot])
             }
-            NodeKind.CALL -> calls.lower(node, Representation.UNIT)
+            NodeKind.CALL -> context.at(node) { calls.lower(node, Representation.UNIT) }
             else -> lower(node)
         }
     }
 
-    private fun lower(node: Int): Int {
-        if (!flow.isReachable) return Flow.NONE
-        return when (val kind = tree.kind(node)) {
+    private fun lower(node: Int): Int = if (flow.isReachable) context.at(node) { lowerReachable(node) } else Flow.NONE
+
+    private fun lowerReachable(node: Int): Int =
+        when (val kind = tree.kind(node)) {
             NodeKind.CONST -> constant(node)
             NodeKind.CALL -> calls.lower(node, representation(node))
             NodeKind.STRING_CONCATENATION -> calls.concatenate(node)
@@ -225,13 +222,14 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             NodeKind.VARARG -> construction.literal(node)
             NodeKind.THROW -> raise(node)
             NodeKind.TYPE_OPERATOR -> casts.lower(node)
-            NodeKind.BLOCK, NodeKind.COMPOSITE, NodeKind.INLINED_FUNCTION_BLOCK -> control.block(node)
+            NodeKind.BLOCK, NodeKind.COMPOSITE -> control.block(node)
+            NodeKind.INLINED_FUNCTION_BLOCK -> context.trace?.inlined(tree, node) { control.block(node) } ?: control.block(node)
             in CONTROL -> control.lower(node)
             else -> throw UnsupportedFeatureException("$kind in ${source.packageName.ifEmpty { "the root package" }}")
         }
-    }
 
     private fun lowerDeclared(function: Declaration) {
+        context.declare(function)
         val body = context.statements(function)
         if (tree.kind(body) == NodeKind.SYNTHETIC_BODY) {
             enums.lowerGenerated(checkNotNull(function.owner), SyntheticBodyKind.entries[tree[body, Slot.SYNTHETIC_KIND]])

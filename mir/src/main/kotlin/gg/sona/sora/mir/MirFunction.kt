@@ -5,6 +5,7 @@ class MirFunction(
     val returnType: MirType,
     val parameterTypes: List<MirType>,
     val flags: Int,
+    val copies: List<ParameterCopy> = emptyList(),
 ) {
     var heads = IntBuffer(64)
         private set
@@ -19,6 +20,12 @@ class MirFunction(
     var extra = IntBuffer()
         private set
 
+    var sources: SourceTable? = null
+        private set
+    var locations = IntBuffer(0)
+        private set
+    var location = 0
+
     val isDeclaration: Boolean get() = blockStarts.size == 0
 
     fun op(instruction: Int): MirOp = OPS[heads[instruction] and 0xFF]
@@ -32,6 +39,14 @@ class MirFunction(
         third = body.third
         blockStarts = body.blockStarts
         extra = body.extra
+        sources = body.sources
+        locations = body.locations
+    }
+
+    fun trace(table: SourceTable) {
+        sources = table
+        locations = IntBuffer(64)
+        repeat(heads.size) { locations.add(location) }
     }
 
     fun operand(instruction: Int, index: Int): Int = when (index) {
@@ -56,6 +71,7 @@ class MirFunction(
         first.add(a)
         second.add(b)
         third.add(c)
+        if (sources != null) locations.add(location)
         return heads.add(op.ordinal or (type.ordinal shl 8) or (detail shl 16))
     }
 

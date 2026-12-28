@@ -16,6 +16,13 @@ constexpr llvm::CmpInst::Predicate kFloatPredicates[] = {
     llvm::CmpInst::FCMP_OLE, llvm::CmpInst::FCMP_OGT, llvm::CmpInst::FCMP_OGE,
 };
 
+void copyParameterAttributes(const llvm::Function& function, llvm::CallBase& call) {
+    auto& context = function.getContext();
+    for (unsigned index = 0; index < call.arg_size(); ++index) {
+        call.addParamAttrs(index, llvm::AttrBuilder(context, function.getAttributes().getParamAttrs(index)));
+    }
+}
+
 }
 
 FunctionBuilder::FunctionBuilder(ModuleBuilder& module, const FunctionRecord& record, llvm::Function& function)
@@ -26,11 +33,16 @@ void FunctionBuilder::build() {
         blocks_.push_back(llvm::BasicBlock::Create(function_.getContext(), "", &function_));
     }
     landings_.resize(blocks_.size());
+    std::vector<llvm::DILocation*> locations;
+    if (auto* debug = module_.debug()) locations = debug->locate(record_, function_);
     for (uint32_t index = 0; index < record_.parameterTypes.size(); ++index) values_[index] = function_.getArg(index);
     for (uint32_t block = 0; block < blocks_.size(); ++block) {
         current_ = block;
         builder_.SetInsertPoint(blocks_[block]);
-        for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) values_[index] = emit(index);
+        for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) {
+            if (!locations.empty()) builder_.SetCurrentDebugLocation(locations[index]);
+            values_[index] = emit(index);
+        }
     }
     connectPhis();
 }
@@ -73,6 +85,7 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Switch: return emitSwitch(index);
         case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
         case Op::Unreachable: return builder_.CreateUnreachable();
+        case Op::ByValue: return first(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
         case Op::ToPointer:
@@ -137,6 +150,7 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
     auto* load = builder_.CreateAlignedLoad(typeOf(index), first(index), llvm::Align(record_.second[index]), flags & kVolatile);
     auto* empty = llvm::MDNode::get(function_.getContext(), {});
     if (flags & kVolatile) load->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
+    if (flags & kAcquire && !function_.getParent()->getTargetTriple().isX86()) load->setAtomic(llvm::AtomicOrdering::Acquire);
     if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
     if (flags >> kAliasShift) load->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(flags >> kAliasShift));
     if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);
@@ -152,8 +166,9 @@ llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
 }
 
 llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
+    auto operands = record_.extra.slice(record_.second[index], record_.third[index]);
     llvm::SmallVector<llvm::Value*, 8> arguments;
-    for (uint32_t operand : record_.extra.slice(record_.second[index], record_.third[index])) arguments.push_back(values_[operand]);
+    for (uint32_t operand : operands) arguments.push_back(values_[operand]);
     auto op = record_.op(index);
     llvm::FunctionCallee callee;
     if (op == Op::Call || op == Op::Invoke) {
@@ -163,8 +178,15 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
         for (auto* argument : arguments) types.push_back(argument->getType());
         callee = {llvm::FunctionType::get(typeOf(index), types, false), first(index)};
     }
-    if (op == Op::Call || op == Op::CallIndirect) return builder_.CreateCall(callee, arguments);
-    return emitInvoke(index, callee, arguments);
+    bool returns = op == Op::Call || op == Op::CallIndirect;
+    auto* call = returns ? builder_.CreateCall(callee, arguments) : emitInvoke(index, callee, arguments);
+    if (auto* function = llvm::dyn_cast<llvm::Function>(callee.getCallee())) copyParameterAttributes(*function, *call);
+    if (record_.detail(index)) call->addFnAttr(llvm::Attribute::get(function_.getContext(), kForeignName));
+    for (auto [position, operand] : llvm::enumerate(operands)) {
+        if (record_.op(operand) != Op::ByValue) continue;
+        call->addParamAttrs(position, passedByValue(function_.getContext(), record_.second[operand], record_.third[operand]));
+    }
+    return call;
 }
 
 llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
@@ -181,7 +203,7 @@ llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
     return builder_.CreateAtomicRMW(operation, address, value, alignment, kOrder);
 }
 
-llvm::Value* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
+llvm::CallBase* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
     uint32_t targets = record_.second[index] + record_.third[index];
     auto* origin = builder_.GetInsertBlock();
     auto* landing = llvm::BasicBlock::Create(function_.getContext(), "", &function_);

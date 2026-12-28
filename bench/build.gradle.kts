@@ -33,14 +33,15 @@ tasks.named<JavaExec>("run") {
 tasks.register<JavaExec>("buildTrees") {
     val library = nativeLibraryPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val sysroot = providers.systemProperty("user.home").map { "$it/.konan/dependencies/msys2-mingw-w64-x86_64-2" }
-    val output = layout.buildDirectory.file("compare/sora.exe")
+    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
+    val target = providers.gradleProperty("target").orElse("WINDOWS_X64")
+    val output = layout.buildDirectory.file(target.map { if (it.startsWith("WINDOWS")) "compare/sora.exe" else "compare/sora-${it.lowercase()}" })
     val iterations = providers.gradleProperty("iterations").orElse("12")
     inputs.files(nativeLibraryPath, runtimePath)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "gg.sona.sora.bench.TreesExecutable"
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     argumentProviders.add {
-        listOf(library.get().path, runtimeDirectory.get().path, sysroot.get(), output.get().asFile.path, iterations.get())
+        listOf(library.get().path, runtimeDirectory.get().path, dependencies.get(), output.get().asFile.path, iterations.get(), target.get())
     }
 }

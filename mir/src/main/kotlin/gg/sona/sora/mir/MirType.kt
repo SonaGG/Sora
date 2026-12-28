@@ -11,4 +11,8 @@ enum class MirType {
     F64,
     REF,
     PTR,
+    I64_I64,
+    I64_F64,
+    F64_I64,
+    F64_F64,
 }

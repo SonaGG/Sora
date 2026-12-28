@@ -1,6 +1,7 @@
 package gg.sona.sora.conformance
 
 import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
 import java.io.PrintStream
 import java.nio.file.Path
@@ -26,6 +27,7 @@ object SoraWorker {
             klibs = request.drop(4).map(Path::of),
             entry = entry,
             output = Path.of(output),
+            target = Target.WINDOWS_X64,
             level = level,
             checksAssertions = checksAssertions.toBoolean(),
             checksCasts = level == OptimizationLevel.DEBUG || requiresCastChecks.toBoolean(),

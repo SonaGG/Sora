@@ -1,0 +1,56 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.FunctionFlag
+import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MirBuilder
+import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirType
+
+internal class InitializationStates(private val program: ProgramLowering) {
+    private val thrower by lazy {
+        val description = "ThrowFileFailedToInitializeException(kotlin.Throwable?){}"
+        program.function(program.resolver.topLevelFunction("kotlin.native.internal", description))
+    }
+
+    val enter: Int by lazy {
+        val function = declare("enterInitializer", MirType.I1, 0)
+        val builder = MirBuilder(program.module.functions[function])
+        builder.startBlock()
+        val state = builder.call(program.runtime.beginInitialization, MirType.I32, builder.parameter(0))
+        builder.branch(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, FAILED)), 1, 2)
+        builder.startBlock()
+        builder.call(thrower, MirType.VOID, builder.nullRef())
+        builder.unreachable()
+        builder.startBlock()
+        builder.ret(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, PENDING)))
+        function
+    }
+
+    val fail: Int by lazy {
+        val function = declare("failInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask)
+        val builder = MirBuilder(program.module.functions[function])
+        builder.startBlock()
+        val exception = HeapEmitter(builder, program.runtime).exception()
+        end(builder, builder.parameter(0), FAILED)
+        builder.call(thrower, MirType.VOID, exception)
+        builder.unreachable()
+        function
+    }
+
+    fun complete(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), DONE)
+
+    private fun end(builder: MirBuilder, flag: Int, state: Long) {
+        builder.call(program.runtime.endInitialization, MirType.VOID, flag, builder.const(MirType.I32, state))
+    }
+
+    private fun declare(name: String, result: MirType, flags: Int): Int {
+        val coldness = FunctionFlag.MANAGED.mask or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
+        return program.module.add(MirFunction(name, result, listOf(MirType.PTR), coldness or flags))
+    }
+
+    private companion object {
+        const val PENDING = 0L
+        const val DONE = 1L
+        const val FAILED = 2L
+    }
+}

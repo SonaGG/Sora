@@ -3,15 +3,18 @@
 #include <memory>
 #include <vector>
 
+#include "DebugBuilder.h"
 #include "FunctionRecord.h"
 #include "GlobalRecord.h"
 #include "llvm/IR/Module.h"
 
 namespace sora {
 
+llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment);
+
 class ModuleBuilder {
 public:
-    ModuleBuilder(llvm::LLVMContext& context, Reader& reader);
+    ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable);
 
     std::unique_ptr<llvm::Module> build(const llvm::Triple& triple, const llvm::DataLayout& layout);
 
@@ -23,10 +26,13 @@ public:
     llvm::GlobalVariable* thread();
     llvm::Function* personality();
     llvm::MDNode* aliasTag(uint32_t group);
+    DebugBuilder* debug() { return debug_.get(); }
 
 private:
     void declareIntrinsics();
     void declareGlobal(const GlobalRecord& record);
+    void extendArguments(llvm::Function& function) const;
+    void placeInProgram(llvm::GlobalValue& value) const;
     llvm::Type* globalType(const GlobalRecord& record);
     llvm::Constant* initializer(const GlobalRecord& record);
     void declare(const FunctionRecord& record);
@@ -34,8 +40,10 @@ private:
 
     llvm::LLVMContext& context_;
     Reader& reader_;
+    bool debuggable_;
     std::unique_ptr<llvm::Module> module_;
     llvm::Type* types_[static_cast<size_t>(Type::Count)];
+    std::unique_ptr<DebugBuilder> debug_;
     std::vector<FunctionRecord> records_;
     std::vector<llvm::Function*> functions_;
     std::vector<llvm::GlobalVariable*> globals_;

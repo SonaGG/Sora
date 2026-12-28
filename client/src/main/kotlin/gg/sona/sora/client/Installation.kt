@@ -14,7 +14,7 @@ class Installation(val home: File) {
 
     val java: File get() = File(required("java.home")).resolve(if (File.separatorChar == '\\') "bin/java.exe" else "bin/java")
 
-    val sysroot: String get() = required("sysroot")
+    val dependencies: String get() = required("dependencies")
 
     private fun required(name: String): String = checkNotNull(properties.getProperty(name)) { "$name is missing in $directory/sora.properties" }
 

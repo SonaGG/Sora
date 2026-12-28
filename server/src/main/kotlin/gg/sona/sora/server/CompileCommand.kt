@@ -1,24 +1,35 @@
 package gg.sona.sora.server
 
 import gg.sona.sora.client.Protocol
+import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.listDirectoryEntries
 
 class CompileCommand(private val compiler: Compiler, private val standardLibrary: Path) {
-    private val platformLibraries: List<Path> =
-        standardLibrary.resolveSibling("../platform/$PLATFORM").normalize().takeIf(Files::isDirectory)?.listDirectoryEntries().orEmpty()
+    private val platformLibraries = ConcurrentHashMap<Target, List<Path>>()
 
     fun run(directory: Path, arguments: List<String>, report: (String) -> Unit): Int = try {
         val options = ProgramOptions.parse(directory, arguments)
         options.ignored.forEach { report("warning: Sora ignores $it") }
-        val platform = if (options.usesPlatform) platformLibraries else emptyList()
+        val platform = if (options.usesPlatform) platformLibraries(options.target) else emptyList()
         val klibs = (options.klibs + platform).plusElement(standardLibrary).distinctBy(Path::toRealPath)
         options.output.parent?.let(Files::createDirectories)
-        compiler.compile(klibs, options.entry, options.output, options.level, tested = options.tested, linkerOptions = options.linkerOptions)
+        compiler.compile(
+            klibs,
+            options.entry,
+            options.output,
+            options.target,
+            options.level,
+            tested = options.tested,
+            linkerOptions = options.linkerOptions,
+            checksAssertions = options.checksAssertions,
+            debuggable = options.debuggable,
+        )
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)
@@ -34,7 +45,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         return Protocol.UNSUPPORTED
     }
 
-    private companion object {
-        const val PLATFORM = "mingw_x64"
+    private fun platformLibraries(target: Target): List<Path> = platformLibraries.computeIfAbsent(target) {
+        standardLibrary.resolveSibling("../platform/${it.klibName}").normalize().takeIf(Files::isDirectory)?.listDirectoryEntries().orEmpty()
     }
 }

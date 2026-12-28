@@ -10,6 +10,7 @@ enum class FunctionFlag {
     NO_RETURN,
     PURE,
     FOREIGN,
+    CALLBACK,
     ;
 
     val mask: Int get() = 1 shl ordinal

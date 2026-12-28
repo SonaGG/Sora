@@ -14,7 +14,7 @@ internal class ForeignLowering(private val context: LoweringContext, private val
 
     fun lower(name: String, node: Int): Int? {
         LAYOUT_PROPERTIES[name]?.let { return layoutProperty(it, node) }
-        if (name == TYPE_OF) return function.instanceOf(companion(argumentType(node, 0)))
+        if (name == TYPE_OF) return function.members.instanceOf(companion(argumentType(node, 0)))
         val intrinsic = Annotations.argument(context.resolve(node), ProgramLowering.INTRINSIC_ANNOTATION)
         return when (intrinsic) {
             "INTEROP_CONVERT" -> convert(node)
@@ -58,7 +58,7 @@ internal class ForeignLowering(private val context: LoweringContext, private val
             ForeignArgument(type, value, type.managed)
         }
         val result = types.of(context.scope, typeArgument(node, arguments.size))
-        val value = conversions.call(arguments, result) { type, values -> flow.callIndirect(pointer, type, *values) }
+        val value = conversions.call(arguments, result) { type, values -> builder.callForeign(pointer, type, *values) }
         return function.coerce(value, result.managed, function.representation(node))
     }
 

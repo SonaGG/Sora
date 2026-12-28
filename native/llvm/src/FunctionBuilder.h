@@ -22,7 +22,7 @@ private:
     llvm::Value* emitStore(uint32_t index);
     llvm::Value* emitCall(uint32_t index);
     llvm::Value* emitAtomic(uint32_t index);
-    llvm::Value* emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments);
+    llvm::CallBase* emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments);
     llvm::Value* emitSwitch(uint32_t index);
     llvm::Value* extendIndex(llvm::Value* index);
     llvm::BasicBlock* predecessor(uint32_t block, llvm::BasicBlock* target) const;

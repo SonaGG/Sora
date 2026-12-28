@@ -18,6 +18,10 @@ struct RootScope {
     void visit(RootVisitor visitor, void* context) {
         for (size_t index = 0; index < count; ++index) visitor(context, reinterpret_cast<uintptr_t*>(&objects[index]));
     }
+
+    static void leave(uintptr_t stackPointer) {
+        while (sora_thread.roots && reinterpret_cast<uintptr_t>(sora_thread.roots) < stackPointer) sora_thread.roots = sora_thread.roots->previous;
+    }
 };
 
 }

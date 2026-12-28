@@ -3,28 +3,35 @@ package gg.sona.sora.link
 import gg.sona.sora.codegen.CompileOptions
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.OptimizationLevel
-import gg.sona.sora.codegen.Target
 import gg.sona.sora.mir.MirModule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 import kotlin.io.path.fileSize
-import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
-class EndToEndTest {
-    @TempDir
+abstract class EndToEndTest(private val host: ProgramHost, private val largestExecutable: Int) {
+    @TempDir(cleanup = CleanupMode.NEVER)
     lateinit var directory: Path
 
     private val codegen = NativeCodegen(Path.of(System.getProperty("sora.native.dir")))
-    private val linker = WindowsLinker(
+    private val linker = ProgramLinker.of(
+        host.target,
         codegen,
         Path.of(System.getProperty("sora.runtime.dir")),
-        Path.of(System.getProperty("sora.sysroot")),
+        Path.of(System.getProperty("sora.dependencies")),
     )
+
+    @BeforeEach
+    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+
+    @AfterEach
+    fun discardPrograms() = host.discard(directory)
 
     @Test
     fun movingCollectorKeepsEveryObject() {
@@ -60,7 +67,7 @@ class EndToEndTest {
             for (stress in listOf(false, true)) {
                 val (sum, time) = run(ThrowProgram(iterations = 2000, depth = 10, stress).build(), "throw", level)
                 assertEquals(2000L * 1999, sum, "$level")
-                if (level == OptimizationLevel.RELEASE && !stress) println("throw through 10 frames: ${time / 2000} ns")
+                if (level == OptimizationLevel.RELEASE && !stress) println("${host.target} throw through 10 frames: ${time / 2000} ns")
             }
         }
     }
@@ -72,34 +79,25 @@ class EndToEndTest {
             assertEquals(TREES_CHECKSUM, checksum)
             time / 1e6
         }
-        println("trees: %.2f ms median, %.2f ms best, %d full collections".format(times.sorted()[10], times.min(), output.last()))
+        println("${host.target} trees: %.2f ms median, %.2f ms best, %d full collections".format(times.sorted()[10], times.min(), output.last()))
     }
 
     @Test
     fun binariesStaySmall() {
         val executable = link(ListProgram(nodes = 10, stress = false).build(), "list", OptimizationLevel.RELEASE)
-        println("executable size: ${executable.fileSize()} bytes")
-        assertTrue(executable.fileSize() < 16 * 1024)
+        println("${host.target} executable size: ${executable.fileSize()} bytes")
+        assertTrue(executable.fileSize() < largestExecutable)
     }
 
     private fun link(program: MirModule, name: String, level: OptimizationLevel): Path {
-        val executable = directory.resolve("$name-$level.exe")
-        linker.link(listOf(codegen.compile(program, CompileOptions(Target.WINDOWS_X64, level))), executable)
+        val executable = host.executable(directory, "$name-$level")
+        linker.link(listOf(codegen.compile(program, CompileOptions(host.target, level))), executable)
         return executable
     }
 
     private fun run(program: MirModule, name: String, level: OptimizationLevel): List<Long> {
-        val log = directory.resolve("output-$level.txt")
-        val process = ProcessBuilder(link(program, name, level).toString())
-            .redirectErrorStream(true)
-            .redirectOutput(log.toFile())
-            .start()
-        if (!process.waitFor(20, TimeUnit.SECONDS)) {
-            process.destroyForcibly().waitFor()
-            fail("$level: timed out")
-        }
-        val output = log.readText()
-        assertEquals(0, process.exitValue(), "$level: $output")
+        val (code, output) = host.run(link(program, name, level))
+        assertEquals(0, code, "$level: $output")
         return output.lines().filter(String::isNotBlank).map(String::toLong)
     }
 

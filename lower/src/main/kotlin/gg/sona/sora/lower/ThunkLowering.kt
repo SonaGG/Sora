@@ -73,6 +73,17 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
     }
 
+    fun commonFrames(function: Declaration) {
+        flow.start()
+        val throwable = program.known.throwable
+        val top = heap.loadReference(builder.parameter(0), slot(checkNotNull(function.owner), "top"))
+        val traces = intArrayOf(top, builder.parameter(1)).map { heap.loadReference(it, slot(throwable, "stackTrace")) }
+        this.function.returnValue(builder.call(program.external(COMMON_FRAMES, COMMON_FRAMES_SIGNATURE), MirType.I32, *traces.toIntArray()))
+    }
+
+    private fun slot(owner: Declaration, field: String): Int =
+        program.shapes.of(owner).slot(owner.fields.first { it.simpleName == field }).offset
+
     fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean, prologue: List<Int>) {
         flow.start()
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
@@ -90,23 +101,47 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         if (onFailure != null) reportFailure(onFailure)
     }
 
-    fun callback(target: Declaration, signature: Signature, types: ForeignSignature) {
+    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {
         flow.start()
         val onFailure = flow.join()
         flow.handler = onFailure
-        ForeignConversions(context, function).callback(target, signature, types)
+        ForeignConversions(context, function).callback(target, signature, types, passing)
         flow.handler = null
         reportFailure(onFailure)
     }
 
+    fun runtimeCall(target: Declaration, signature: Signature, catches: Boolean) {
+        flow.start()
+        val onFailure = flow.join()
+        if (catches) flow.handler = onFailure
+        val value = calls.invoke(program.function(target), signature, IntArray(signature.parameters.size, builder::parameter))
+        if (!catches) return function.returnValue(value)
+        flow.handler = null
+        if (signature.result.isValue) builder.store(builder.parameter(signature.parameters.size), value, signature.result.size)
+        function.returnValue(builder.nullRef())
+        if (onFailure.edges.isEmpty()) return
+        flow.place(onFailure)
+        function.returnValue(heap.exception())
+    }
+
     private fun reportFailure(onFailure: Join) {
         flow.place(onFailure)
-        val toString = program.dispatch.selector(program.known.toString)
-        val text = calls.invoke(toString.index, toString.signature, intArrayOf(heap.exception()))
+        if (program.isLowered(SET_HOOK)) {
+            calls.invoke(program.external(PROCESS_UNHANDLED, HANDLER), HANDLER, intArrayOf(heap.exception()))
+            return flow.fail(program.external(TERMINATE, HANDLER), heap.exception())
+        }
+        val describe = program.known.describeThrowable
+        val text = calls.invoke(program.function(describe), program.signature(describe), intArrayOf(heap.exception()))
         flow.fail(program.runtime.reportUncaught, text)
     }
 
     private companion object {
+        const val SET_HOOK = "kotlin.native/setUnhandledExceptionHook"
+        const val PROCESS_UNHANDLED = "Kotlin_processUnhandledException"
+        const val TERMINATE = "Kotlin_terminateWithUnhandledException"
+        val HANDLER = Signature(listOf(Representation.REFERENCE), Representation.UNIT)
+        const val COMMON_FRAMES = "sora_common_frames"
+        val COMMON_FRAMES_SIGNATURE = Signature(listOf(Representation.REFERENCE, Representation.REFERENCE), Representation.INT)
         const val ARGUMENTS = "sora_arguments"
         val PROGRAM_ARGUMENTS = Signature(emptyList(), Representation.REFERENCE)
     }

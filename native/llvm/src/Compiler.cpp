@@ -1,5 +1,7 @@
 #include "Artifact.h"
+#include "DebugEmission.h"
 #include "ForeignLinker.h"
+#include "ForeignTransitions.h"
 #include "Format.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
@@ -13,7 +15,7 @@ namespace sora {
 
 namespace {
 
-std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind kind, llvm::SmallVectorImpl<char>& output) {
+std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind kind, unsigned level, llvm::SmallVectorImpl<char>& output) {
     llvm::raw_svector_ostream stream(output);
     if (kind == OutputKind::Ir) {
         module.print(stream, nullptr);
@@ -25,7 +27,8 @@ std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind 
     }
     auto type = kind == OutputKind::Assembly ? llvm::CodeGenFileType::AssemblyFile : llvm::CodeGenFileType::ObjectFile;
     llvm::legacy::PassManager passes;
-    if (machine.addPassesToEmitFile(passes, stream, nullptr, type)) return "target cannot emit this output";
+    bool failed = level == 0 ? addDebugEmission(machine, passes, stream, type) : machine.addPassesToEmitFile(passes, stream, nullptr, type);
+    if (failed) return "target cannot emit this output";
     passes.run(module);
     return {};
 }
@@ -42,7 +45,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     llvm::SmallVector<char, 0> output;
     auto kind = static_cast<OutputKind>(options.outputKind);
     error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift);
-    if (error.empty()) error = emit(*module, *machine, kind, output);
+    if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
     if (!error.empty()) return publish(result, error, true);
     publish(result, {output.data(), output.size()}, false);
 }
@@ -55,8 +58,9 @@ void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libra
                   SoraArtifact* result) {
     sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string& error) {
         sora::Reader reader(module, size);
-        auto program = sora::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
+        auto program = sora::ModuleBuilder(context, reader, options->debuggable).build(machine.getTargetTriple(), machine.createDataLayout());
         if (program) error = sora::ForeignLinker(*program).link({libraries, libraryCount});
+        if (program && error.empty()) sora::ForeignTransitions(*program).place();
         return error.empty() ? std::move(program) : nullptr;
     });
 }

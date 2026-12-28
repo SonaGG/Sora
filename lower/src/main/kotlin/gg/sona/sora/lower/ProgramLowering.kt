@@ -6,12 +6,14 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
+import gg.sona.sora.mir.SourceTable
 
 class ProgramLowering(
     private val libraries: List<Library>,
     private val collectsAlways: Boolean = false,
     internal val checksCasts: Boolean = false,
     internal val checksAssertions: Boolean = false,
+    internal val abi: ForeignAbi = ForeignAbi.WINDOWS_X64,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -35,7 +37,9 @@ class ProgramLowering(
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
-    internal val failures = InitializationFailures(this)
+    internal val threadStorages = ThreadStorages(this)
+    internal val runtimeCalls = RuntimeCallTable(this)
+    internal val initializations = InitializationStates(this)
     internal val associations = AssociatedObjects(this)
     internal val synthetics = SyntheticMembers(this)
     internal val storages = StaticStorages(this)
@@ -66,6 +70,7 @@ class ProgramLowering(
         associations.complete()
         typeTests.complete()
         statics.complete()
+        threadStorages.complete()
         classes.complete()
         return module
     }
@@ -89,6 +94,8 @@ class ProgramLowering(
         function.owner == null -> captures.of(function)
         else -> emptyList()
     }
+
+    internal fun isLowered(name: String): Boolean = functions.keys.any { it.name == name }
 
     internal fun string(text: String): Int = strings.getOrPut(text) { classes.string(text) }
 
@@ -146,17 +153,28 @@ class ProgramLowering(
         return index
     }
 
+    internal fun lowered(function: MirFunction, scope: Scope, body: FunctionLowering.() -> Unit): Int {
+        val index = module.add(function)
+        pending.addLast { lowering(scope, index, Representation.UNIT).body() }
+        return index
+    }
+
     private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
         val target = module.functions[function]
         val body = MirFunction(target.name, target.returnType, target.parameterTypes, target.flags)
-        val emission = Emission(body, runtime)
+        val emission = emission(body)
         emission.completion = signature.parameters.lastIndex
         FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()
         if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.split(body, function)
     }
 
     private fun lowering(scope: Scope, function: Int, result: Representation) =
-        FunctionLowering(LoweringContext(this, scope, Emission(module.functions[function], runtime)), result)
+        FunctionLowering(LoweringContext(this, scope, emission(module.functions[function])), result)
+
+    private fun emission(target: MirFunction): Emission {
+        target.trace(SourceTable())
+        return Emission(target, runtime)
+    }
 
     private fun drain() {
         do {
@@ -168,7 +186,8 @@ class ProgramLowering(
         for (symbol in RuntimeRequirements.of(name)) {
             val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
             if (type != null) classes.array(type).symbol = symbol
-            else if (symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
+            else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
+            else if (!runtimeCalls.export(symbol) && symbol.startsWith(Throwers.SYMBOL_PREFIX)) throwers.export(symbol)
         }
         declare(name, signature, 0)
     }
@@ -185,6 +204,7 @@ class ProgramLowering(
         pending.addLast {
             val lowering = lowering(declaration.scope, index, signature.result)
             when {
+                declaration.name == COMMON_FRAMES -> lowering.thunks.commonFrames(declaration)
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
                 external != null -> lowering.lowerExternal(external, signature)
                 isForeign -> lowering.lowerForeign(declaration, signature)
@@ -195,6 +215,7 @@ class ProgramLowering(
     }
 
     internal companion object {
+        private const val COMMON_FRAMES = "kotlin/Throwable.ExceptionTraceBuilder.commonStackFrames"
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
         private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"
@@ -204,7 +225,9 @@ class ProgramLowering(
             "kotlin/Double.toString" to "sora_double_to_string",
             "kotlin/Float.toString" to "sora_float_to_string",
             "kotlinx.cinterop/Pinned.unpin" to "sora_unpin",
+            "kotlin.native.ref/RegularWeakReferenceImpl.get" to "sora_weak_target",
         )
+        private const val WEAK_REFERENCE_TYPE = "sora_weak_reference_type"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"
         private val MANAGED = FunctionFlag.MANAGED.mask

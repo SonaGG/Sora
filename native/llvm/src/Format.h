@@ -5,9 +5,9 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 4;
+constexpr uint32_t kFormatVersion = 9;
 
-enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
+enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, I64I64, I64F64, F64I64, F64F64, Count };
 
 enum class Op : uint8_t {
     Param, Const, Null, GlobalAddress, FunctionAddress,
@@ -18,7 +18,7 @@ enum class Op : uint8_t {
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
     Thread, AddressBits, ToPointer, Invoke, InvokeIndirect, UIToFP,
-    AtomicExchange, AtomicAdd, CompareExchange,
+    AtomicExchange, AtomicAdd, CompareExchange, ByValue,
 };
 
 enum FunctionFlag : uint32_t {
@@ -31,12 +31,14 @@ enum FunctionFlag : uint32_t {
     kNoReturn = 1u << 6,
     kPure = 1u << 7,
     kForeign = 1u << 8,
+    kCallback = 1u << 9,
 };
 
 enum MemoryFlag : uint32_t {
     kVolatile = 1u << 0,
     kInvariant = 1u << 1,
     kNonNull = 1u << 2,
+    kAcquire = 1u << 3,
 };
 
 enum GlobalFlag : uint32_t {
@@ -49,12 +51,14 @@ enum class RelocationKind : uint32_t { Global64, Global32, Function32 };
 
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
-constexpr uint32_t kAliasShift = 3;
+constexpr uint32_t kAliasShift = 4;
 constexpr unsigned kManagedAddressSpace = 1;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
 constexpr char kThreadName[] = "sora_thread";
 constexpr char kForeignName[] = "sora-foreign";
+constexpr char kOwnName[] = "sora-own";
+constexpr char kCallbackName[] = "sora-callback";
 constexpr char kLeafName[] = "gc-leaf-function";
 constexpr char kGcName[] = "sora";
 

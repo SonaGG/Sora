@@ -13,7 +13,7 @@ class Library(private val klib: Klib, val ir: IrComponent? = klib.ir) {
     private val index by lazy { ir?.let(KlibIndex::build) }
     private val sources = HashMap<IrFile, SourceFile>()
 
-    val linkerOptions: List<String> get() = klib.manifest.words("linkerOpts")
+    fun linkerOptions(target: String): List<String> = klib.manifest.words("linkerOpts") + klib.manifest.words("linkerOpts.$target")
 
     fun stubs(target: String): List<MemorySegment> =
         klib.targets.filter { it.name == target }.flatMap { it.native }.filter { it.name.endsWith(".bc") }.map { it.content }

@@ -14,17 +14,21 @@ struct TypeInfo {
     uint32_t id;
     uint32_t instanceSize;
     uint8_t elementSize;
-    uint8_t elementsAreReferences;
+    uint8_t traits;
     uint16_t nameFlags;
     uint32_t referenceCount;
     uint32_t methodCount;
     uint32_t name;
     uint32_t table[];
 
+    static constexpr uint8_t kElementsAreReferences = 1;
+    static constexpr uint8_t kWeak = 2;
     static constexpr uint16_t kPackageLength = 0x3FFF;
     static constexpr uint16_t kShowsPackage = 0x4000;
     static constexpr uint16_t kShowsName = 0x8000;
 
+    bool elementsAreReferences() const { return traits & kElementsAreReferences; }
+    bool isWeak() const { return traits & kWeak; }
     const uint32_t* referenceOffsets() const { return table + methodCount; }
     const uint32_t* instanceRanges() const { return referenceOffsets() + referenceCount; }
 };
@@ -59,6 +63,9 @@ struct Object {
         state = kForwarded;
     }
 
+    uint32_t setBits(uint32_t bits) { return __atomic_fetch_or(&state, bits, __ATOMIC_ACQ_REL); }
+    uint32_t clearBits(uint32_t bits) { return __atomic_fetch_and(&state, ~bits, __ATOMIC_ACQ_REL); }
+
     uint32_t& elementCount() { return *reinterpret_cast<uint32_t*>(this + 1); }
     CompressedReference* field(uint32_t offset) {
         return reinterpret_cast<CompressedReference*>(reinterpret_cast<uint8_t*>(this) + offset);
@@ -74,7 +81,7 @@ struct Object {
     void visitReferences(Visit visit) {
         auto* info = typeInfo();
         for (uint32_t index = 0; index < info->referenceCount; ++index) visit(*field(info->referenceOffsets()[index]));
-        if (!info->elementsAreReferences) return;
+        if (!info->elementsAreReferences()) return;
         auto* elements = field(info->instanceSize);
         for (uint32_t index = 0; index < elementCount(); ++index) visit(elements[index]);
     }

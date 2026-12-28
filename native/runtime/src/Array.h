@@ -15,6 +15,7 @@ struct Array : Object {
     uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this) + typeInfo()->instanceSize; }
 
     static Array* create(TypeInfo& type, uint32_t count);
+    void store(uint32_t index, Object* value);
 };
 
 }

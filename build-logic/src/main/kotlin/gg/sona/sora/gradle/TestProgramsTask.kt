@@ -32,6 +32,9 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Input
     abstract val kotlinNativeHome: Property<String>
 
+    @get:Input
+    abstract val target: Property<String>
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -46,7 +49,7 @@ abstract class TestProgramsTask @Inject constructor(
             args("org.jetbrains.kotlin.cli.utilities.MainKt", "konanc")
             args(sources.files.map { it.path }.sorted())
             libraries.files.forEach { args("-l", it.path) }
-            args("-p", "library", "-nowarn", "-o", output.resolve("programs").path)
+            args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve("programs").path)
         }
     }
 }

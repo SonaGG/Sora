@@ -8,6 +8,10 @@ class FunctionCloner(private val flow: ControlFlow, private val target: MirFunct
     private val terminators = IntBuffer()
     private val phis = IntBuffer()
 
+    init {
+        source.sources?.let(target::trace)
+    }
+
     operator fun get(value: Int): Int = values[value]
 
     operator fun set(value: Int, copy: Int) {
@@ -28,6 +32,7 @@ class FunctionCloner(private val flow: ControlFlow, private val target: MirFunct
 
     fun copy(instruction: Int): Int {
         val op = source.op(instruction)
+        if (source.sources != null) target.location = source.locations[instruction]
         val copy = when {
             op == MirOp.PHI -> phi(instruction)
             op == MirOp.RET -> append(instruction, optional(source.first[instruction]), 0, 0)

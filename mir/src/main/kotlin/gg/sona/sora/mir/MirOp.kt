@@ -59,6 +59,7 @@ enum class MirOp(val operandCount: Int = 0) {
     ATOMIC_EXCHANGE(2),
     ATOMIC_ADD(2),
     COMPARE_EXCHANGE(3),
+    BY_VALUE(1),
     SUSPEND,
     RESUME(1),
     RESUMED,

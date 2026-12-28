@@ -58,3 +58,6 @@ fun asserts() {
     assert(++evaluations == 0) { "evaluated $evaluations" }
     println("evaluated $evaluations")
 }
+
+@OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+fun queriesMemory() = println(kotlin.native.runtime.Debugging.dumpMemory(1))

@@ -3,45 +3,44 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ByteReader.h"
 #include "Platform.h"
 
 namespace sora {
 
-struct StackLocation {
-    enum Kind : uint8_t { kRegister = 1, kDirect = 2, kIndirect = 3, kConstant = 4, kConstantIndex = 5 };
+#ifdef __aarch64__
+constexpr uint16_t kStackPointer = 31;
+#else
+constexpr uint16_t kStackPointer = 7;
+#endif
 
-    uint8_t kind;
-    uint8_t reserved0;
-    uint16_t size;
-    uint16_t dwarfRegister;
-    uint16_t reserved1;
+struct StackSlot {
     int32_t offset;
-
-    bool holdsReference() const { return kind == kRegister || kind == kIndirect; }
+    uint16_t dwarfRegister;
+    bool isRegister;
 };
 
-static_assert(sizeof(StackLocation) == 12);
+class StackMapReader : public ByteReader {
+public:
+    using ByteReader::ByteReader;
 
-struct StackRecord {
-    const StackLocation* locations;
-    uint32_t count;
+    StackSlot slot();
 };
 
 class StackMapTable {
 public:
     void load(ByteRange section);
-    StackRecord find(uintptr_t returnAddress) const;
+    const uint8_t* find(uintptr_t returnAddress) const;
+    bool isLoaded() const { return entries_; }
 
 private:
     struct Entry {
-        uintptr_t address;
-        const uint8_t* record;
+        uint32_t address;
+        uint32_t map;
     };
 
-    template <typename Visit>
-    static void visitRecords(ByteRange section, Visit visit);
-    void insert(uintptr_t address, const uint8_t* record);
-    static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 20); }
+    void insert(uintptr_t address, const uint8_t* map);
+    static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 32); }
 
     Entry* entries_;
     size_t mask_;

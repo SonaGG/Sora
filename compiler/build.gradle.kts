@@ -1,3 +1,4 @@
+import gg.sona.sora.gradle.RuntimePlatform
 import gg.sona.sora.gradle.TestInteropTask
 import gg.sona.sora.gradle.TestProgramsTask
 
@@ -15,6 +16,7 @@ dependencies {
     api(project(":lower"))
     api(project(":link"))
     api(project(":interop"))
+    testImplementation(testFixtures(project(":link")))
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }
@@ -22,29 +24,41 @@ dependencies {
 val konan = providers.systemProperty("user.home").map { "$it/.konan" }
 val kotlinNative = konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21" }
 
-val testInterop = tasks.register<TestInteropTask>("testInterop") {
-    sources.set(layout.projectDirectory.dir("src/test/interop"))
-    kotlinNativeHome.set(kotlinNative)
-    dependencies.set(konan.map { "$it/dependencies" })
-    outputDirectory.set(layout.buildDirectory.dir("test-interop"))
-}
+val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
+val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
 
-val testPrograms = tasks.register<TestProgramsTask>("testPrograms") {
-    sources.from(fileTree("src/test/programs"))
-    libraries.from(testInterop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
-    kotlinNativeHome.set(kotlinNative)
-    outputDirectory.set(layout.buildDirectory.dir("test-programs"))
+for (platform in RuntimePlatform.entries) {
+    val suffix = platform.taskSuffix
+
+    val interop = tasks.register<TestInteropTask>("testInterop$suffix") {
+        sources.set(layout.projectDirectory.dir("src/test/interop"))
+        kotlinNativeHome.set(kotlinNative)
+        dependencies.set(konan.map { "$it/dependencies" })
+        this.platform.set(platform)
+        outputDirectory.set(layout.buildDirectory.dir("interop/${platform.directory}"))
+    }
+
+    val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
+        sources.from(fileTree("src/test/programs") { if (platform.isLinux) exclude("windows/**") })
+        libraries.from(interop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
+    }
+
+    testInterop.configure { into(platform.klibName) { from(interop) } }
+    testPrograms.configure { into(platform.klibName) { from(programs) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val sysroot = konan.map { "$it/dependencies/msys2-mingw-w64-x86_64-2" }
+    val dependencies = konan.map { "$it/dependencies" }
     return CommandLineArgumentProvider {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
             "-Dsora.runtime.dir=${runtimeDirectory.get()}",
-            "-Dsora.sysroot=${sysroot.get()}",
+            "-Dsora.dependencies=${dependencies.get()}",
         )
     }
 }
@@ -60,16 +74,19 @@ tasks.named<JavaExec>("run") {
 }
 
 tasks.test {
-    val programs = testPrograms.flatMap { it.outputDirectory }
-    val interop = testInterop.flatMap { it.outputDirectory }
+    val programs = layout.buildDirectory.dir("test-programs")
+    val interop = layout.buildDirectory.dir("test-interop")
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
-    val platform = kotlinNative.map { "$it/klib/platform/mingw_x64" }
-    inputs.files(driverPath, runtimePath, programs, interop)
+    val platform = kotlinNative.map { "$it/klib/platform" }
+    inputs.files(driverPath, runtimePath, testPrograms, testInterop)
+    maxHeapSize = "2g"
+    systemProperty("junit.jupiter.execution.parallel.enabled", true)
+    systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
         listOf(
-            "-Dsora.test.programs=${programs.get().asFile}/programs.klib",
-            "-Dsora.test.interop=${interop.get().asFile}/shapes.klib",
+            "-Dsora.test.programs=${programs.get().asFile}",
+            "-Dsora.test.interop=${interop.get().asFile}",
             "-Dsora.test.stdlib=${standardLibrary.get()}",
             "-Dsora.test.platform=${platform.get()}",
         )

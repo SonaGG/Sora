@@ -26,8 +26,14 @@ internal class InitializerLowering(
         function.finish()
     }
 
-    fun instance(flag: Int, instance: Int, constructor: Declaration) = guarded(flag) {
-        calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(builder.objectAddress(instance)))
+    fun instance(flag: Int, instance: Int, constructor: Declaration) = guarded(flag) { construct(builder.objectAddress(instance), constructor) }
+
+    fun construct(instance: Int, constructor: Declaration) {
+        calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance))
+    }
+
+    fun fields(holder: Int, shape: ClassShape, fields: List<Declaration>) {
+        for (field in fields) if (flow.isReachable) members.initialize(holder, shape.slot(field))
     }
 
     fun instanceOf(type: Declaration) {
@@ -48,19 +54,23 @@ internal class InitializerLowering(
     private fun initialize(owner: Declaration?, fields: List<Declaration>) {
         val storage = if (owner == null) program.storages.of(source) else program.storages.of(owner)
         val holder = builder.objectAddress(storage.global)
-        for (field in fields) if (flow.isReachable) members.initialize(holder, storage.shape.slot(field))
+        fields(holder, storage.shape, fields)
     }
 
     private inline fun guarded(flag: Int, body: () -> Unit) {
         flow.start()
-        builder.call(program.failures.enter, MirType.VOID, builder.globalAddress(flag))
+        val isOwned = flow.split(builder.call(program.initializations.enter, MirType.I1, builder.globalAddress(flag)))
         val onFailure = flow.join()
         flow.handler = onFailure
         body()
         flow.handler = null
+        if (flow.isReachable) program.initializations.complete(builder, flag)
         function.finish()
-        if (onFailure.edges.isEmpty()) return
-        flow.place(onFailure)
-        flow.fail(program.failures.fail, builder.globalAddress(flag))
+        if (onFailure.edges.isNotEmpty()) {
+            flow.place(onFailure)
+            flow.fail(program.initializations.fail, builder.globalAddress(flag))
+        }
+        flow.enterFalse(isOwned)
+        function.finish()
     }
 }

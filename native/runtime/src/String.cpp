@@ -81,7 +81,7 @@ sora::String* sora_object_to_string(sora::Object* object) {
 
 sora::String* Kotlin_Byte_toString(int8_t value) { return sora::decimal(value); }
 
-sora::String* Kotlin_Short_toString(int16_t value) { return sora::decimal(value); }
+sora::String* Kotlin_Short_toString(int32_t value) { return sora::decimal(static_cast<int16_t>(value)); }
 
 sora::String* Kotlin_Int_toString(int32_t value) { return sora::decimal(value); }
 

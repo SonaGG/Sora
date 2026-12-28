@@ -11,9 +11,13 @@ namespace sora {
 
 namespace {
 
-llvm::CodeGenOptLevel codegenLevel(uint32_t level) {
-    if (level == 0) return llvm::CodeGenOptLevel::None;
+llvm::CodeGenOptLevel codegenLevel(uint32_t level, const llvm::Triple& triple) {
+    if (level == 0) return triple.isOSBinFormatELF() ? llvm::CodeGenOptLevel::Less : llvm::CodeGenOptLevel::None;
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
+}
+
+llvm::Reloc::Model relocationModel(const llvm::Triple& triple) {
+    return triple.isOSBinFormatELF() ? llvm::Reloc::Static : llvm::Reloc::PIC_;
 }
 
 std::string cacheKey(const SoraOptions& options) {
@@ -56,12 +60,11 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target) return nullptr;
         llvm::TargetOptions settings;
-        settings.FunctionSections = true;
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
-        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, llvm::Reloc::PIC_,
-                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel)));
+        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
+                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, triple)));
     }
     return machine.get();
 }

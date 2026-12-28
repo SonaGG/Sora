@@ -14,7 +14,7 @@ fun main() {
     println(abs(-7))
     println(pow(2.0, 10.0))
     println(getenv("SORA_NOT_SET")?.toKString())
-    println(getenv("SystemRoot")?.toKString()?.isNotEmpty())
+    println(getenv("PATH")?.toKString()?.isNotEmpty())
     val values = intArrayOf(5, 3, 9, -1, 7)
     values.usePinned { qsort(it.addressOf(0), values.size.convert(), sizeOf<IntVar>().convert(), staticCFunction(::compare)) }
     println(values.joinToString())
@@ -41,10 +41,10 @@ fun main() {
     println(EINTR)
     val length = ::strlen
     println(length("reference"))
-    val file = fopen("sora-posix.txt", "w")
+    val file = fopen("sora-posix.txt", "wb")
     fputs("line one\nline two\n", file)
     fclose(file)
-    val input = fopen("sora-posix.txt", "r")
+    val input = fopen("sora-posix.txt", "rb")
     memScoped {
         val buffer = allocArray<ByteVar>(100)
         while (fgets(buffer, 100, input) != null) print(buffer.toKString())
