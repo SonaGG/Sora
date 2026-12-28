@@ -5,8 +5,10 @@ import gg.sona.sora.link.ProgramHost
 import gg.sona.sora.link.ProgramResult
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.fileSize
@@ -18,7 +20,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 abstract class CompilerTest(private val host: ProgramHost) {
-    @TempDir
+    @TempDir(cleanup = CleanupMode.NEVER)
     lateinit var directory: Path
 
     private val compiler = Compiler.fromSystemProperties()
@@ -30,6 +32,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @BeforeEach
     fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+
+    @AfterEach
+    fun discardPrograms() = host.discard(directory)
 
     @Test
     fun helloWorld() = check("hello", "Hello, world!")
@@ -129,6 +134,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
         assertEquals(0, code)
         assertEquals(lines(listOf("3", "plain", "with space", "caf\u00E9 \u4E2D")), output)
     }
+
+    @Test
+    fun relocation() = check("relocation", "0")
 
     @Test
     fun traces() = checkRecorded("traces")

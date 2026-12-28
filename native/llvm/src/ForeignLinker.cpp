@@ -22,10 +22,24 @@ bool callsVariadic(llvm::Function& function) {
     });
 }
 
+llvm::Value* adaptWord(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
+    auto& layout = builder.GetInsertBlock()->getDataLayout();
+    auto* bits = builder.CreateBitOrPointerCast(value, builder.getIntNTy(layout.getTypeSizeInBits(value->getType())));
+    return builder.CreateBitOrPointerCast(builder.CreateIntCast(bits, builder.getIntNTy(layout.getTypeSizeInBits(type)), false), type);
+}
+
 llvm::Value* adapt(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
-    if (value->getType() == type) return value;
-    if (value->getType()->isIntegerTy() && type->isIntegerTy()) return builder.CreateIntCast(value, type, false);
-    return nullptr;
+    auto* source = value->getType();
+    if (source == type) return value;
+    if (source->isVoidTy() || type->isVoidTy() || source->isStructTy() != type->isStructTy()) return nullptr;
+    if (!type->isStructTy()) return adaptWord(builder, value, type);
+    if (source->getStructNumElements() != type->getStructNumElements()) return nullptr;
+    llvm::Value* result = llvm::PoisonValue::get(type);
+    for (unsigned index = 0; index < type->getStructNumElements(); ++index) {
+        auto* word = adaptWord(builder, builder.CreateExtractValue(value, index), type->getStructElementType(index));
+        result = builder.CreateInsertValue(result, word, index);
+    }
+    return result;
 }
 
 }

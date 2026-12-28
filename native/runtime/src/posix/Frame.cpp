@@ -42,12 +42,13 @@ bool Frame::step() {
     auto registers = [this](uint64_t number) { return valueOf(number); };
     auto frame = row.frameExpression ? evaluate(row.frameExpression, registers) : valueOf(row.frameRegister) + static_cast<uintptr_t>(row.frameOffset);
     auto returnIndex = registerIndex(common_.returnRegister);
-    if (row.rules[returnIndex].kind == UnwindRow::kUndefined) return false;
+    if (row.changed >> returnIndex & 1 && row.rules[returnIndex].kind == UnwindRow::kUndefined) return false;
     uintptr_t* saved[kRegisterCount];
-    for (size_t index = 0; index < kRegisterCount; ++index) {
+    __builtin_memcpy(saved, saved_, sizeof(saved));
+    for (auto changed = row.changed; changed; changed &= changed - 1) {
+        auto index = static_cast<size_t>(__builtin_ctz(changed));
         auto [kind, value] = row.rules[index];
         auto* expression = reinterpret_cast<const uint8_t*>(value);
-        saved[index] = saved_[index];
         switch (kind) {
             case UnwindRow::kUnchanged: break;
             case UnwindRow::kUndefined: saved[index] = nullptr; break;

@@ -4,8 +4,10 @@ import gg.sona.sora.codegen.CompileOptions
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.mir.MirModule
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.fileSize
@@ -13,8 +15,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-abstract class EndToEndTest(private val host: ProgramHost) {
-    @TempDir
+abstract class EndToEndTest(private val host: ProgramHost, private val largestExecutable: Int) {
+    @TempDir(cleanup = CleanupMode.NEVER)
     lateinit var directory: Path
 
     private val codegen = NativeCodegen(Path.of(System.getProperty("sora.native.dir")))
@@ -27,6 +29,9 @@ abstract class EndToEndTest(private val host: ProgramHost) {
 
     @BeforeEach
     fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+
+    @AfterEach
+    fun discardPrograms() = host.discard(directory)
 
     @Test
     fun movingCollectorKeepsEveryObject() {
@@ -81,7 +86,7 @@ abstract class EndToEndTest(private val host: ProgramHost) {
     fun binariesStaySmall() {
         val executable = link(ListProgram(nodes = 10, stress = false).build(), "list", OptimizationLevel.RELEASE)
         println("${host.target} executable size: ${executable.fileSize()} bytes")
-        assertTrue(executable.fileSize() < 24 * 1024)
+        assertTrue(executable.fileSize() < largestExecutable)
     }
 
     private fun link(program: MirModule, name: String, level: OptimizationLevel): Path {

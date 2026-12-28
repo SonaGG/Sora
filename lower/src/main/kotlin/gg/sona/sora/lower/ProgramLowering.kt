@@ -14,6 +14,7 @@ class ProgramLowering(
     private val collectsAlways: Boolean = false,
     internal val checksCasts: Boolean = false,
     internal val checksAssertions: Boolean = false,
+    internal val abi: ForeignAbi = ForeignAbi.WINDOWS_X64,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -141,6 +142,12 @@ class ProgramLowering(
     ): Int {
         val index = declare(name, signature, flags)
         pending.addLast { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
+        return index
+    }
+
+    internal fun lowered(function: MirFunction, scope: Scope, body: FunctionLowering.() -> Unit): Int {
+        val index = module.add(function)
+        pending.addLast { lowering(scope, index, Representation.UNIT).body() }
         return index
     }
 

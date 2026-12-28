@@ -38,9 +38,19 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
         return ProgramResult(process.exitValue(), log.readText()).also { log.deleteExisting() }
     }
 
+    fun discard(directory: Path) {
+        repeat(DELETE_ATTEMPTS) {
+            if (directory.toFile().deleteRecursively()) return
+            Thread.sleep(DELETE_PAUSE_MILLISECONDS)
+        }
+        throw AssertionError("$directory is still in use")
+    }
+
     private companion object {
+        const val DELETE_ATTEMPTS = 100
+        const val DELETE_PAUSE_MILLISECONDS = 50L
         const val TIMEOUT_SECONDS = 20L
-        const val MERGED = """exec "$0" "$@" 2>&1"""
+        const val MERGED = """exec \"$0\" \"$@\" 2>&1"""
         val DISTRIBUTION: String = System.getProperty("sora.wsl.distribution") ?: "Ubuntu"
 
         val session: Process? by lazy(::openSession)

@@ -1,6 +1,8 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.mir.FunctionFlag
+import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirType
 
 internal class CallbackTable(private val program: ProgramLowering) {
     private val callbacks = HashMap<Declaration, Int>()
@@ -8,7 +10,15 @@ internal class CallbackTable(private val program: ProgramLowering) {
     fun of(target: Declaration): Int = callbacks.getOrPut(target) {
         val types = program.foreignTypes.of(target)
         val name = "callback:${callbacks.size}:${target.name}"
-        program.lowered(name, types.carried, target.scope, FLAGS) { thunks.callback(target, program.signature(target), types) }
+        val passing = program.abi.convention.passing(types.parameters, types.result)
+        val function = MirFunction(name, returned(passing, types.result), passing.parameterTypes(), FLAGS, passing.copies(types.parameters))
+        program.lowered(function, target.scope) { thunks.callback(target, program.signature(target), types, passing) }
+    }
+
+    private fun returned(passing: ForeignPassing, result: ForeignType): MirType {
+        val type = passing.result.returned
+        val isNarrow = result.layout == null && (type == MirType.I8 || type == MirType.I16)
+        return if (isNarrow && program.abi.convention.extendsIntegers) MirType.I32 else type
     }
 
     private companion object {

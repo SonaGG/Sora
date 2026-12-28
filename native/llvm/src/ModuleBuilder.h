@@ -10,6 +10,8 @@
 
 namespace sora {
 
+llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment);
+
 class ModuleBuilder {
 public:
     ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable);

@@ -79,6 +79,9 @@ tasks.test {
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
     val platform = kotlinNative.map { "$it/klib/platform" }
     inputs.files(driverPath, runtimePath, testPrograms, testInterop)
+    maxHeapSize = "2g"
+    systemProperty("junit.jupiter.execution.parallel.enabled", true)
+    systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
         listOf(

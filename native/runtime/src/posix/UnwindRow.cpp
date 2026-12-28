@@ -68,7 +68,7 @@ private:
 
     [[gnu::noinline]] void set(uint64_t number, UnwindRow::Kind kind, intptr_t value) {
         auto index = registerIndex(number);
-        if (index < kRegisterCount) row_.rules[index] = {kind, value};
+        if (index < kRegisterCount) row_.set(index, {kind, value});
     }
 
     void setExpression(UnwindRow::Kind kind) {
@@ -79,7 +79,10 @@ private:
 
     void restore(uint64_t number) {
         auto index = registerIndex(number);
-        if (index < kRegisterCount) row_.rules[index] = initial_.rules[index];
+        if (index >= kRegisterCount) return;
+        auto bit = 1u << index;
+        row_.rules[index] = initial_.rules[index];
+        row_.changed = (row_.changed & ~bit) | (initial_.changed & bit);
     }
 
     void defineFrame(uint64_t number) {
@@ -141,7 +144,10 @@ private:
 }
 
 UnwindRow UnwindRow::at(const CommonDescription& common, const FrameDescription& description, uintptr_t address) {
-    UnwindRow row{};
+    UnwindRow row;
+    row.frameExpression = nullptr;
+    row.argumentsSize = 0;
+    row.changed = 0;
     RowBuilder builder(common, row);
     builder.run(common.instructions, common.end, 0, UINTPTR_MAX);
     builder.finishCommon();

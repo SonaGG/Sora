@@ -5,6 +5,7 @@ class MirFunction(
     val returnType: MirType,
     val parameterTypes: List<MirType>,
     val flags: Int,
+    val copies: List<ParameterCopy> = emptyList(),
 ) {
     var heads = IntBuffer(64)
         private set

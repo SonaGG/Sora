@@ -24,17 +24,13 @@ const uint8_t* UnwindSection::find(uintptr_t address) const {
     size_t count = countEncoding.read(reader);
     auto* entries = reinterpret_cast<const Entry*>(reader.cursor());
     auto offset = static_cast<intptr_t>(address - reinterpret_cast<uintptr_t>(index));
-    size_t first = 0;
-    while (count) {
+    if (!count || entries->function > offset) return nullptr;
+    while (count > 1) {
         size_t half = count / 2;
-        if (entries[first + half].function <= offset) {
-            first += half + 1;
-            count -= half + 1;
-        } else {
-            count = half;
-        }
+        entries += entries[half].function <= offset ? half : 0;
+        count -= half;
     }
-    return first ? index + entries[first - 1].description : nullptr;
+    return index + entries->description;
 }
 
 }

@@ -10,6 +10,7 @@ struct FunctionRecord {
     uint32_t flags = 0;
     Type returnType = Type::Void;
     llvm::ArrayRef<uint32_t> parameterTypes;
+    llvm::ArrayRef<uint32_t> copies;
     llvm::ArrayRef<uint32_t> heads;
     llvm::ArrayRef<uint32_t> first;
     llvm::ArrayRef<uint32_t> second;
