@@ -35,6 +35,8 @@ class ProgramLowering(
     internal val typeTests = TypeTests(this)
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
+    internal val failures = InitializationFailures(this)
+    internal val associations = AssociatedObjects(this)
     internal val synthetics = SyntheticMembers(this)
     internal val storages = StaticStorages(this)
     internal val known by lazy { KnownFunctions(resolver) }
@@ -54,12 +56,14 @@ class ProgramLowering(
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
         (initializers + main).forEach(::function)
         drain()
+        val eager = entries.eagerSources().map(storages::eagerInitializer)
         val fill = declare("fill:boxes", signature, MANAGED)
-        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, fill)
+        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, listOf(fill) + eager)
         drain()
         boxes.fill(fill)
         classes.number()
         dispatch.complete()
+        associations.complete()
         typeTests.complete()
         statics.complete()
         classes.complete()
@@ -97,6 +101,7 @@ class ProgramLowering(
         if (external in NEED_NAMES) classes.needsNames = true
         if (external == TYPE_TEST) classes.needsInstances = true
         val index = when {
+            external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
             else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
         }
@@ -154,7 +159,9 @@ class ProgramLowering(
         FunctionLowering(LoweringContext(this, scope, Emission(module.functions[function], runtime)), result)
 
     private fun drain() {
-        while (pending.isNotEmpty()) pending.removeFirst()()
+        do {
+            while (pending.isNotEmpty()) pending.removeFirst()()
+        } while (associations.discover())
     }
 
     internal fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {

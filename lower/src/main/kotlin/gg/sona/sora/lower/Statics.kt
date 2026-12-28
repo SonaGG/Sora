@@ -42,7 +42,7 @@ internal class Statics(private val program: ProgramLowering) {
     }
 
     fun flag(name: String): Int =
-        program.module.add(MirGlobal("initialized:$name", ByteArray(1), alignment = 1, isConstant = false, isExported = false))
+        program.module.add(MirGlobal("initialized:$name", ByteArray(InitializationFailures.FLAG_SIZE), alignment = 1, isConstant = false, isExported = false))
 
     fun complete() {
         table(ROOTS, roots.map { Relocation(0, it) })

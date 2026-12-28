@@ -28,11 +28,19 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val fields = declared.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
         val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.module.add(shape.layout.typeInfo()), shape)
-        val pending = shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.toSet()
+        val pending = shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.filterNot(::isEager).toSet()
         val initializer = if (pending.isEmpty()) null else program.initializer(name, scope) { flag ->
             initializers.fields(flag, owner, fields.filter { it in pending })
         }
         return StaticStorage(global, shape, initializer)
+    }
+
+    fun eagerInitializer(source: SourceFile): Int {
+        val name = "initialize:eager:${source.packageName}:${source.file.index}"
+        val fields = of(source).shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.filter(::isEager)
+        return program.lowered(name, Signature(emptyList(), Representation.UNIT), source.scope) {
+            initializers.eagerFields(source.staticFields.filter { it in fields })
+        }
     }
 
     fun ofObject(type: Declaration): StaticStorage = objects[type] ?: run {
@@ -96,6 +104,8 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     private fun isConstant(type: Declaration, shape: ClassShape): Boolean =
         program.resolver.superclass(type) == null && type.members.none { it.kind == NodeKind.ANONYMOUS_INITIALIZER } && shape.own.none(::needsCode)
+
+    private fun isEager(field: Declaration): Boolean = field.owner == null && field.parent?.let(EntryPoint::isEager) == true
 
     private fun needsCode(slot: FieldSlot): Boolean {
         val field = checkNotNull(slot.declaration)

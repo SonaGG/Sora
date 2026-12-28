@@ -14,36 +14,53 @@ internal class InitializerLowering(
     private val builder = context.builder
     private val flow = context.flow
 
-    fun fields(flag: Int, owner: Declaration?, fields: List<Declaration>) {
-        start(flag)
+    fun fields(flag: Int, owner: Declaration?, fields: List<Declaration>) = guarded(flag) {
         if (owner?.classFlags?.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer?.let(members::ensure)
-        val storage = if (owner == null) program.storages.of(source) else program.storages.of(owner)
-        val holder = builder.objectAddress(storage.global)
-        for (field in fields) if (flow.isReachable) members.initialize(holder, storage.shape.slot(field))
+        initialize(owner, fields)
         if (owner != null && flow.isReachable) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
+    }
+
+    fun eagerFields(fields: List<Declaration>) {
+        flow.start()
+        initialize(null, fields)
         function.finish()
     }
 
-    fun instance(flag: Int, instance: Int, constructor: Declaration) {
-        start(flag)
+    fun instance(flag: Int, instance: Int, constructor: Declaration) = guarded(flag) {
         calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(builder.objectAddress(instance)))
-        function.finish()
     }
 
-    fun enumEntries(flag: Int, type: Declaration, instances: Map<Declaration, Int>) {
-        start(flag)
+    fun instanceOf(type: Declaration) {
+        flow.start()
+        function.returnValue(members.instanceOf(type))
+    }
+
+    fun enumEntries(flag: Int, type: Declaration, instances: Map<Declaration, Int>) = guarded(flag) {
         for ((entry, instance) in instances) {
-            if (!flow.isReachable) return
+            if (!flow.isReachable) return@guarded
             function.enterInstance(builder.objectAddress(instance))
             function.lowerStatement(context.initializer(entry))
         }
         if (flow.isReachable) program.storages.of(type).initializer?.let(members::ensure)
         if (flow.isReachable) program.storages.initializerOfCompanion(type)?.let(members::ensure)
-        function.finish()
     }
 
-    private fun start(flag: Int) {
+    private fun initialize(owner: Declaration?, fields: List<Declaration>) {
+        val storage = if (owner == null) program.storages.of(source) else program.storages.of(owner)
+        val holder = builder.objectAddress(storage.global)
+        for (field in fields) if (flow.isReachable) members.initialize(holder, storage.shape.slot(field))
+    }
+
+    private inline fun guarded(flag: Int, body: () -> Unit) {
         flow.start()
-        builder.store(builder.globalAddress(flag), builder.const(MirType.I8, 1), 1)
+        builder.call(program.failures.enter, MirType.VOID, builder.globalAddress(flag))
+        val onFailure = flow.join()
+        flow.handler = onFailure
+        body()
+        flow.handler = null
+        function.finish()
+        if (onFailure.edges.isEmpty()) return
+        flow.place(onFailure)
+        flow.fail(program.failures.fail, builder.globalAddress(flag))
     }
 }

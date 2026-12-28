@@ -24,6 +24,8 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     val instantiated: Collection<ClassInfo> get() = classes.values
 
+    val described: Set<Declaration> get() = descriptors.keys + classes.keys.filterIsInstance<Declaration>()
+
     var needsNames = false
     var needsInstances = false
 
