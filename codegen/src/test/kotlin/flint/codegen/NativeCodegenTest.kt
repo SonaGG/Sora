@@ -1,0 +1,79 @@
+package flint.codegen
+
+import flint.mir.MirModule
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+class NativeCodegenTest {
+    private val codegen = NativeCodegen(Path.of(System.getProperty("flint.native.dir")))
+
+    @Test
+    fun emitsObjectsForEveryTarget() {
+        for (target in Target.entries) {
+            for (level in OptimizationLevel.entries) {
+                assertTrue(codegen.compile(SampleModules.callLoop(), CompileOptions(target, level)).size > 100, "$target $level")
+            }
+        }
+    }
+
+    @Test
+    fun keepsReferencesInRegistersAcrossCalls() {
+        for (target in Target.entries) {
+            val assembly = assembly(SampleModules.callLoop(), target)
+            val loop = LOOP.find(assembly)?.value ?: fail("$target: no loop in\n$assembly")
+            assertContains(loop, "slow")
+            assertFalse(STACK_ACCESS.containsMatchIn(loop), "$target\n$loop")
+        }
+    }
+
+    @Test
+    fun relocatesDecodedReferences() {
+        val ir = ir(SampleModules.decodeAfterCall())
+        assertContains(ir, "gc-live")
+        assertContains(ir, "gc.relocate")
+        assertFalse("@flint.decode" in ir)
+    }
+
+    @Test
+    fun rejectsCompressedReferencesAcrossSafepoints() {
+        val failure = assertFailsWith<CodegenException> { ir(SampleModules.compressedPhiAcrossCall()) }
+        assertContains(failure.message.orEmpty(), "compressed reference lives across a safepoint in walk")
+    }
+
+    @Test
+    fun survivesMoreLiveReferencesThanRegisters() {
+        for (target in Target.entries) {
+            for (count in listOf(4, 12, 20, 60)) {
+                codegen.compile(SampleModules.manyLiveReferences(count), CompileOptions(target, OptimizationLevel.RELEASE))
+            }
+        }
+    }
+
+    @Test
+    fun parallelOutputIsDeterministic() {
+        val options = CompileOptions(Target.WINDOWS_X64, OptimizationLevel.RELEASE)
+        val expected = codegen.compile(SampleModules.callLoop(), options)
+        Executors.newFixedThreadPool(8).use { pool ->
+            val results = List(64) { pool.submit<ByteArray> { codegen.compile(SampleModules.callLoop(), options) } }
+            for (result in results) assertContentEquals(expected, result.get())
+        }
+    }
+
+    private fun assembly(module: MirModule, target: Target): String =
+        codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
+
+    private fun ir(module: MirModule): String =
+        codegen.compile(module, CompileOptions(Target.WINDOWS_X64, OptimizationLevel.RELEASE, OutputKind.IR)).decodeToString()
+
+    private companion object {
+        val LOOP = Regex("""(L?BB\d+_\d+):(?:(?!BB\d+_\d+:)[\s\S])*?(?:j\w+|b\.\w+)\s+\.?\1""")
+        val STACK_ACCESS = Regex("""\(%[re][sb]p\)|\[(?:sp|x29)""")
+    }
+}

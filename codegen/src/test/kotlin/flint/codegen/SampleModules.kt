@@ -1,0 +1,73 @@
+package flint.codegen
+
+import flint.mir.FunctionFlag
+import flint.mir.IntPredicate
+import flint.mir.MirBuilder
+import flint.mir.MirFunction
+import flint.mir.MirModule
+import flint.mir.MirOp
+import flint.mir.MirType
+
+internal object SampleModules {
+    fun callLoop(): MirModule = module { slow, builder ->
+        val entry = builder.startBlock()
+        val zero = builder.const(MirType.I64, 0)
+        val one = builder.const(MirType.I64, 1)
+        builder.branch(1)
+        val loop = builder.startBlock()
+        val index = builder.phi(MirType.I64, 2)
+        val sum = builder.phi(MirType.I64, 2)
+        builder.call(slow, MirType.VOID)
+        val value = builder.load(MirType.I64, builder.offset(builder.parameter(0), 8), 8)
+        val nextSum = builder.binary(MirOp.ADD, sum, value)
+        val nextIndex = builder.binary(MirOp.ADD, index, one)
+        builder.branch(builder.compare(IntPredicate.EQ, nextIndex, builder.parameter(1)), 2, 1)
+        builder.startBlock()
+        builder.ret(nextSum)
+        builder.setIncoming(index, 0, entry, zero)
+        builder.setIncoming(index, 1, loop, nextIndex)
+        builder.setIncoming(sum, 0, entry, zero)
+        builder.setIncoming(sum, 1, loop, nextSum)
+    }
+
+    fun decodeAfterCall(): MirModule = module { slow, builder ->
+        builder.startBlock()
+        val compressed = builder.load(MirType.I32, builder.parameter(0), 4)
+        builder.call(slow, MirType.VOID)
+        builder.ret(builder.load(MirType.I64, builder.decode(compressed), 8))
+    }
+
+    fun compressedPhiAcrossCall(): MirModule = module { slow, builder ->
+        builder.startBlock()
+        val early = builder.load(MirType.I32, builder.parameter(0), 4)
+        builder.branch(builder.compare(IntPredicate.EQ, builder.parameter(1), builder.const(MirType.I64, 0)), 1, 2)
+        builder.startBlock()
+        builder.call(slow, MirType.VOID)
+        builder.branch(3)
+        builder.startBlock()
+        val late = builder.load(MirType.I32, builder.offset(builder.parameter(0), 4), 4)
+        builder.branch(3)
+        builder.startBlock()
+        val merged = builder.phi(MirType.I32, 2)
+        builder.setIncoming(merged, 0, 1, early)
+        builder.setIncoming(merged, 1, 2, late)
+        builder.ret(builder.load(MirType.I64, builder.decode(merged), 8))
+    }
+
+    fun manyLiveReferences(count: Int): MirModule = module { slow, builder ->
+        builder.startBlock()
+        val references = List(count) { builder.decode(builder.load(MirType.I32, builder.offset(builder.parameter(0), it * 4), 4)) }
+        builder.call(slow, MirType.VOID)
+        builder.ret(references.map { builder.load(MirType.I64, it, 8) }.reduce { a, b -> builder.binary(MirOp.XOR, a, b) })
+    }
+
+    private fun module(body: (Int, MirBuilder) -> Unit): MirModule {
+        val module = MirModule("sample")
+        val slow = module.add(MirFunction("slow", MirType.VOID, emptyList(), 0))
+        val flags = FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask
+        val function = MirFunction("walk", MirType.I64, listOf(MirType.REF, MirType.I64), flags)
+        module.add(function)
+        body(slow, MirBuilder(function))
+        return module
+    }
+}

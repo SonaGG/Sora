@@ -1,0 +1,93 @@
+package flint.codegen
+
+import flint.mir.IntBuffer
+import flint.mir.MirFunction
+import flint.mir.MirGlobal
+import flint.mir.MirModule
+import java.lang.foreign.Arena
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout
+
+internal class ModulePacker(private val module: MirModule) {
+    private val name = module.name.encodeToByteArray()
+    private val functionNames = Array(module.functions.size) { module.functions[it].name.encodeToByteArray() }
+    private val globalNames = Array(module.globals.size) { module.globals[it].name.encodeToByteArray() }
+    private lateinit var segment: MemorySegment
+    private var position = 0L
+
+    fun pack(arena: Arena): MemorySegment {
+        segment = arena.allocate(size(), Int.SIZE_BYTES.toLong())
+        word(MAGIC)
+        word(VERSION)
+        bytes(name)
+        word(module.globals.size)
+        word(module.functions.size)
+        module.globals.forEachIndexed(::global)
+        module.functions.forEachIndexed(::function)
+        return segment
+    }
+
+    private fun global(index: Int, global: MirGlobal) {
+        bytes(globalNames[index])
+        word((if (global.isConstant) 1 else 0) or (if (global.isExported) 2 else 0))
+        word(global.alignment)
+        bytes(global.bytes)
+        word(global.relocations.size)
+        for (relocation in global.relocations) {
+            word(relocation.offset)
+            word(relocation.targetGlobal)
+        }
+    }
+
+    private fun function(index: Int, function: MirFunction) {
+        bytes(functionNames[index])
+        word(function.flags)
+        word(function.returnType.ordinal)
+        word(function.parameterTypes.size)
+        word(function.heads.size)
+        word(function.blockStarts.size)
+        word(function.extra.size)
+        for (type in function.parameterTypes) word(type.ordinal)
+        words(function.heads)
+        words(function.first)
+        words(function.second)
+        words(function.third)
+        words(function.blockStarts)
+        words(function.extra)
+    }
+
+    private fun size(): Long {
+        var words = 4L + paddedWords(name)
+        module.globals.forEachIndexed { index, global ->
+            words += 5 + paddedWords(globalNames[index]) + paddedWords(global.bytes) + global.relocations.size * 2
+        }
+        module.functions.forEachIndexed { index, function ->
+            words += 7 + paddedWords(functionNames[index]) + function.parameterTypes.size
+            words += function.heads.size * 4L + function.blockStarts.size + function.extra.size
+        }
+        return (words + 1) * Int.SIZE_BYTES
+    }
+
+    private fun paddedWords(bytes: ByteArray): Int = (bytes.size + 3) / Int.SIZE_BYTES
+
+    private fun word(value: Int) {
+        segment.set(ValueLayout.JAVA_INT, position, value)
+        position += Int.SIZE_BYTES
+    }
+
+    private fun words(buffer: IntBuffer) {
+        MemorySegment.copy(buffer.array(), 0, segment, ValueLayout.JAVA_INT, position, buffer.size)
+        position += buffer.size.toLong() * Int.SIZE_BYTES
+    }
+
+    private fun bytes(value: ByteArray) {
+        word(value.size)
+        MemorySegment.copy(value, 0, segment, ValueLayout.JAVA_BYTE, position, value.size)
+        position += paddedWords(value).toLong() * Int.SIZE_BYTES
+    }
+
+    private companion object {
+        const val MAGIC = 0x464C4E54
+        const val VERSION = 1
+    }
+}
