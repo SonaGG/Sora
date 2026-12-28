@@ -7,4 +7,5 @@ data class CompileOptions(
     val cpu: String = target.baselineCpu,
     val features: String = "",
     val compressedShift: Int = 3,
+    val debuggable: Boolean = false,
 )

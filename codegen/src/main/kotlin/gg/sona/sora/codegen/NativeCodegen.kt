@@ -77,6 +77,7 @@ class NativeCodegen(directory: Path) {
         segment.set(ValueLayout.JAVA_INT, 24, options.level.ordinal)
         segment.set(ValueLayout.JAVA_INT, 28, options.output.ordinal)
         segment.set(ValueLayout.JAVA_INT, 32, options.compressedShift)
+        segment.set(ValueLayout.JAVA_INT, 36, if (options.debuggable) 1 else 0)
         return segment
     }
 

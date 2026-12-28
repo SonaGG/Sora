@@ -15,10 +15,12 @@ internal class SourceTrace(
     name: String,
 ) {
     private var lines = source.lines
+    private val names = arrayListOf(lines.path to name)
     private var scope = table.scope(symbols.indexOf(name), symbols.indexOf(lines.path), target.location)
 
-    fun declare(offset: Int) {
-        if (offset >= 0) table.declare(scope, lines.line(offset))
+    fun declare(name: String, offset: Int, isHidden: Boolean = false) {
+        names[names.lastIndex] = lines.path to name
+        table.declare(scope, symbols.indexOf(name), if (offset >= 0) lines.line(offset) else 0, isHidden)
         enter(offset)
     }
 
@@ -31,12 +33,16 @@ internal class SourceTrace(
         val outerScope = scope
         val symbol = tree[block, Slot.SYMBOL]
         lines = LineTable.of(source.file, tree, block)
-        val name = if (symbol == IrTree.NONE) symbols.indexOf(lines.path) else symbols.indexOf(source.name(SymbolReference(symbol)))
-        scope = table.scope(name, symbols.indexOf(lines.path), target.location)
-        declare(tree[block, Slot.INLINED_START_OFFSET])
+        val inner = if (symbol == IrTree.NONE) "${enclosing(lines.path)}.${TraceName.ANONYMOUS}" else TraceName.of(source.name(SymbolReference(symbol)))
+        names.add(lines.path to inner)
+        scope = table.scope(symbols.indexOf(inner), symbols.indexOf(lines.path), target.location)
+        declare(inner, tree[block, Slot.INLINED_START_OFFSET])
         return action().also {
             lines = outerLines
             scope = outerScope
+            names.removeLast()
         }
     }
+
+    private fun enclosing(path: String): String = (names.firstOrNull { it.first == path } ?: names.last()).second
 }

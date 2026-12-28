@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 5;
+constexpr uint32_t kFormatVersion = 6;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
 

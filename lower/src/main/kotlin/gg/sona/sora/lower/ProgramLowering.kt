@@ -14,7 +14,6 @@ class ProgramLowering(
     private val collectsAlways: Boolean = false,
     internal val checksCasts: Boolean = false,
     internal val checksAssertions: Boolean = false,
-    private val tracesSources: Boolean = false,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -158,7 +157,7 @@ class ProgramLowering(
         FunctionLowering(LoweringContext(this, scope, emission(module.functions[function])), result)
 
     private fun emission(target: MirFunction): Emission {
-        if (tracesSources) target.trace(SourceTable())
+        target.trace(SourceTable())
         return Emission(target, runtime)
     }
 
@@ -187,6 +186,7 @@ class ProgramLowering(
         pending.addLast {
             val lowering = lowering(declaration.scope, index, signature.result)
             when {
+                declaration.name == COMMON_FRAMES -> lowering.thunks.commonFrames(declaration)
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
                 external != null -> lowering.lowerExternal(external, signature)
                 isForeign -> lowering.lowerForeign(declaration, signature)
@@ -197,6 +197,7 @@ class ProgramLowering(
     }
 
     internal companion object {
+        private const val COMMON_FRAMES = "kotlin/Throwable.ExceptionTraceBuilder.commonStackFrames"
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
         private const val DEFAULT_TO_STRING = "sora_object_to_string"
         private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"

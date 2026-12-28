@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "Platform.h"
+#include "VariableLength.h"
 
 namespace sora {
 
@@ -17,23 +18,11 @@ class StackMapReader {
 public:
     explicit StackMapReader(const uint8_t* cursor) : cursor_(cursor) {}
 
-    uint64_t next() {
-        uint64_t value = *cursor_++;
-        if (value < 0x80) return value;
-        value &= 0x7F;
-        for (unsigned shift = 7;; shift += 7) {
-            uint64_t byte = *cursor_++;
-            value |= (byte & 0x7F) << shift;
-            if (byte < 0x80) return value;
-        }
-    }
-
+    uint64_t next() { return readUnsigned(cursor_); }
     StackSlot slot();
     const uint8_t* cursor() const { return cursor_; }
 
 private:
-    int64_t nextSigned();
-
     const uint8_t* cursor_;
 };
 

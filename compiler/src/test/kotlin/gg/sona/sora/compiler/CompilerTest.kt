@@ -124,6 +124,9 @@ class CompilerTest {
     }
 
     @Test
+    fun traces() = checkRecorded("traces")
+
+    @Test
     fun coroutines() = checkRecorded("coroutines")
 
     @Test
@@ -183,7 +186,9 @@ class CompilerTest {
     fun divisionByZeroStopsTheProgram() {
         val (code, output) = run(compile("failures/divides", OptimizationLevel.RELEASE))
         assertEquals(134, code)
-        assertEquals("before\r\nUncaught Kotlin exception: kotlin.ArithmeticException\r\n", output)
+        val lines = output.lines()
+        assertEquals(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException"), lines.take(2))
+        assertContains(lines[2], "at failures.divides(")
     }
 
     @Test
@@ -199,7 +204,9 @@ class CompilerTest {
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = run(compile("failures/$name", level))
         assertEquals(134, code)
-        assertEquals("Uncaught Kotlin exception: $message\r\n", output)
+        val lines = output.lines()
+        assertEquals("Uncaught Kotlin exception: $message", lines.first())
+        assertContains(output, Regex("""\r\n    at failures\.\w+\(\w+\.kt:\d+\)\r\n"""))
     }
 
     private fun check(name: String, vararg lines: String) {

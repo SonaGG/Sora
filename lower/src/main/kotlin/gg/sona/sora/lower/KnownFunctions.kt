@@ -10,8 +10,12 @@ internal class KnownFunctions(private val resolver: Resolver) {
 
     val hashCode: Declaration = any.functions.first { it.name == "kotlin/Any.hashCode" }
 
+    val throwable: Declaration = resolver.classNamed("kotlin", "Throwable")
+
+    val describeThrowable: Declaration by lazy { throwable.functions.first { it.name == "kotlin/Throwable.dumpStackTrace" } }
+
     val throwableMessage: Declaration by lazy {
-        resolver.classNamed("kotlin", "Throwable").functions.first { it.name == "kotlin/Throwable.message.<get-message>" }
+        throwable.functions.first { it.name == "kotlin/Throwable.message.<get-message>" }
     }
 
     val concatenate: Declaration by lazy {

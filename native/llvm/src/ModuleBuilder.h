@@ -12,7 +12,7 @@ namespace sora {
 
 class ModuleBuilder {
 public:
-    ModuleBuilder(llvm::LLVMContext& context, Reader& reader);
+    ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable);
 
     std::unique_ptr<llvm::Module> build(const llvm::Triple& triple, const llvm::DataLayout& layout);
 
@@ -36,6 +36,7 @@ private:
 
     llvm::LLVMContext& context_;
     Reader& reader_;
+    bool debuggable_;
     std::unique_ptr<llvm::Module> module_;
     llvm::Type* types_[static_cast<size_t>(Type::Count)];
     std::unique_ptr<DebugBuilder> debug_;

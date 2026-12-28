@@ -55,6 +55,17 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
     }
 
+    fun commonFrames(function: Declaration) {
+        flow.start()
+        val throwable = program.known.throwable
+        val top = heap.loadReference(builder.parameter(0), slot(checkNotNull(function.owner), "top"))
+        val traces = intArrayOf(top, builder.parameter(1)).map { heap.loadReference(it, slot(throwable, "stackTrace")) }
+        this.function.returnValue(builder.call(program.external(COMMON_FRAMES, COMMON_FRAMES_SIGNATURE), MirType.I32, *traces.toIntArray()))
+    }
+
+    private fun slot(owner: Declaration, field: String): Int =
+        program.shapes.of(owner).slot(owner.fields.first { it.simpleName == field }).offset
+
     fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean) {
         flow.start()
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
@@ -82,12 +93,14 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
 
     private fun reportFailure(onFailure: Join) {
         flow.place(onFailure)
-        val toString = program.dispatch.selector(program.known.toString)
-        val text = calls.invoke(toString.index, toString.signature, intArrayOf(heap.exception()))
+        val describe = program.known.describeThrowable
+        val text = calls.invoke(program.function(describe), program.signature(describe), intArrayOf(heap.exception()))
         flow.fail(program.runtime.reportUncaught, text)
     }
 
     private companion object {
+        const val COMMON_FRAMES = "sora_common_frames"
+        val COMMON_FRAMES_SIGNATURE = Signature(listOf(Representation.REFERENCE, Representation.REFERENCE), Representation.INT)
         const val ARGUMENTS = "sora_arguments"
         val PROGRAM_ARGUMENTS = Signature(emptyList(), Representation.REFERENCE)
     }

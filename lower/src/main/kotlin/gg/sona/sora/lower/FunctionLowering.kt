@@ -97,7 +97,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     fun enterInline(callee: Declaration, arguments: List<InlineArgument>) {
-        context.trace?.declare(callee[Slot.START_OFFSET])
+        context.declare(callee)
         for (argument in arguments) bind(callee, argument)
         entry.statics(callee)
     }
@@ -228,7 +228,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         }
 
     private fun lowerDeclared(function: Declaration) {
-        context.trace?.declare(function[Slot.START_OFFSET])
+        context.declare(function)
         val body = context.statements(function)
         if (tree.kind(body) == NodeKind.SYNTHETIC_BODY) {
             enums.lowerGenerated(checkNotNull(function.owner), SyntheticBodyKind.entries[tree[body, Slot.SYNTHETIC_KIND]])

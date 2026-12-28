@@ -7,7 +7,8 @@
 
 namespace sora {
 
-ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader) : context_(context), reader_(reader) {
+ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool debuggable)
+    : context_(context), reader_(reader), debuggable_(debuggable) {
     types_[static_cast<size_t>(Type::Void)] = llvm::Type::getVoidTy(context);
     types_[static_cast<size_t>(Type::I1)] = llvm::Type::getInt1Ty(context);
     types_[static_cast<size_t>(Type::I8)] = llvm::Type::getInt8Ty(context);
@@ -27,7 +28,7 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
     module_->setDataLayout(layout.getStringRepresentation() + "-ni:1");
     std::vector<llvm::StringRef> symbols(reader_.word());
     for (auto& symbol : symbols) symbol = reader_.string();
-    if (!symbols.empty() && !reader_.failed()) debug_ = std::make_unique<DebugBuilder>(*module_, std::move(symbols));
+    if (!symbols.empty() && !reader_.failed()) debug_ = std::make_unique<DebugBuilder>(*module_, std::move(symbols), debuggable_);
     uint32_t globalCount = reader_.word();
     uint32_t functionCount = reader_.word();
     declareIntrinsics();

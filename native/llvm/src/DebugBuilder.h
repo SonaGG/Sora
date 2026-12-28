@@ -9,15 +9,15 @@ namespace sora {
 
 class DebugBuilder {
 public:
-    DebugBuilder(llvm::Module& module, std::vector<llvm::StringRef> symbols);
+    DebugBuilder(llvm::Module& module, std::vector<llvm::StringRef> symbols, bool debuggable);
 
     std::vector<llvm::DILocation*> locate(const FunctionRecord& record, llvm::Function& function);
     void finish() { builder_.finalize(); }
 
 private:
     llvm::DIFile* file(uint32_t symbol);
-    llvm::DISubprogram* subprogram(uint32_t name, uint32_t file, uint32_t line, llvm::StringRef linkageName);
-    llvm::DISubprogram* inlined(uint32_t name, uint32_t file, uint32_t line);
+    llvm::DISubprogram* subprogram(uint32_t name, uint32_t file, uint32_t line, llvm::StringRef linkageName, bool isHidden);
+    llvm::DISubprogram* inlined(uint32_t name, uint32_t file, uint32_t line, bool isHidden);
 
     llvm::DIBuilder builder_;
     std::vector<llvm::StringRef> symbols_;

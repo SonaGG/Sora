@@ -14,11 +14,14 @@ class SourceTable {
         scopes.add(file)
         scopes.add(0)
         scopes.add(call)
+        scopes.add(1)
         return scope
     }
 
-    fun declare(scope: Int, line: Int) {
+    fun declare(scope: Int, name: Int, line: Int, isHidden: Boolean) {
+        scopes[scope * SCOPE_WORDS] = name
         scopes[scope * SCOPE_WORDS + 2] = line
+        scopes[scope * SCOPE_WORDS + 4] = if (isHidden) 1 else 0
     }
 
     fun position(scope: Int, line: Int, column: Int): Int {
@@ -31,7 +34,7 @@ class SourceTable {
     }
 
     companion object {
-        const val SCOPE_WORDS = 4
+        const val SCOPE_WORDS = 5
         const val POSITION_WORDS = 3
     }
 }

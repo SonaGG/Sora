@@ -2,6 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
@@ -15,6 +16,12 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     val regions = emission.regions
     val source: SourceFile get() = scope.source
     val trace = emission.target.sources?.let { SourceTrace(emission.target, it, program.module.symbols, source, name) }
+
+    fun declare(function: Declaration) {
+        val owner = function.owner
+        val isHidden = function.kind == NodeKind.CONSTRUCTOR && owner != null && program.resolver.isSubclass(owner, program.known.throwable)
+        trace?.declare(TraceName.of(function), function[Slot.START_OFFSET], isHidden)
+    }
 
     inline fun <T> at(node: Int, action: () -> T): T {
         if (trace == null) return action()
