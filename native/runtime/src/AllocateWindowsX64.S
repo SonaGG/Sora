@@ -1,10 +1,10 @@
 .intel_syntax noprefix
 .text
 
-.globl flint_allocate
+.globl sora_allocate
 .p2align 4
-.seh_proc flint_allocate
-flint_allocate:
+.seh_proc sora_allocate
+sora_allocate:
     push rbx
     .seh_pushreg rbx
     push rbp
@@ -24,7 +24,7 @@ flint_allocate:
     sub rsp, 40
     .seh_stackalloc 40
     .seh_endprologue
-    call flint_allocate_slow
+    call sora_allocate_slow
     add rsp, 40
     pop r15
     pop r14

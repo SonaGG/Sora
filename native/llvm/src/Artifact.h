@@ -1,10 +1,10 @@
 #pragma once
 
-#include "flint_llvm.h"
+#include "sora_llvm.h"
 #include "llvm/ADT/StringRef.h"
 
-namespace flint {
+namespace sora {
 
-void publish(FlintArtifact& artifact, llvm::StringRef contents, bool failed);
+void publish(SoraArtifact& artifact, llvm::StringRef contents, bool failed);
 
 }

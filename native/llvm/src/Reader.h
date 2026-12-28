@@ -5,7 +5,7 @@
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
 
-namespace flint {
+namespace sora {
 
 class Reader {
 public:

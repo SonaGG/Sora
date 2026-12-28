@@ -1,6 +1,6 @@
 #include "FunctionRecord.h"
 
-namespace flint {
+namespace sora {
 
 FunctionRecord FunctionRecord::read(Reader& reader) {
     FunctionRecord record;

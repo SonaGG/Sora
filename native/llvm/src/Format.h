@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-namespace flint {
+namespace sora {
 
-constexpr uint32_t kMagic = 0x464C4E54;
+constexpr uint32_t kMagic = 0x534F5241;
 constexpr uint32_t kFormatVersion = 1;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
@@ -44,8 +44,8 @@ enum GlobalFlag : uint32_t {
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
 constexpr unsigned kManagedAddressSpace = 1;
-constexpr char kDecodeName[] = "flint.decode";
-constexpr char kEncodeName[] = "flint.encode";
-constexpr char kGcName[] = "flint";
+constexpr char kDecodeName[] = "sora.decode";
+constexpr char kEncodeName[] = "sora.encode";
+constexpr char kGcName[] = "sora";
 
 }

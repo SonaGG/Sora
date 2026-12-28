@@ -2,7 +2,7 @@
 
 #include "StackMap.h"
 
-namespace flint {
+namespace sora {
 
 using RootVisitor = void (*)(void* context, uintptr_t* slot);
 

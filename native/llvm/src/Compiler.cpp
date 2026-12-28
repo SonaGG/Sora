@@ -3,12 +3,12 @@
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
 #include "Target.h"
-#include "flint_llvm.h"
+#include "sora_llvm.h"
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
 #include "llvm/IR/LegacyPassManager.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 
@@ -30,7 +30,7 @@ std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind 
 }
 
 template <typename Load>
-void compile(const FlintOptions& options, FlintArtifact& result, Load load) {
+void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     initializeTargets();
     std::string error;
     auto* machine = targetMachine(options, error);
@@ -50,15 +50,15 @@ void compile(const FlintOptions& options, FlintArtifact& result, Load load) {
 
 }
 
-void flint_compile(const uint8_t* module, uint64_t size, const FlintOptions* options, FlintArtifact* result) {
-    flint::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string&) {
-        flint::Reader reader(module, size);
-        return flint::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
+void sora_compile(const uint8_t* module, uint64_t size, const SoraOptions* options, SoraArtifact* result) {
+    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string&) {
+        sora::Reader reader(module, size);
+        return sora::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
     });
 }
 
-void flint_compile_bitcode(const uint8_t* bitcode, uint64_t size, const FlintOptions* options, FlintArtifact* result) {
-    flint::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine&, std::string& error) {
+void sora_compile_bitcode(const uint8_t* bitcode, uint64_t size, const SoraOptions* options, SoraArtifact* result) {
+    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine&, std::string& error) {
         llvm::MemoryBufferRef buffer({reinterpret_cast<const char*>(bitcode), size}, "module");
         auto module = llvm::parseBitcodeFile(buffer, context);
         if (module) return std::move(*module);

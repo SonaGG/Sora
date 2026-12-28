@@ -2,7 +2,7 @@
 
 #include "StackWalker.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 

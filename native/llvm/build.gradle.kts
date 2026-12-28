@@ -1,3 +1,3 @@
 plugins {
-    id("flint.native")
+    id("sora.native")
 }

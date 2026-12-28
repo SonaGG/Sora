@@ -1,5 +1,5 @@
 plugins {
-    id("flint.kotlin")
+    id("sora.kotlin")
     application
 }
 
@@ -14,12 +14,12 @@ dependencies {
 }
 
 application {
-    mainClass = "flint.bench.CodegenBenchmark"
+    mainClass = "gg.sona.sora.bench.CodegenBenchmark"
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
 tasks.named<JavaExec>("run") {
     val library = nativeLibraryPath.map { it.singleFile }
     inputs.files(nativeLibraryPath)
-    jvmArgumentProviders.add { listOf("-Dflint.native.dir=${library.get()}") }
+    jvmArgumentProviders.add { listOf("-Dsora.native.dir=${library.get()}") }
 }

@@ -2,12 +2,12 @@
 
 #include <string>
 
-#include "flint_llvm.h"
+#include "sora_llvm.h"
 #include "llvm/Target/TargetMachine.h"
 
-namespace flint {
+namespace sora {
 
 void initializeTargets();
-llvm::TargetMachine* targetMachine(const FlintOptions& options, std::string& error);
+llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& error);
 
 }

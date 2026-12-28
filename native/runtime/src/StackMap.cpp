@@ -2,7 +2,7 @@
 
 #include "Object.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 

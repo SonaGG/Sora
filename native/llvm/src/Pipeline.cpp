@@ -9,7 +9,7 @@
 #include "llvm/Transforms/Scalar/EarlyCSE.h"
 #include "llvm/Transforms/Scalar/RewriteStatepointsForGC.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 

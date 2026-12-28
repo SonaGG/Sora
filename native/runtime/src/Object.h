@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace flint {
+namespace sora {
 
 constexpr unsigned kReferenceShift = 3;
 constexpr uintptr_t kAddressLimit = uintptr_t{1} << (32 + kReferenceShift);

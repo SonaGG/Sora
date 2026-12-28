@@ -1,0 +1,94 @@
+package gg.sona.sora.mir
+
+class MirBuilder(private val function: MirFunction) {
+    init {
+        function.parameterTypes.forEachIndexed { index, type -> function.append(MirOp.PARAM, type, 0, index, 0, 0) }
+    }
+
+    fun parameter(index: Int): Int = index
+
+    fun startBlock(): Int = function.blockStarts.add(function.heads.size)
+
+    fun const(type: MirType, value: Long): Int =
+        function.append(MirOp.CONST, type, 0, value.toInt(), (value ushr 32).toInt(), 0)
+
+    fun nullRef(type: MirType = MirType.REF): Int = function.append(MirOp.NULL, type, 0, 0, 0, 0)
+
+    fun globalAddress(global: Int): Int = function.append(MirOp.GLOBAL_ADDRESS, MirType.PTR, 0, global, 0, 0)
+
+    fun functionAddress(callee: Int): Int = function.append(MirOp.FUNCTION_ADDRESS, MirType.PTR, 0, callee, 0, 0)
+
+    fun binary(op: MirOp, left: Int, right: Int): Int = function.append(op, function.type(left), 0, left, right, 0)
+
+    fun negate(value: Int): Int = function.append(MirOp.FNEG, function.type(value), 0, value, 0, 0)
+
+    fun compare(predicate: IntPredicate, left: Int, right: Int): Int =
+        function.append(MirOp.ICMP, MirType.I1, predicate.ordinal, left, right, 0)
+
+    fun compare(predicate: FloatPredicate, left: Int, right: Int): Int =
+        function.append(MirOp.FCMP, MirType.I1, predicate.ordinal, left, right, 0)
+
+    fun convert(op: MirOp, value: Int, target: MirType): Int = function.append(op, target, 0, value, 0, 0)
+
+    fun offset(base: Int, bytes: Int): Int = function.append(MirOp.OFFSET, function.type(base), 0, base, bytes, 0)
+
+    fun index(base: Int, index: Int, scale: Int): Int =
+        function.append(MirOp.INDEX, function.type(base), 0, base, index, scale)
+
+    fun load(type: MirType, address: Int, alignment: Int, flags: Int = 0): Int =
+        function.append(MirOp.LOAD, type, flags, address, alignment, 0)
+
+    fun store(address: Int, value: Int, alignment: Int, flags: Int = 0): Int =
+        function.append(MirOp.STORE, MirType.VOID, flags, address, value, alignment)
+
+    fun decode(compressed: Int): Int = function.append(MirOp.DECODE, MirType.REF, 0, compressed, 0, 0)
+
+    fun encode(reference: Int): Int = function.append(MirOp.ENCODE, MirType.I32, 0, reference, 0, 0)
+
+    fun select(condition: Int, whenTrue: Int, whenFalse: Int): Int =
+        function.append(MirOp.SELECT, function.type(whenTrue), 0, condition, whenTrue, whenFalse)
+
+    fun phi(type: MirType, incomingCount: Int): Int {
+        val start = function.extra.size
+        repeat(incomingCount * 2) { function.extra.add(0) }
+        return function.append(MirOp.PHI, type, 0, start, incomingCount, 0)
+    }
+
+    fun setIncoming(phi: Int, index: Int, block: Int, value: Int) {
+        val slot = function.first[phi] + index * 2
+        function.extra[slot] = block
+        function.extra[slot + 1] = value
+    }
+
+    fun call(callee: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.CALL, returnType, 0, callee, addAll(arguments), arguments.size)
+
+    fun callIndirect(target: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.CALL_INDIRECT, returnType, 0, target, addAll(arguments), arguments.size)
+
+    fun branch(target: Int): Int = function.append(MirOp.BR, MirType.VOID, 0, target, 0, 0)
+
+    fun branch(condition: Int, whenTrue: Int, whenFalse: Int): Int =
+        function.append(MirOp.COND_BR, MirType.VOID, 0, condition, whenTrue, whenFalse)
+
+    fun switch(value: Int, defaultBlock: Int, cases: IntArray, targets: IntArray): Int {
+        val start = function.extra.add(defaultBlock)
+        for (index in cases.indices) {
+            function.extra.add(cases[index])
+            function.extra.add(targets[index])
+        }
+        return function.append(MirOp.SWITCH, MirType.VOID, 0, value, start, cases.size)
+    }
+
+    fun ret(): Int = function.append(MirOp.RET, MirType.VOID, 0, -1, 0, 0)
+
+    fun ret(value: Int): Int = function.append(MirOp.RET, MirType.VOID, 0, value, 0, 0)
+
+    fun unreachable(): Int = function.append(MirOp.UNREACHABLE, MirType.VOID, 0, 0, 0, 0)
+
+    private fun addAll(values: IntArray): Int {
+        val start = function.extra.size
+        for (value in values) function.extra.add(value)
+        return start
+    }
+}

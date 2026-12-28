@@ -3,7 +3,7 @@
 #include "Object.h"
 #include "StackMap.h"
 
-namespace flint {
+namespace sora {
 
 class Heap {
 public:

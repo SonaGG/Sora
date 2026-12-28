@@ -7,7 +7,7 @@
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/TargetSelect.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 
@@ -16,7 +16,7 @@ llvm::CodeGenOptLevel codegenLevel(uint32_t level) {
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
 }
 
-std::string cacheKey(const FlintOptions& options) {
+std::string cacheKey(const SoraOptions& options) {
     std::string key = options.triple;
     key.append("|").append(options.cpu).append("|").append(options.features);
     return key.append("|").append(std::to_string(options.optimizationLevel));
@@ -37,12 +37,12 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
-        const char* arguments[] = {"flint", "-max-registers-for-gc-values=16", "-fixup-allow-gcptr-in-csr"};
+        const char* arguments[] = {"sora", "-max-registers-for-gc-values=16", "-fixup-allow-gcptr-in-csr"};
         llvm::cl::ParseCommandLineOptions(3, arguments);
     });
 }
 
-llvm::TargetMachine* targetMachine(const FlintOptions& options, std::string& error) {
+llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& error) {
     thread_local std::unordered_map<std::string, std::unique_ptr<llvm::TargetMachine>> machines;
     auto& machine = machines[cacheKey(options)];
     if (!machine) {

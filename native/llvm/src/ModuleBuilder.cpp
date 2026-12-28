@@ -3,7 +3,7 @@
 #include "FunctionBuilder.h"
 #include "llvm/IR/Constants.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 

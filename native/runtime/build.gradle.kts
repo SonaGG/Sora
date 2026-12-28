@@ -1,3 +1,3 @@
 plugins {
-    id("flint.runtime")
+    id("sora.runtime")
 }

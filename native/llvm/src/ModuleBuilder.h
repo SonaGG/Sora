@@ -6,7 +6,7 @@
 #include "FunctionRecord.h"
 #include "llvm/IR/Module.h"
 
-namespace flint {
+namespace sora {
 
 class ModuleBuilder {
 public:

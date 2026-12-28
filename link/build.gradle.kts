@@ -1,5 +1,5 @@
 plugins {
-    id("flint.kotlin")
+    id("sora.kotlin")
 }
 
 val driver = configurations.dependencyScope("driver")
@@ -20,9 +20,9 @@ tasks.test {
     inputs.files(driverPath, runtimePath)
     jvmArgumentProviders.add {
         listOf(
-            "-Dflint.native.dir=${driverDirectory.get()}",
-            "-Dflint.runtime.dir=${runtimeDirectory.get()}",
-            "-Dflint.sysroot=${sysroot.get()}",
+            "-Dsora.native.dir=${driverDirectory.get()}",
+            "-Dsora.runtime.dir=${runtimeDirectory.get()}",
+            "-Dsora.sysroot=${sysroot.get()}",
         )
     }
 }

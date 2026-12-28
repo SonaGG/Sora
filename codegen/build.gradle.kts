@@ -1,5 +1,5 @@
 plugins {
-    id("flint.kotlin")
+    id("sora.kotlin")
 }
 
 val nativeLibrary = configurations.dependencyScope("nativeLibrary")
@@ -15,5 +15,5 @@ dependencies {
 tasks.test {
     val library = nativeLibraryPath.map { it.singleFile }
     inputs.files(nativeLibraryPath)
-    jvmArgumentProviders.add { listOf("-Dflint.native.dir=${library.get()}") }
+    jvmArgumentProviders.add { listOf("-Dsora.native.dir=${library.get()}") }
 }

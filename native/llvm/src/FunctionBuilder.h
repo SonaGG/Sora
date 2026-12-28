@@ -5,7 +5,7 @@
 #include "ModuleBuilder.h"
 #include "llvm/IR/IRBuilder.h"
 
-namespace flint {
+namespace sora {
 
 class FunctionBuilder {
 public:

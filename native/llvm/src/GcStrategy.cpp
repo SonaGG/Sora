@@ -2,7 +2,7 @@
 #include "llvm/IR/DerivedTypes.h"
 #include "llvm/IR/GCStrategy.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 
@@ -20,8 +20,9 @@ public:
     }
 };
 
-llvm::GCRegistry::Add<PreciseGcStrategy> registration(kGcName, "flint precise collector");
+llvm::GCRegistry::Add<PreciseGcStrategy> registration(kGcName, "sora precise collector");
 
 }
 
 }
+

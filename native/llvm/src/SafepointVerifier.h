@@ -4,7 +4,7 @@
 
 #include "llvm/IR/Module.h"
 
-namespace flint {
+namespace sora {
 
 bool isSafepoint(const llvm::Instruction& instruction);
 std::string verifySafepoints(llvm::Module& module);

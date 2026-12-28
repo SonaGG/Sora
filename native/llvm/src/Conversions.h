@@ -2,7 +2,7 @@
 
 #include "llvm/IR/PassManager.h"
 
-namespace flint {
+namespace sora {
 
 class ConversionPlacementPass : public llvm::PassInfoMixin<ConversionPlacementPass> {
 public:

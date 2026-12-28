@@ -3,7 +3,7 @@
 #include "Format.h"
 #include "Reader.h"
 
-namespace flint {
+namespace sora {
 
 struct FunctionRecord {
     llvm::StringRef name;

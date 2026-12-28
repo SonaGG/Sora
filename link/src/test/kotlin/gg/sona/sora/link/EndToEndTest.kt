@@ -1,0 +1,73 @@
+package gg.sona.sora.link
+
+import gg.sona.sora.codegen.CompileOptions
+import gg.sona.sora.codegen.NativeCodegen
+import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.codegen.Target
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.fileSize
+import kotlin.io.path.readText
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+class EndToEndTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private val codegen = NativeCodegen(Path.of(System.getProperty("sora.native.dir")))
+    private val linker = WindowsLinker(
+        codegen,
+        Path.of(System.getProperty("sora.runtime.dir")),
+        Path.of(System.getProperty("sora.sysroot")),
+    )
+
+    @Test
+    fun movingCollectorKeepsEveryObject() {
+        for (level in OptimizationLevel.entries) {
+            val (first, second, collections) = run(ListProgram(nodes = 400, stress = true), level)
+            assertEquals(400L * 399 / 2, first, "$level")
+            assertEquals(200L * 199 / 2, second, "$level")
+            assertEquals(1200, collections, "$level")
+        }
+    }
+
+    @Test
+    fun collectsWhenTheHeapFills() {
+        val (first, second, collections) = run(ListProgram(nodes = 1_000_000, stress = false), OptimizationLevel.RELEASE)
+        assertEquals(1_000_000L * 999_999 / 2, first)
+        assertEquals(500_000L * 499_999 / 2, second)
+        assertTrue(collections > 0)
+    }
+
+    @Test
+    fun binariesStaySmall() {
+        val executable = link(ListProgram(nodes = 10, stress = false), OptimizationLevel.RELEASE)
+        println("executable size: ${executable.fileSize()} bytes")
+        assertTrue(executable.fileSize() < 16 * 1024)
+    }
+
+    private fun link(program: ListProgram, level: OptimizationLevel): Path {
+        val executable = directory.resolve("program-$level.exe")
+        linker.link(listOf(codegen.compile(program.build(), CompileOptions(Target.WINDOWS_X64, level))), executable)
+        return executable
+    }
+
+    private fun run(program: ListProgram, level: OptimizationLevel): List<Long> {
+        val log = directory.resolve("output-$level.txt")
+        val process = ProcessBuilder(link(program, level).toString())
+            .redirectErrorStream(true)
+            .redirectOutput(log.toFile())
+            .start()
+        if (!process.waitFor(20, TimeUnit.SECONDS)) {
+            process.destroyForcibly().waitFor()
+            fail("$level: timed out")
+        }
+        val output = log.readText()
+        assertEquals(0, process.exitValue(), "$level: $output")
+        return output.lines().filter(String::isNotBlank).map(String::toLong)
+    }
+}

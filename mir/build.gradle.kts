@@ -1,3 +1,3 @@
 plugins {
-    id("flint.kotlin")
+    id("sora.kotlin")
 }

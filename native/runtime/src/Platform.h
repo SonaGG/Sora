@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace flint {
+namespace sora {
 
 void* reserveLow(size_t size, uintptr_t limit);
 bool commit(void* address, size_t size);

@@ -12,6 +12,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "flint"
+rootProject.name = "sora"
 
 include(":mir", ":codegen", ":native:llvm", ":bench", ":klib", ":link", ":native:runtime")

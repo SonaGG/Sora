@@ -5,7 +5,7 @@
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/IR/IntrinsicInst.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 

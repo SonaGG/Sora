@@ -2,7 +2,7 @@
 
 #include "llvm/IR/Intrinsics.h"
 
-namespace flint {
+namespace sora {
 
 namespace {
 
