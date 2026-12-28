@@ -64,6 +64,7 @@ llvm::Function* ModuleBuilder::declareConversion(const char* name, llvm::Type* r
     function->setDoesNotThrow();
     function->setWillReturn();
     function->addFnAttr(kLeafName);
+    function->addFnAttr(kOwnName);
     return function;
 }
 
@@ -171,7 +172,11 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
     if (record.blockStarts.empty() && !module_->getTargetTriple().isOSWindows()) extendArguments(*function);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
-    else placeInProgram(*function);
+    else {
+        placeInProgram(*function);
+        function->addFnAttr(kOwnName);
+    }
+    if (record.flags & kCallback) function->addFnAttr(kCallbackName);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);
     if (record.flags & kNoInline) function->addFnAttr(llvm::Attribute::NoInline);
     if (record.flags & kAlwaysInline) function->addFnAttr(llvm::Attribute::AlwaysInline);

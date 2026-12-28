@@ -12,6 +12,6 @@ internal class CallbackTable(private val program: ProgramLowering) {
     }
 
     private companion object {
-        val FLAGS = FunctionFlag.MANAGED.mask or FunctionFlag.EXPORTED.mask or FunctionFlag.NO_INLINE.mask
+        val FLAGS = FunctionFlag.MANAGED.mask or FunctionFlag.EXPORTED.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.CALLBACK.mask
     }
 }

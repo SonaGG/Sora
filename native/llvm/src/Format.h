@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 6;
+constexpr uint32_t kFormatVersion = 7;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
 
@@ -31,6 +31,7 @@ enum FunctionFlag : uint32_t {
     kNoReturn = 1u << 6,
     kPure = 1u << 7,
     kForeign = 1u << 8,
+    kCallback = 1u << 9,
 };
 
 enum MemoryFlag : uint32_t {
@@ -55,6 +56,8 @@ constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
 constexpr char kThreadName[] = "sora_thread";
 constexpr char kForeignName[] = "sora-foreign";
+constexpr char kOwnName[] = "sora-own";
+constexpr char kCallbackName[] = "sora-callback";
 constexpr char kLeafName[] = "gc-leaf-function";
 constexpr char kGcName[] = "sora";
 

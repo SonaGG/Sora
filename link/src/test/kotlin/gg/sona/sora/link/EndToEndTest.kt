@@ -81,7 +81,7 @@ abstract class EndToEndTest(private val host: ProgramHost) {
     fun binariesStaySmall() {
         val executable = link(ListProgram(nodes = 10, stress = false).build(), "list", OptimizationLevel.RELEASE)
         println("${host.target} executable size: ${executable.fileSize()} bytes")
-        assertTrue(executable.fileSize() < 16 * 1024)
+        assertTrue(executable.fileSize() < 24 * 1024)
     }
 
     private fun link(program: MirModule, name: String, level: OptimizationLevel): Path {

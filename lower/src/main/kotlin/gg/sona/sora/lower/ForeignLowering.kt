@@ -58,7 +58,7 @@ internal class ForeignLowering(private val context: LoweringContext, private val
             ForeignArgument(type, value, type.managed)
         }
         val result = types.of(context.scope, typeArgument(node, arguments.size))
-        val value = conversions.call(arguments, result) { type, values -> flow.callIndirect(pointer, type, *values) }
+        val value = conversions.call(arguments, result) { type, values -> builder.callForeign(pointer, type, *values) }
         return function.coerce(value, result.managed, function.representation(node))
     }
 

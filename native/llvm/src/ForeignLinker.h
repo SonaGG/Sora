@@ -26,7 +26,6 @@ private:
     void importDirectly();
     std::string redirect(const Binding& binding);
     std::string rewrite(llvm::CallBase& call, llvm::Function& target);
-    llvm::Function* framed(llvm::CallBase& call, llvm::Function& target);
 
     llvm::Module& module_;
     std::vector<Binding> bindings_;

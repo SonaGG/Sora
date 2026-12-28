@@ -1,5 +1,6 @@
 #include "Artifact.h"
 #include "ForeignLinker.h"
+#include "ForeignTransitions.h"
 #include "Format.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
@@ -57,6 +58,7 @@ void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libra
         sora::Reader reader(module, size);
         auto program = sora::ModuleBuilder(context, reader, options->debuggable).build(machine.getTargetTriple(), machine.createDataLayout());
         if (program) error = sora::ForeignLinker(*program).link({libraries, libraryCount});
+        if (program && error.empty()) sora::ForeignTransitions(*program).place();
         return error.empty() ? std::move(program) : nullptr;
     });
 }

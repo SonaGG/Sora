@@ -1,5 +1,6 @@
 #include "Conversions.h"
 #include "Format.h"
+#include "ReferenceWidening.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/IR/Module.h"
@@ -7,11 +8,6 @@
 namespace sora {
 
 namespace {
-
-llvm::BasicBlock::iterator insertionPointAfter(llvm::Value* value, llvm::Function& function) {
-    if (auto* instruction = llvm::dyn_cast<llvm::Instruction>(value)) return *instruction->getInsertionPointAfterDef();
-    return function.getEntryBlock().getFirstInsertionPt();
-}
 
 void placeDecodes(llvm::Function& function, llvm::Function& decode) {
     for (auto* user : llvm::make_early_inc_range(decode.users())) {
@@ -42,8 +38,11 @@ void placeEncodes(llvm::Function& function, llvm::Function& encode) {
 
 llvm::PreservedAnalyses ConversionPlacementPass::run(llvm::Function& function, llvm::FunctionAnalysisManager&) {
     auto* module = function.getParent();
-    if (auto* decode = module->getFunction(kDecodeName)) placeDecodes(function, *decode);
-    if (auto* encode = module->getFunction(kEncodeName)) placeEncodes(function, *encode);
+    auto* decode = module->getFunction(kDecodeName);
+    auto* encode = module->getFunction(kEncodeName);
+    ReferenceWidening(function, decode, encode).run();
+    if (decode) placeDecodes(function, *decode);
+    if (encode) placeEncodes(function, *encode);
     llvm::PreservedAnalyses preserved;
     preserved.preserveSet<llvm::CFGAnalyses>();
     return preserved;

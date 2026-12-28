@@ -1,0 +1,130 @@
+#include "LoopPolls.h"
+
+#include "llvm/Analysis/ScalarEvolutionExpressions.h"
+#include "llvm/IR/MDBuilder.h"
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
+
+namespace sora {
+
+namespace {
+
+constexpr uint64_t kChunk = 4096;
+
+bool isOrdered(llvm::CmpInst::Predicate predicate, bool isIncreasing) {
+    switch (predicate) {
+        case llvm::CmpInst::ICMP_NE: return true;
+        case llvm::CmpInst::ICMP_SLT:
+        case llvm::CmpInst::ICMP_ULT: return isIncreasing;
+        case llvm::CmpInst::ICMP_SGT:
+        case llvm::CmpInst::ICMP_UGT: return !isIncreasing;
+        default: return false;
+    }
+}
+
+}
+
+void LoopPolls::collect(llvm::LoopInfo& loops, Covered isCovered) {
+    for (auto* loop : loops.getLoopsInPreorder()) {
+        auto trips = evolution_.getSmallConstantMaxTripCount(loop);
+        if (trips && trips <= kChunk && loop->isInnermost()) continue;
+        if (isCovered(*loop)) continue;
+        if (analyze(*loop)) continue;
+        llvm::SmallVector<llvm::BasicBlock*, 4> latches;
+        loop->getLoopLatches(latches);
+        latches_.insert(latches_.end(), latches.begin(), latches.end());
+    }
+}
+
+bool LoopPolls::analyze(llvm::Loop& loop) {
+    auto* latch = loop.getLoopLatch();
+    auto* preheader = loop.getLoopPreheader();
+    if (!latch || !preheader || !loop.isInnermost()) return false;
+    auto* branch = llvm::dyn_cast<llvm::BranchInst>(latch->getTerminator());
+    if (!branch || !branch->isConditional()) return false;
+    auto* test = llvm::dyn_cast<llvm::ICmpInst>(branch->getCondition());
+    if (!test || !test->hasOneUse() || !test->getOperand(0)->getType()->isIntegerTy()) return false;
+    bool continuesOnTrue = branch->getSuccessor(0) == loop.getHeader();
+    auto* exit = branch->getSuccessor(continuesOnTrue ? 1 : 0);
+    if (exit == loop.getHeader() || loop.contains(exit)) return false;
+    auto continues = continuesOnTrue ? test->getPredicate() : test->getInversePredicate();
+    auto* next = test->getOperand(0);
+    auto* limit = test->getOperand(1);
+    if (loop.isLoopInvariant(next)) {
+        std::swap(next, limit);
+        continues = llvm::CmpInst::getSwappedPredicate(continues);
+    }
+    if (!loop.isLoopInvariant(limit)) return false;
+    auto* recurrence = llvm::dyn_cast<llvm::SCEVAddRecExpr>(evolution_.getSCEV(next));
+    if (!recurrence || recurrence->getLoop() != &loop || !recurrence->isAffine()) return false;
+    auto* step = llvm::dyn_cast<llvm::SCEVConstant>(recurrence->getStepRecurrence(evolution_));
+    if (!step || step->getAPInt().isZero()) return false;
+    auto magnitude = step->getAPInt().abs();
+    if (magnitude.getActiveBits() + 13 >= magnitude.getBitWidth()) return false;
+    auto* phi = llvm::dyn_cast<llvm::BinaryOperator>(next);
+    auto* previous = phi && phi->getOpcode() == llvm::Instruction::Add ? llvm::dyn_cast<llvm::PHINode>(phi->getOperand(0)) : nullptr;
+    auto* amount = phi ? llvm::dyn_cast<llvm::ConstantInt>(phi->getOperand(1)) : nullptr;
+    if (!previous || !amount || previous->getParent() != loop.getHeader()) return false;
+    if (!isOrdered(continues, step->getAPInt().isStrictlyPositive())) return false;
+    counted_.push_back({branch, test, next, limit, previous->getIncomingValueForBlock(preheader), loop.getHeader(), preheader, exit,
+                        step->getAPInt(), continues});
+    return true;
+}
+
+void LoopPolls::place() {
+    for (auto& latch : counted_) divide(latch);
+    for (auto* latch : latches_) poll(state_, latch->getTerminator());
+}
+
+void LoopPolls::divide(const CountedLatch& latch) {
+    auto& context = latch.header->getContext();
+    auto* type = latch.next->getType();
+    auto* step = llvm::ConstantInt::get(type, latch.step);
+    auto* chunk = llvm::ConstantInt::get(type, latch.step.abs() * kChunk);
+    auto* block = latch.branch->getParent();
+    llvm::IRBuilder<> before(latch.preheader->getTerminator());
+    auto* first = before.CreateAdd(latch.start, step);
+    auto* bound = llvm::PHINode::Create(type, 2, "", latch.header->begin());
+    bound->addIncoming(first, latch.preheader);
+    auto* check = llvm::BasicBlock::Create(context, "", block->getParent(), block->getNextNode());
+    auto* again = llvm::BasicBlock::Create(context, "", block->getParent(), check->getNextNode());
+
+    llvm::IRBuilder<> builder(latch.branch);
+    builder.SetCurrentDebugLocation(latch.branch->getDebugLoc());
+    auto* quick = builder.CreateICmp(latch.continues, latch.next, bound);
+    auto* weights = llvm::MDBuilder(context).createLikelyBranchWeights();
+    builder.CreateCondBr(quick, latch.header, check, weights);
+
+    llvm::IRBuilder<> slow(check);
+    slow.SetCurrentDebugLocation(latch.branch->getDebugLoc());
+    slow.CreateCondBr(slow.CreateICmp(latch.continues, latch.next, latch.limit), again, latch.exit);
+
+    slow.SetInsertPoint(again);
+    bool isIncreasing = latch.step.isStrictlyPositive();
+    auto* distance = isIncreasing ? slow.CreateSub(latch.limit, latch.next) : slow.CreateSub(latch.next, latch.limit);
+    auto* reach = isIncreasing ? slow.CreateAdd(latch.next, chunk) : slow.CreateSub(latch.next, chunk);
+    auto* following = slow.CreateSelect(slow.CreateICmpUGT(distance, chunk), reach, latch.limit);
+    auto* jump = slow.CreateBr(latch.header);
+
+    latch.exit->replacePhiUsesWith(block, check);
+    for (auto& phi : latch.header->phis()) {
+        if (&phi == bound) continue;
+        phi.addIncoming(phi.getIncomingValueForBlock(block), again);
+    }
+    bound->addIncoming(bound, block);
+    bound->addIncoming(following, again);
+    latch.branch->eraseFromParent();
+    latch.test->eraseFromParent();
+    poll(state_, jump);
+}
+
+void LoopPolls::poll(ThreadState& state, llvm::Instruction* position) {
+    llvm::IRBuilder<> builder(position);
+    auto* rare = llvm::MDBuilder(position->getContext()).createUnlikelyBranchWeights();
+    auto* waiting = llvm::SplitBlockAndInsertIfThen(state.isStopping(builder), position->getIterator(), false, rare);
+    llvm::IRBuilder<> cold(waiting);
+    auto callee = state.runtimeFunction("sora_poll", {}, false);
+    llvm::cast<llvm::Function>(callee.getCallee())->addFnAttr(llvm::Attribute::Cold);
+    cold.CreateCall(callee);
+}
+
+}

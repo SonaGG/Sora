@@ -111,25 +111,24 @@ std::string ForeignLinker::redirect(const Binding& binding) {
 }
 
 std::string ForeignLinker::rewrite(llvm::CallBase& call, llvm::Function& target) {
-    auto* callee = target.isVarArg() ? framed(call, target) : &target;
-    auto* type = callee->getFunctionType();
+    auto* type = target.getFunctionType();
     std::string mismatch = "the call of " + target.getName().str() + " does not match its C signature";
-    if (type->getNumParams() != call.arg_size()) return mismatch;
+    if (type->getNumParams() > call.arg_size() || (type->getNumParams() < call.arg_size() && !type->isVarArg())) return mismatch;
     llvm::IRBuilder<> builder(&call);
     llvm::SmallVector<llvm::Value*, 8> arguments;
     for (auto [index, argument] : llvm::enumerate(call.args())) {
-        auto* value = adapt(builder, argument, type->getParamType(index));
+        auto* value = index < type->getNumParams() ? adapt(builder, argument, type->getParamType(index)) : argument;
         if (!value) return mismatch;
         arguments.push_back(value);
     }
     llvm::CallBase* replacement;
     if (auto* invoke = llvm::dyn_cast<llvm::InvokeInst>(&call)) {
-        replacement = builder.CreateInvoke(callee, invoke->getNormalDest(), invoke->getUnwindDest(), arguments);
+        replacement = builder.CreateInvoke(&target, invoke->getNormalDest(), invoke->getUnwindDest(), arguments);
         builder.SetInsertPoint(invoke->getNormalDest(), invoke->getNormalDest()->getFirstInsertionPt());
     } else {
-        replacement = builder.CreateCall(callee, arguments);
+        replacement = builder.CreateCall(&target, arguments);
     }
-    auto attributes = callee->getAttributes();
+    auto attributes = target.getAttributes();
     replacement->setAttributes(attributes.removeFnAttributes(module_.getContext()));
     if (!call.use_empty()) {
         auto* value = adapt(builder, replacement, call.getType());
@@ -138,26 +137,6 @@ std::string ForeignLinker::rewrite(llvm::CallBase& call, llvm::Function& target)
     }
     call.eraseFromParent();
     return {};
-}
-
-llvm::Function* ForeignLinker::framed(llvm::CallBase& call, llvm::Function& target) {
-    llvm::SmallVector<llvm::Type*, 8> types;
-    for (auto& argument : call.args()) types.push_back(argument->getType());
-    auto* type = llvm::FunctionType::get(target.getReturnType(), types, false);
-    auto name = "call:" + target.getName().str();
-    for (auto* parameter : types) name += ":" + std::to_string(parameter->getTypeID()) + "." + std::to_string(parameter->getScalarSizeInBits());
-    if (auto* existing = module_.getFunction(name)) return existing;
-    auto* function = llvm::Function::Create(type, llvm::GlobalValue::InternalLinkage, name, module_);
-    function->addFnAttr(llvm::Attribute::NoInline);
-    function->setUWTableKind(llvm::UWTableKind::Default);
-    llvm::IRBuilder<> builder(llvm::BasicBlock::Create(module_.getContext(), "", function));
-    llvm::SmallVector<llvm::Value*, 8> arguments;
-    for (auto& argument : function->args()) arguments.push_back(&argument);
-    auto* result = builder.CreateCall(target.getFunctionType(), &target, arguments);
-    result->setAttributes(target.getAttributes().removeFnAttributes(module_.getContext()));
-    if (type->getReturnType()->isVoidTy()) builder.CreateRetVoid();
-    else builder.CreateRet(result);
-    return function;
 }
 
 }

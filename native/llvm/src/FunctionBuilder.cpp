@@ -178,6 +178,7 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
     bool returns = op == Op::Call || op == Op::CallIndirect;
     auto* call = returns ? builder_.CreateCall(callee, arguments) : emitInvoke(index, callee, arguments);
     if (auto* function = llvm::dyn_cast<llvm::Function>(callee.getCallee())) copyParameterAttributes(*function, *call);
+    if (record_.detail(index)) call->addFnAttr(llvm::Attribute::get(function_.getContext(), kForeignName));
     return call;
 }
 

@@ -29,6 +29,7 @@ constexpr bool kExpandsNewlines = false;
 #endif
 
 uintptr_t imageEnd();
+void detachWhenThreadEnds();
 void constructForeignObjects();
 int64_t monotonicNanoseconds();
 int64_t systemNanoseconds();

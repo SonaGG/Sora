@@ -44,9 +44,11 @@ class NativeCodegenTest {
     }
 
     @Test
-    fun rejectsCompressedReferencesAcrossSafepoints() {
-        val failure = assertFailsWith<CodegenException> { ir(SampleModules.compressedPhiAcrossCall()) }
-        assertContains(failure.message.orEmpty(), "compressed reference lives across a safepoint in walk")
+    fun widensCompressedReferencesAcrossSafepoints() {
+        val ir = ir(SampleModules.compressedPhiAcrossCall())
+        assertContains(ir, "phi ptr addrspace(1)")
+        assertContains(ir, "gc.relocate")
+        assertFalse("@sora.decode" in ir)
     }
 
     @Test
