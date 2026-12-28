@@ -17,6 +17,10 @@ class ObjectCache(directory: Path = defaultDirectory, limit: Long? = null) {
         disk.write(key, content)
     }
 
+    fun findLarge(key: String): ByteArray? = disk.read(key)
+
+    fun storeLarge(key: String, content: ByteArray) = disk.write(key, content)
+
     fun obtain(key: String, produce: () -> ByteArray): ByteArray {
         val own = CompletableFuture<ByteArray>()
         val other = active.putIfAbsent(key, own)
@@ -33,7 +37,7 @@ class ObjectCache(directory: Path = defaultDirectory, limit: Long? = null) {
         }
     }
 
-    fun trim() = disk.trim()
+    fun finish() = disk.finish()
 
     private fun await(result: CompletableFuture<ByteArray>): ByteArray = try {
         result.join()

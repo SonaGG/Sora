@@ -9,40 +9,60 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.fileSize
 
-object BuildBenchmark {
-    @JvmStatic
-    fun main(arguments: Array<String>) {
-        val rounds = arguments[0].toInt()
-        val level = OptimizationLevel.valueOf(arguments[1])
-        val (output, standardLibrary, original, edited) = arguments.drop(2).map(Path::of)
-        val cached = Compiler.fromSystemProperties(ObjectCache(Files.createTempDirectory("sora-cache")))
-
-        fun build(compiler: Compiler, program: Path): BuildReport =
-            compiler.compile(listOf(program, standardLibrary), "app/main", output, Target.WINDOWS_X64, level)
-
-        val clean = Compiler.fromSystemProperties()
-        measure("clean", rounds, output) { build(clean, original) }
-        measure("clean, filling the cache", 1, output) { build(cached, original) }
-        measure("unchanged", rounds, output) { build(cached, original) }
-        measure("first edit", 1, output) { build(cached, edited) }
-        var turn = 0
-        measure("switching between edits", rounds, output) { build(cached, if (turn++ % 2 == 0) original else edited) }
+class BuildBenchmark private constructor(
+    private val rounds: Int,
+    private val level: OptimizationLevel,
+    private val output: Path,
+    private val standardLibrary: Path,
+) {
+    private fun run(original: Path, edited: Path) {
+        val uncached = Compiler.fromSystemProperties()
+        measure("clean, no cache", {}) { build(uncached, original) }
+        lateinit var cache: ObjectCache
+        lateinit var compiler: Compiler
+        val prepare = {
+            cache = ObjectCache(Files.createTempDirectory("sora-cache"))
+            compiler = Compiler.fromSystemProperties(cache)
+        }
+        measure("clean, empty cache", prepare) { build(compiler, original) }
+        val prepareEdit = {
+            cache.finish()
+            prepare()
+            build(compiler, original)
+            cache.finish()
+        }
+        measure("edit", prepareEdit) { build(compiler, edited) }
+        measure("unchanged", {}) { build(compiler, edited) }
+        cache.finish()
     }
 
-    private fun measure(name: String, rounds: Int, output: Path, build: () -> BuildReport) {
+    private fun build(compiler: Compiler, program: Path): BuildReport =
+        compiler.compile(listOf(program, standardLibrary), "app/main", output, Target.WINDOWS_X64, level)
+
+    private fun measure(name: String, prepare: () -> Unit, build: () -> BuildReport) {
         var best = Long.MAX_VALUE
-        var phases = ""
-        var units = 0
+        var description = ""
         repeat(rounds) {
+            prepare()
             val start = System.nanoTime()
             val report = build()
             val duration = System.nanoTime() - start
             if (duration < best) {
                 best = duration
-                units = report.compiledUnits.size
-                phases = report.nanoseconds.entries.joinToString { (phase, time) -> "${phase.name.lowercase()} ${time / 1_000_000}" }
+                val phases = report.nanoseconds.entries.joinToString { (phase, time) -> "${phase.name.lowercase()} ${time / NANOSECONDS}" }
+                description = "($phases), ${report.compiledUnits.size} units compiled"
             }
         }
-        println("$name: ${best / 1_000_000} ms ($phases), $units units compiled, ${output.fileSize()} bytes")
+        println("$name: ${best / NANOSECONDS} ms $description, ${output.fileSize()} bytes")
+    }
+
+    companion object {
+        private const val NANOSECONDS = 1_000_000
+
+        @JvmStatic
+        fun main(arguments: Array<String>) {
+            val (output, standardLibrary, original, edited) = arguments.drop(2).map(Path::of)
+            BuildBenchmark(arguments[0].toInt(), OptimizationLevel.valueOf(arguments[1]), output, standardLibrary).run(original, edited)
+        }
     }
 }

@@ -7,10 +7,18 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.Phaser
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 internal class ObjectStore(private val directory: Path, private val limit: Long?) {
     private val writtenSinceTrim = AtomicLong(TRIM_INTERVAL)
+    private val pending = Phaser(1)
+    private val writers = ThreadPoolExecutor(WRITERS, WRITERS, IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue()) { task ->
+        Thread.ofPlatform().daemon().name("sora-cache").unstarted(task)
+    }.apply { allowCoreThreadTimeOut(true) }
 
     fun read(key: String): ByteArray? {
         val file = file(key)
@@ -28,7 +36,23 @@ internal class ObjectStore(private val directory: Path, private val limit: Long?
         return content
     }
 
-    fun write(key: String, content: ByteArray) = attempt {
+    fun write(key: String, content: ByteArray) {
+        pending.register()
+        writers.execute {
+            try {
+                save(key, content)
+                trim()
+            } finally {
+                pending.arriveAndDeregister()
+            }
+        }
+    }
+
+    fun finish() {
+        pending.arriveAndAwaitAdvance()
+    }
+
+    private fun save(key: String, content: ByteArray) = attempt {
         val file = file(key)
         Files.createDirectories(file.parent)
         val temporary = Files.createTempFile(file.parent, "", TEMPORARY)
@@ -44,9 +68,9 @@ internal class ObjectStore(private val directory: Path, private val limit: Long?
         }
     }
 
-    fun trim() {
-        if (writtenSinceTrim.get() < TRIM_INTERVAL) return
-        writtenSinceTrim.set(0)
+    private fun trim() {
+        val written = writtenSinceTrim.get()
+        if (written < TRIM_INTERVAL || !writtenSinceTrim.compareAndSet(written, 0)) return
         attempt {
             if (!Files.isDirectory(directory)) return@attempt
             val entries = Files.walk(directory).use { files -> files.toList() }.mapNotNull(::entry).sortedBy { it.second.lastModifiedTime() }
@@ -92,6 +116,8 @@ internal class ObjectStore(private val directory: Path, private val limit: Long?
 
     private companion object {
         const val CHECKSUM_SIZE = 32
+        const val WRITERS = 4
+        const val IDLE_SECONDS = 10L
         const val PREFIX_LENGTH = 2
         const val TEMPORARY = ".tmp"
         const val TRIM_INTERVAL = 256L * 1024 * 1024

@@ -8,8 +8,8 @@ import java.util.zip.CRC32
 import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
-internal class ZipStorage(private val path: Path) : KlibStorage {
-    private val arena = Arena.ofShared()
+internal class ZipStorage(private val path: Path, private val isDetached: Boolean = false) : KlibStorage {
+    private val arena = if (isDetached) Arena.ofAuto() else Arena.ofShared()
     private val archive: MemorySegment
     private val directory: ZipDirectory
     private val entries: Map<String, ZipEntryInfo>
@@ -17,11 +17,11 @@ internal class ZipStorage(private val path: Path) : KlibStorage {
 
     init {
         try {
-            archive = FileMapper.map(path, arena)
+            archive = if (isDetached) FileMapper.read(path, arena) else FileMapper.map(path, arena)
             directory = ZipDirectory(archive)
             entries = directory.read()
         } catch (failure: Throwable) {
-            arena.close()
+            close()
             throw failure
         }
     }
@@ -38,7 +38,9 @@ internal class ZipStorage(private val path: Path) : KlibStorage {
         return entries.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.sorted()
     }
 
-    override fun close() = arena.close()
+    override fun close() {
+        if (!isDetached) arena.close()
+    }
 
     override fun toString(): String = path.toString()
 

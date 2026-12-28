@@ -48,7 +48,7 @@ class IrComponent internal constructor(private val storage: KlibStorage, private
 
         fun open(directory: Path): IrComponent {
             val path = directory.toAbsolutePath()
-            return IrComponent(DirectoryStorage(path.parent, Arena.ofAuto()), path.fileName.toString())
+            return IrComponent(DirectoryStorage(path.parent, arena = Arena.ofAuto()), path.fileName.toString())
         }
     }
 }

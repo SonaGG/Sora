@@ -8,22 +8,13 @@ import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout
 import java.lang.invoke.MethodHandle
-import java.nio.channels.FileChannel
 import java.nio.file.Path
-import java.security.MessageDigest
-import java.util.HexFormat
 
 class NativeCodegen(directory: Path) {
     private val library = directory.resolve(System.mapLibraryName("sora_llvm"))
     private val symbols = SymbolLookup.libraryLookup(library, Arena.global())
 
-    val identity: String by lazy {
-        val digest = MessageDigest.getInstance("SHA-256")
-        Arena.ofConfined().use { arena ->
-            FileChannel.open(library).use { digest.update(it.map(FileChannel.MapMode.READ_ONLY, 0, it.size(), arena).asByteBuffer()) }
-        }
-        HexFormat.of().formatHex(digest.digest())
-    }
+    val identity: String by lazy { LibraryIdentity.of(library) }
 
     private val compile = bind(
         "sora_compile",

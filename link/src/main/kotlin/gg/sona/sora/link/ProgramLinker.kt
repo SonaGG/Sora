@@ -12,9 +12,13 @@ import kotlin.io.path.deleteIfExists
 
 abstract class ProgramLinker internal constructor(
     private val codegen: NativeCodegen,
-    private val runtimeDirectory: Path,
-    private val target: Target,
+    runtimeDirectory: Path,
+    target: Target,
 ) {
+    val runtime: Path = runtimeDirectory.resolve(target.directory).resolve(RUNTIME)
+
+    abstract val toolchain: String
+
     fun link(
         objects: List<ByteArray>,
         output: Path,
@@ -27,7 +31,7 @@ abstract class ProgramLinker internal constructor(
             val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
             inputs.add(program)
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
-            inputs.plusElement(runtimeDirectory.resolve(target.directory).resolve(RUNTIME)).let {
+            inputs.plusElement(runtime).let {
                 codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols, objects.size))
             }
         } finally {
