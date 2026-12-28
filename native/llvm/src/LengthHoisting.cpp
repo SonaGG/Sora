@@ -1,5 +1,6 @@
 #include "LengthHoisting.h"
 
+#include "AliasGroups.h"
 #include "Format.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Analysis/LoopInfo.h"
@@ -12,10 +13,7 @@ namespace sora {
 namespace {
 
 llvm::Value* measuredArray(const llvm::LoadInst& load) {
-    auto* tag = load.getMetadata(llvm::LLVMContext::MD_tbaa);
-    if (!tag || !load.isSimple()) return nullptr;
-    auto* type = llvm::cast<llvm::MDNode>(tag->getOperand(0));
-    if (llvm::cast<llvm::MDString>(type->getOperand(0))->getString() != std::to_string(kLengthGroup)) return nullptr;
+    if (!load.isSimple() || !belongsTo(load, kLengthGroup)) return nullptr;
     llvm::APInt offset(64, 0);
     auto* array = load.getPointerOperand()->stripAndAccumulateConstantOffsets(load.getDataLayout(), offset, true);
     return offset == kLengthOffset ? const_cast<llvm::Value*>(array) : nullptr;

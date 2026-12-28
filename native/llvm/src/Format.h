@@ -59,6 +59,7 @@ enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
 constexpr uint32_t kAliasShift = 5;
 constexpr uint32_t kLengthGroup = 4;
+constexpr uint32_t kInitializationGroup = 6;
 constexpr uint32_t kLengthOffset = 8;
 constexpr unsigned kManagedAddressSpace = 1;
 constexpr unsigned kNarrowAddressSpace = 270;

@@ -2,6 +2,7 @@
 
 #include "Conversions.h"
 #include "FrameTables.h"
+#include "InitializationChecks.h"
 #include "InlineCredits.h"
 #include "LengthHoisting.h"
 #include "PollPlacement.h"
@@ -33,8 +34,10 @@ llvm::OptimizationLevel levelOf(unsigned level) {
 }
 
 void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel level) {
+    bool isFast = !level.isOptimizingForSize() && level.getSpeedupLevel() >= 2;
+    passes.addPass(InitializationChecksPass(isFast));
     passes.addPass(LengthHoistingPass());
-    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    if (!isFast) return;
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());

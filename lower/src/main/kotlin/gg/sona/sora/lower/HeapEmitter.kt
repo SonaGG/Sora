@@ -14,8 +14,11 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
 
     fun startBlock(): Int = builder.startBlock().also { block = it }
 
-    fun isInitialized(flag: Int): Int =
-        builder.compare(IntPredicate.EQ, builder.load(MirType.I32, builder.globalAddress(flag), 4, MemoryFlag.ACQUIRE.mask), builder.const(MirType.I32, 1))
+    internal fun isInitialized(initializer: LazyInitializer): Int {
+        val group = if (initializer.isRevocable) 0 else AliasGroup.mask(AliasGroup.INITIALIZATION)
+        val state = builder.load(MirType.I32, builder.globalAddress(initializer.flag), 4, MemoryFlag.ACQUIRE.mask or group)
+        return builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, 1))
+    }
 
     internal inline fun <T> outOfLine(action: () -> T): T {
         val outer = isCold

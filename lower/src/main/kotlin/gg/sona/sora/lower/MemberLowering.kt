@@ -55,7 +55,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun ensure(initializer: LazyInitializer) {
         val done = flow.join()
-        val isPending = flow.split(heap.isInitialized(initializer.flag))
+        val isPending = flow.split(heap.isInitialized(initializer))
         flow.jump(done)
         flow.enterFalse(isPending)
         flow.call(initializer.function, MirType.VOID)
