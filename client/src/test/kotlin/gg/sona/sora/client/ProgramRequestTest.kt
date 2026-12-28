@@ -19,7 +19,7 @@ class ProgramRequestTest {
 
     @Test
     fun leavesNativeLinkingToTheStockCompiler() {
-        assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-linker-options", "-lcurl")))
+        assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-include-binary", "native.a")))
     }
 
     @Test

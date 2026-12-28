@@ -9,6 +9,8 @@ class ProgramOptions(
     val output: Path,
     val level: OptimizationLevel,
     val tested: Set<Path>,
+    val linkerOptions: List<String>,
+    val usesPlatform: Boolean,
     val ignored: List<String>,
 ) {
     companion object {
@@ -18,6 +20,9 @@ class ProgramOptions(
         private val LIBRARIES = setOf("-library", "-l")
         private val OUTPUTS = setOf("-output", "-o")
         private val ENTRIES = setOf("-entry", "-e")
+        private val WITHOUT_PLATFORM = setOf("-no-default-libs", "-nodefaultlibs")
+        private const val LINKER_OPTION = "-linker-option"
+        private const val LINKER_OPTIONS = "-linker-options"
         private val OTHER_VALUES = setOf(
             "-target", "-produce", "-p", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
@@ -31,7 +36,7 @@ class ProgramOptions(
             "-generate-no-exit-test-runner" to "$TESTS.mainNoExit",
             "-trn" to "$TESTS.mainNoExit",
         )
-        private val VALUES = LIBRARIES + OUTPUTS + ENTRIES + OTHER_VALUES
+        private val VALUES = LIBRARIES + OUTPUTS + ENTRIES + OTHER_VALUES + LINKER_OPTION + LINKER_OPTIONS
 
         fun parse(directory: Path, arguments: List<String>): ProgramOptions {
             val values = ArrayList<Pair<String, String>>()
@@ -52,6 +57,14 @@ class ProgramOptions(
                 output = directory.resolve(if (output.endsWith(EXTENSION)) output else output + EXTENSION),
                 level = if ("-opt" in flags) OptimizationLevel.RELEASE else OptimizationLevel.DEBUG,
                 tested = if (runner != null) included.toSet() else emptySet(),
+                linkerOptions = values.flatMap { (name, value) ->
+                    when (name) {
+                        LINKER_OPTION -> listOf(value)
+                        LINKER_OPTIONS -> value.split(' ').filter(String::isNotEmpty)
+                        else -> emptyList()
+                    }
+                },
+                usesPlatform = flags.none(WITHOUT_PLATFORM::contains),
                 ignored = flags.filter { it.startsWith(BINARY) },
             )
         }

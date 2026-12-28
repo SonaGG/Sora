@@ -4,6 +4,8 @@ import gg.sona.sora.codegen.OptimizationLevel
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ProgramOptionsTest {
     private val directory = Path.of("project").toAbsolutePath()
@@ -28,11 +30,22 @@ class ProgramOptionsTest {
     }
 
     @Test
+    fun passesLinkerOptionsOn() {
+        val options = ProgramOptions.parse(
+            directory,
+            listOf("-Xinclude=main", "-linker-options", "-lcurl  -Lnative", "-linker-option", "-lz", "-no-default-libs"),
+        )
+        assertEquals(listOf("-lcurl", "-Lnative", "-lz"), options.linkerOptions)
+        assertFalse(options.usesPlatform)
+    }
+
+    @Test
     fun usesTheDefaultsOfTheStockCompiler() {
         val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
         assertEquals("/main", options.entry)
         assertEquals(directory.resolve("program.exe"), options.output)
         assertEquals(OptimizationLevel.DEBUG, options.level)
         assertEquals(listOf("-Xbinary=gc=noop"), options.ignored)
+        assertTrue(options.usesPlatform)
     }
 }

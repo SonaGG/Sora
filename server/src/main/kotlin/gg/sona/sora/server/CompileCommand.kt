@@ -6,14 +6,19 @@ import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.listDirectoryEntries
 
 class CompileCommand(private val compiler: Compiler, private val standardLibrary: Path) {
+    private val platformLibraries: List<Path> =
+        standardLibrary.resolveSibling("../platform/$PLATFORM").normalize().takeIf(Files::isDirectory)?.listDirectoryEntries().orEmpty()
+
     fun run(directory: Path, arguments: List<String>, report: (String) -> Unit): Int = try {
         val options = ProgramOptions.parse(directory, arguments)
         options.ignored.forEach { report("warning: Sora ignores $it") }
-        val klibs = options.klibs.plusElement(standardLibrary).distinctBy(Path::toRealPath)
+        val platform = if (options.usesPlatform) platformLibraries else emptyList()
+        val klibs = (options.klibs + platform).plusElement(standardLibrary).distinctBy(Path::toRealPath)
         options.output.parent?.let(Files::createDirectories)
-        compiler.compile(klibs, options.entry, options.output, options.level, tested = options.tested)
+        compiler.compile(klibs, options.entry, options.output, options.level, tested = options.tested, linkerOptions = options.linkerOptions)
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)
@@ -27,5 +32,9 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
     private fun fallBack(failure: Exception, report: (String) -> Unit): Int {
         report("warning: Sora can not compile this program yet and uses the stock compiler instead: ${failure.message}")
         return Protocol.UNSUPPORTED
+    }
+
+    private companion object {
+        const val PLATFORM = "mingw_x64"
     }
 }

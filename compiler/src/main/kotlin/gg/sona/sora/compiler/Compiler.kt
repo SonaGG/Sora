@@ -25,6 +25,7 @@ class Compiler(
         level: OptimizationLevel,
         collectsAlways: Boolean = false,
         tested: Set<Path> = emptySet(),
+        linkerOptions: List<String> = emptyList(),
     ) {
         val opened = ArrayList<Klib>()
         try {
@@ -34,7 +35,7 @@ class Compiler(
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
             val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })
-            linker.link(listOf(artifact), output, foreign.flatMap { it.included(TARGET) }, foreign.flatMap(Library::linkerOptions))
+            linker.link(listOf(artifact), output, foreign.flatMap { it.included(TARGET) }, foreign.flatMap(Library::linkerOptions) + linkerOptions)
         } finally {
             opened.forEach(Klib::close)
         }

@@ -9,7 +9,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         while (index < arguments.size) {
             val argument = arguments[index]
             when (argument) {
-                in OUTPUTS, in PRODUCES, in ENTRIES -> index++
+                in OUTPUTS, in PRODUCES, in ENTRIES, in LINKER_OPTIONS -> index++
                 in FLAGS -> Unit
                 in VALUES -> {
                     kept.add(argument)
@@ -28,14 +28,15 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         private val OUTPUTS = setOf("-output", "-o")
         private val PRODUCES = setOf("-produce", "-p")
         private val ENTRIES = setOf("-entry", "-e")
-        private val LINKED = setOf("-linker-options", "-linker-option", "-include-binary", "-ib", "-native-library", "-nl")
+        private val LINKER_OPTIONS = setOf("-linker-options", "-linker-option")
+        private val LINKED = setOf("-include-binary", "-ib", "-native-library", "-nl")
         private val LINKED_PREFIXES = listOf("-Xoverride-konan-properties", "-Xpre-link-caches", "-Xexport-library=")
         private val FLAGS = setOf("-opt", "-g", "-enable-assertions", "-ea")
         private val LINKER_PREFIXES = listOf("-Xbinary=", "-Xcache", "-Xauto-cache", "-Xpartial-linkage", "-Xadd-light-debug", "-Xg0", "-Xgeneric-safe-casts")
         private val VALUES = setOf(
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
-        ) + OUTPUTS + PRODUCES + ENTRIES
+        ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
         private const val TARGET = "mingw_x64"
 
         fun of(arguments: List<String>): ProgramRequest? {
