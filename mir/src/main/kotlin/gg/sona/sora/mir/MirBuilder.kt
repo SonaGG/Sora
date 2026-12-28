@@ -80,6 +80,14 @@ class MirBuilder(private val function: MirFunction) {
         return function.append(MirOp.SWITCH, MirType.VOID, 0, value, start, cases.size)
     }
 
+    fun thread(): Int = function.append(MirOp.THREAD, MirType.PTR, 0, 0, 0, 0)
+
+    fun addressBits(pointer: Int): Int = function.append(MirOp.ADDRESS_BITS, MirType.I64, 0, pointer, 0, 0)
+
+    fun type(value: Int): MirType = function.type(value)
+
+    val nextBlock: Int get() = function.blockStarts.size
+
     fun ret(): Int = function.append(MirOp.RET, MirType.VOID, 0, -1, 0, 0)
 
     fun ret(value: Int): Int = function.append(MirOp.RET, MirType.VOID, 0, value, 0, 0)

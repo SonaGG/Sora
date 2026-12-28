@@ -66,4 +66,14 @@ uintptr_t imageEnd() {
     return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + imageHeaders()->OptionalHeader.SizeOfImage;
 }
 
+int64_t monotonicNanoseconds() {
+    LARGE_INTEGER counter;
+    LARGE_INTEGER frequency;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&frequency);
+    auto seconds = counter.QuadPart / frequency.QuadPart;
+    auto rest = counter.QuadPart % frequency.QuadPart;
+    return seconds * 1000000000 + rest * 1000000000 / frequency.QuadPart;
+}
+
 }

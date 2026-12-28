@@ -63,6 +63,8 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Switch: return emitSwitch(index);
         case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
         case Op::Unreachable: return builder_.CreateUnreachable();
+        case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
+        case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
         default: return record_.op(index) < Op::FNeg ? emitBinary(index) : emitConversion(index);
     }
 }

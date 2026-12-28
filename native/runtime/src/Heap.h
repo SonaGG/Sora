@@ -1,32 +1,50 @@
 #pragma once
 
-#include "Object.h"
+#include "ChunkSpace.h"
+#include "ObjectList.h"
 #include "StackMap.h"
 
 namespace sora {
 
 class Heap {
 public:
-    void initialize(size_t spaceSize);
+    void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
-    void collect();
-    void setStress(bool enabled) { stress_ = enabled; }
-    uint64_t collectionCount() const { return collections_; }
+    void remember(Object* object);
+    void setStress(bool enabled);
+    int64_t youngCollections() const { return youngCollections_; }
+    int64_t fullCollections() const { return fullCollections_; }
 
 private:
+    static constexpr size_t kReservation = size_t{8} << 30;
+    static constexpr size_t kNurserySize = size_t{4} << 20;
+    static constexpr size_t kLocalBufferSize = size_t{32} << 10;
+    static constexpr size_t kLargeObjectSize = size_t{128} << 10;
+    static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
+
     static void visitRoot(void* heap, uintptr_t* slot);
-    bool contains(const void* address) const { return address >= current_ && address < current_ + spaceSize_; }
+    uint8_t* allocateYoung(size_t size);
+    void resetNursery();
+    void collect();
+    void trace();
+    void scan(Object* object);
+    Object* forward(Object* object);
     Object* evacuate(Object* object);
-    void scan(uint8_t* from);
+    bool isYoung(const void* address) const {
+        return static_cast<size_t>(static_cast<const uint8_t*>(address) - nursery_) < kNurserySize;
+    }
 
     StackMapTable stackMaps_;
-    uint8_t* current_ = nullptr;
-    uint8_t* reserve_ = nullptr;
-    uint8_t* top_ = nullptr;
-    uint8_t* limit_ = nullptr;
-    size_t spaceSize_ = 0;
-    uint64_t collections_ = 0;
-    bool stress_ = false;
+    ChunkSpace old_;
+    ObjectList remembered_;
+    ObjectList pendingLarge_;
+    uint8_t* nursery_;
+    uint8_t* cursor_;
+    size_t fullThreshold_;
+    int64_t youngCollections_;
+    int64_t fullCollections_;
+    bool full_;
+    bool stress_;
 };
 
 extern Heap heap;

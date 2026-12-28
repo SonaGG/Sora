@@ -1,12 +1,6 @@
 #include "Heap.h"
 #include "Platform.h"
 
-namespace {
-
-constexpr size_t kInitialSpaceSize = size_t{64} << 20;
-
-}
-
 extern "C" {
 
 void sora_main();
@@ -15,7 +9,13 @@ sora::Object* sora_allocate_slow(sora::TypeInfo* type, uint32_t elementCount) { 
 
 void sora_set_stress(bool enabled) { sora::heap.setStress(enabled); }
 
-int64_t sora_collection_count() { return static_cast<int64_t>(sora::heap.collectionCount()); }
+void sora_remember(sora::Object* object) { sora::heap.remember(object); }
+
+int64_t sora_young_collections() { return sora::heap.youngCollections(); }
+
+int64_t sora_full_collections() { return sora::heap.fullCollections(); }
+
+int64_t sora_nanoseconds() { return sora::monotonicNanoseconds(); }
 
 void sora_print_long(int64_t value) {
     char digits[21];
@@ -29,7 +29,7 @@ void sora_print_long(int64_t value) {
 }
 
 [[noreturn]] void sora_start() {
-    sora::heap.initialize(kInitialSpaceSize);
+    sora::heap.initialize();
     sora_main();
     sora::exitProcess(0);
 }

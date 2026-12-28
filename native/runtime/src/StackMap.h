@@ -43,8 +43,8 @@ private:
     void insert(uintptr_t address, const uint8_t* record);
     static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 20); }
 
-    Entry* entries_ = nullptr;
-    size_t mask_ = 0;
+    Entry* entries_;
+    size_t mask_;
 };
 
 }

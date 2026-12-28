@@ -33,6 +33,8 @@ struct Object {
     uint32_t state;
 
     static constexpr uint32_t kForwarded = 1;
+    static constexpr uint32_t kUnlogged = 2;
+    static constexpr uint32_t kMarked = 4;
 
     TypeInfo* typeInfo() const { return decompress<TypeInfo>(type); }
     bool isForwarded() const { return state & kForwarded; }

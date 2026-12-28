@@ -15,7 +15,7 @@ val runtimeBuild = tasks.register<RuntimeBuildTask>("runtimeBuild") {
     flags.set(
         listOf(
             "-std=c++20", "-Os", "-Wall", "-Wextra", "-Werror", "-fno-exceptions", "-fno-rtti", "-fno-stack-protector",
-            "-ffunction-sections", "-fdata-sections",
+            "-ffunction-sections", "-fdata-sections", "-fno-emulated-tls", "-ftls-model=local-exec",
         ),
     )
     outputDirectory.set(layout.buildDirectory.dir("windows-x64"))

@@ -9,6 +9,7 @@ val runtimePath = configurations.resolvable("runtimePath") { extendsFrom(runtime
 
 dependencies {
     api(project(":codegen"))
+    testImplementation(project(":lower"))
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }

@@ -79,6 +79,16 @@ llvm::Function* ModuleBuilder::declareConversion(const char* name, llvm::Type* r
     return function;
 }
 
+llvm::GlobalVariable* ModuleBuilder::thread() {
+    if (!thread_) {
+        auto model = llvm::GlobalValue::LocalExecTLSModel;
+        thread_ = new llvm::GlobalVariable(*module_, llvm::ArrayType::get(type(Type::I64), 8), false, llvm::GlobalValue::ExternalLinkage,
+                                           nullptr, kThreadName, nullptr, model);
+        thread_->setAlignment(llvm::Align(64));
+    }
+    return thread_;
+}
+
 void ModuleBuilder::readGlobals(uint32_t count) {
     std::vector<llvm::StringRef> contents;
     std::vector<llvm::SmallVector<PendingRelocation, 0>> relocations(count);

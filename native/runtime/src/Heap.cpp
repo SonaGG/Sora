@@ -1,76 +1,138 @@
 #include "Heap.h"
 
+#include "Platform.h"
 #include "StackWalker.h"
+#include "Thread.h"
 
 namespace sora {
 
-constinit Heap heap;
+Heap heap;
 
-void Heap::initialize(size_t spaceSize) {
+void Heap::initialize() {
     if (imageEnd() > kAddressLimit) fail("the executable is loaded outside the compressed address range");
-    auto* memory = static_cast<uint8_t*>(reserveLow(spaceSize * 2, kAddressLimit));
-    if (!memory || !commit(memory, spaceSize)) fail("cannot reserve the heap");
-    current_ = memory;
-    reserve_ = memory + spaceSize;
-    top_ = current_;
-    limit_ = current_ + spaceSize;
-    spaceSize_ = spaceSize;
+    auto* memory = static_cast<uint8_t*>(reserveLow(kReservation, kAddressLimit));
+    if (!memory || !commit(memory, kNurserySize)) fail("cannot reserve the heap");
+    nursery_ = memory;
+    old_.initialize(memory + kNurserySize, kReservation - kNurserySize);
+    remembered_.initialize();
+    pendingLarge_.initialize();
+    fullThreshold_ = kMinimumFullThreshold;
     stackMaps_.load(stackMapSection());
+    resetNursery();
+}
+
+void Heap::setStress(bool enabled) {
+    stress_ = enabled;
+    if (enabled) sora_thread.limit = sora_thread.top;
+}
+
+void Heap::resetNursery() {
+    cursor_ = nursery_;
+    sora_thread.top = sora_thread.limit = nursery_;
 }
 
 Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
     size_t size = type->instanceSize + static_cast<size_t>(type->elementSize) * elementCount;
     size = (size + kObjectAlignment - 1) & ~(kObjectAlignment - 1);
-    if (stress_ || size > static_cast<size_t>(limit_ - top_)) {
-        collect();
-        if (size > static_cast<size_t>(limit_ - top_)) fail("out of memory");
+    if (stress_) collect();
+    Object* object;
+    if (size >= kLargeObjectSize) {
+        if (old_.usedBytes() + size > fullThreshold_) collect();
+        object = old_.allocateLarge(size);
+        object->state = Object::kUnlogged;
+        remember(object);
+    } else {
+        object = reinterpret_cast<Object*>(allocateYoung(size));
     }
-    auto* object = reinterpret_cast<Object*>(top_);
-    top_ += size;
     object->type = compress(type);
     if (type->elementSize) object->elementCount() = elementCount;
     return object;
 }
 
+uint8_t* Heap::allocateYoung(size_t size) {
+    auto& thread = sora_thread;
+    if (size > static_cast<size_t>(cursor_ - thread.top)) {
+        size_t missing = size - static_cast<size_t>(cursor_ - thread.top);
+        size_t growth = missing > kLocalBufferSize ? missing : kLocalBufferSize;
+        auto* end = nursery_ + kNurserySize;
+        if (growth > static_cast<size_t>(end - cursor_)) growth = missing;
+        if (growth > static_cast<size_t>(end - cursor_)) {
+            collect();
+            return allocateYoung(size);
+        }
+        __builtin_memset(cursor_, 0, growth);
+        cursor_ += growth;
+    }
+    auto* result = thread.top;
+    thread.top += size;
+    thread.limit = stress_ ? thread.top : cursor_;
+    return result;
+}
+
+void Heap::remember(Object* object) {
+    object->state &= ~Object::kUnlogged;
+    remembered_.push(object);
+}
+
 void Heap::collect() {
-    if (!commit(reserve_, spaceSize_)) fail("cannot commit memory for a collection");
-    auto* from = current_;
-    auto* target = reserve_;
-    top_ = target;
-    limit_ = target + spaceSize_;
+    full_ = old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
+    if (full_) old_.beginFullCollection();
     walkStack(stackMaps_, visitRoot, this);
-    scan(target);
-    current_ = target;
-    reserve_ = from;
-    decommit(from, spaceSize_);
-    ++collections_;
+    if (!full_) {
+        for (size_t index = 0; index < remembered_.size(); ++index) {
+            auto* object = remembered_[index];
+            object->state |= Object::kUnlogged;
+            scan(object);
+        }
+    }
+    trace();
+    remembered_.clear();
+    resetNursery();
+    ++youngCollections_;
+    if (!full_) return;
+    old_.finishFullCollection();
+    auto doubled = old_.usedBytes() * 2;
+    fullThreshold_ = doubled > kMinimumFullThreshold ? doubled : kMinimumFullThreshold;
+    ++fullCollections_;
 }
 
 void Heap::visitRoot(void* context, uintptr_t* slot) {
-    auto* self = static_cast<Heap*>(context);
-    auto* object = reinterpret_cast<Object*>(*slot);
-    if (self->contains(object)) *slot = reinterpret_cast<uintptr_t>(self->evacuate(object));
+    *slot = reinterpret_cast<uintptr_t>(static_cast<Heap*>(context)->forward(reinterpret_cast<Object*>(*slot)));
+}
+
+void Heap::trace() {
+    for (;;) {
+        if (auto* object = old_.takeUnscanned()) scan(object);
+        else if (auto* large = pendingLarge_.pop()) scan(large);
+        else return;
+    }
+}
+
+void Heap::scan(Object* object) {
+    object->visitReferences([this](CompressedReference& reference) {
+        if (reference) reference = compress(forward(decompress<Object>(reference)));
+    });
+}
+
+Object* Heap::forward(Object* object) {
+    if (isYoung(object)) return evacuate(object);
+    if (!full_) return object;
+    if (old_.isCondemned(object)) return evacuate(object);
+    if (old_.isLarge(object) && !(object->state & Object::kMarked)) {
+        object->state |= Object::kMarked | Object::kUnlogged;
+        pendingLarge_.push(object);
+    }
+    return object;
 }
 
 Object* Heap::evacuate(Object* object) {
     if (object->isForwarded()) return object->forwardee();
     size_t size = object->size();
-    auto* copy = reinterpret_cast<Object*>(top_);
-    top_ += size;
+    auto* copy = reinterpret_cast<Object*>(old_.allocate(size));
     __builtin_memcpy(copy, object, size);
+    copy->state |= Object::kUnlogged;
     object->forwardTo(copy);
     return copy;
-}
-
-void Heap::scan(uint8_t* cursor) {
-    while (cursor < top_) {
-        auto* object = reinterpret_cast<Object*>(cursor);
-        object->visitReferences([this](CompressedReference& reference) {
-            auto* target = decompress<Object>(reference);
-            if (contains(target)) reference = compress(evacuate(target));
-        });
-        cursor += object->size();
-    }
 }
 
 }

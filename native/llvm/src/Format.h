@@ -17,6 +17,7 @@ enum class Op : uint8_t {
     Trunc, ZExt, SExt, SIToFP, FPToSI, FPExt, FPTrunc, BitCast,
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
+    Thread, AddressBits,
 };
 
 enum FunctionFlag : uint32_t {
@@ -46,6 +47,7 @@ enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 constexpr unsigned kManagedAddressSpace = 1;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
+constexpr char kThreadName[] = "sora_thread";
 constexpr char kGcName[] = "sora";
 
 }

@@ -16,7 +16,7 @@ internal class ListProgram(private val nodes: Long, private val stress: Boolean)
     private val nodeType = module.add(typeInfo("Node", 24, 0, false, 16))
     private val allocate = declare("sora_allocate", MirType.REF, MirType.PTR, MirType.I32)
     private val setStress = declare("sora_set_stress", MirType.VOID, MirType.I1)
-    private val collections = declare("sora_collection_count", MirType.I64)
+    private val collections = declare("sora_young_collections", MirType.I64)
     private val print = declare("sora_print_long", MirType.VOID, MirType.I64)
 
     fun build(): MirModule {

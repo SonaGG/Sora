@@ -19,5 +19,6 @@ struct ByteRange {
 
 ByteRange stackMapSection();
 uintptr_t imageEnd();
+int64_t monotonicNanoseconds();
 
 }

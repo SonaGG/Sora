@@ -19,6 +19,7 @@ public:
     llvm::GlobalVariable* global(uint32_t index) const { return globals_[index]; }
     llvm::Function* decode() const { return decode_; }
     llvm::Function* encode() const { return encode_; }
+    llvm::GlobalVariable* thread();
 
 private:
     void declareIntrinsics();
@@ -35,6 +36,7 @@ private:
     std::vector<llvm::GlobalVariable*> globals_;
     llvm::Function* decode_ = nullptr;
     llvm::Function* encode_ = nullptr;
+    llvm::GlobalVariable* thread_ = nullptr;
 };
 
 }

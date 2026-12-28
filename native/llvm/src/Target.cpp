@@ -53,6 +53,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         settings.FunctionSections = true;
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
+        settings.EmulatedTLS = false;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, llvm::Reloc::PIC_,
                                                   llvm::CodeModel::Small, codegenLevel(options.optimizationLevel)));
     }

@@ -50,4 +50,6 @@ enum class MirOp {
     SWITCH,
     RET,
     UNREACHABLE,
+    THREAD,
+    ADDRESS_BITS,
 }
