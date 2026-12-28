@@ -131,13 +131,10 @@ void Heap::collectStopped() {
         remembered_.visit([this](Object* object) { scan(object); });
     }
     trace();
-    auto survives = [this](Object* object) { return survivor(object); };
-    references_.updateWeak(survives);
-    weakReferences_.update(survives, [this](WeakReference* reference) {
-        if (isYoung(reference->target)) retain(reference);
-    });
-    cleaners_.update(survives, full_);
-    cleaners_.startCollected();
+    references_.updateWeak([this](Object* object) { return survivor(object); });
+    for (auto* step : afterMarking_) {
+        if (step) step(*this);
+    }
     releasePins();
     remembered_.clear();
     world.visitThreads([](Thread& thread) { thread.resetBuffers(); });

@@ -17,14 +17,10 @@ public:
         first_ = reference;
     }
 
-    template <typename Survivor, typename Revisit>
-    void update(Survivor survivor, Revisit revisit) {
-        while (auto* reference = first_) {
-            first_ = reference->next;
-            if (!reference->target) continue;
-            reference->target = survivor(reference->target);
-            revisit(reference);
-        }
+    WeakReference* take() {
+        auto* reference = first_;
+        if (reference) first_ = reference->next;
+        return reference;
     }
 
 private:

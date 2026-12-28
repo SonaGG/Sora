@@ -11,12 +11,37 @@ void Cleaners::add(Object* cleaner) {
     MutexGuard guard(mutex_);
     if (!isStarted_) {
         isStarted_ = true;
+        heap.afterMarking(Heap::kCleaners, update);
         young_.initialize();
         old_.initialize();
         collected_.initialize();
         if (!startThread(run, this)) fail("cannot start a thread");
     }
     young_.push(cleaner);
+}
+
+void Cleaners::update(Heap& heap) {
+    auto& cleaners = heap.cleaners();
+    if (heap.isFull()) cleaners.updateOld(heap);
+    cleaners.updateYoung(heap);
+    cleaners.startCollected();
+}
+
+void Cleaners::updateYoung(Heap& heap) {
+    for (size_t index = 0; index < young_.size(); ++index) {
+        if (auto* cleaner = heap.survivor(young_[index])) old_.push(cleaner);
+        else collect(young_[index]);
+    }
+    young_.clear();
+}
+
+void Cleaners::updateOld(Heap& heap) {
+    size_t count = 0;
+    for (size_t index = 0; index < old_.size(); ++index) {
+        if (auto* cleaner = heap.survivor(old_[index])) old_[count++] = cleaner;
+        else collect(old_[index]);
+    }
+    old_.shrink(count);
 }
 
 void Cleaners::startCollected() {

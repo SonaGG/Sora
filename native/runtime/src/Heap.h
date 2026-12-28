@@ -20,6 +20,15 @@ public:
     void unpin(Object* object);
     ReferenceTable& references() { return references_; }
     Cleaners& cleaners() { return cleaners_; }
+    WeakReferences& weakReferences() { return weakReferences_; }
+    Object* survivor(Object* object);
+    void retain(Object* object);
+    bool isYoung(const void* address) const { return nursery_.contains(address); }
+    bool isFull() const { return full_; }
+
+    enum Step { kWeakReferences, kCleaners, kSteps };
+    void afterMarking(Step step, void (*action)(Heap&)) { __atomic_store_n(&afterMarking_[step], action, __ATOMIC_RELAXED); }
+
     void collectFully();
     size_t fullThreshold() const { return fullThreshold_; }
     void setFullThreshold(size_t bytes) { fullThreshold_ = bytes; }
@@ -45,14 +54,11 @@ private:
     void trace();
     void scanStatics();
     void scan(Object* object);
-    void retain(Object* object);
-    Object* survivor(Object* object);
     Object* forward(Object* object);
     Object* evacuate(Object* object);
     bool contains(const void* address) const {
         return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
     }
-    bool isYoung(const void* address) const { return nursery_.contains(address); }
 
     Mutex oldMutex_;
     Mutex pinMutex_;
@@ -66,6 +72,7 @@ private:
     ReferenceTable references_;
     WeakReferences weakReferences_;
     Cleaners cleaners_;
+    void (*afterMarking_[kSteps])(Heap&);
     uint8_t* base_;
     size_t pinnedNurseryBytes_;
     size_t fullThreshold_;
