@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Mutex.h"
 #include "Object.h"
 
 namespace sora {
@@ -7,7 +8,6 @@ namespace sora {
 struct Chunk {
     Chunk* next;
     uint8_t* top;
-    uint8_t* scan;
     size_t size;
 
     static constexpr size_t kUnit = size_t{1} << 20;
@@ -23,11 +23,17 @@ public:
     uint8_t* allocate(size_t size);
     Object* allocateLarge(size_t size);
     void retain(const void* address);
-    void beginFullCollection();
+    Chunk* addChunk();
+
+    template <typename Visit>
+    void beginFullCollection(Visit visitRetained) {
+        condemn();
+        for (auto* chunk = first_; chunk; chunk = chunk->next) visitRetained(chunk->begin(), chunk->top);
+    }
+
     void finishFullCollection();
     bool isCondemned(const void* address) const { return stateOf(address) == kCondemned; }
     bool isLarge(const void* address) const { return stateOf(address) == kLarge; }
-    Object* takeUnscanned();
     size_t usedBytes() const { return usedUnits_ * Chunk::kUnit; }
 
 private:
@@ -42,16 +48,16 @@ private:
         return unit < unitCount_ ? static_cast<State>(states_[unit]) : kFree;
     }
     size_t findUnits(size_t units);
-    void addChunk();
-    void append(Chunk* chunk);
+    void condemn();
+    void add(Chunk* chunk);
 
+    Mutex mutex_;
     uint8_t* base_;
     size_t unitCount_;
     size_t usedUnits_;
     size_t searchStart_;
     Chunk* first_;
-    Chunk* last_;
-    Chunk* scanning_;
+    Chunk* current_;
     Chunk* condemned_;
     Chunk* large_;
     uint8_t states_[kMaxUnits];
