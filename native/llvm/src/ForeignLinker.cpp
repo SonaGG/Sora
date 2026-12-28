@@ -144,6 +144,9 @@ std::string ForeignLinker::rewrite(llvm::CallBase& call, llvm::Function& target)
     }
     auto attributes = target.getAttributes();
     replacement->setAttributes(attributes.removeFnAttributes(module_.getContext()));
+    for (unsigned index = type->getNumParams(); index < call.arg_size(); ++index) {
+        replacement->addParamAttrs(index, llvm::AttrBuilder(module_.getContext(), call.getAttributes().getParamAttrs(index)));
+    }
     if (!call.use_empty()) {
         auto* value = adapt(builder, replacement, call.getType());
         if (!value) return mismatch;
