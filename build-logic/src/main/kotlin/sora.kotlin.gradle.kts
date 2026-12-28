@@ -1,4 +1,4 @@
-import gg.sona.sora.build.CodeRulesTask
+import gg.sona.sora.gradle.CodeRulesTask
 
 plugins {
     kotlin("jvm")

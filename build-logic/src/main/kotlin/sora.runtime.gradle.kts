@@ -1,5 +1,5 @@
-import gg.sona.sora.build.CodeRulesTask
-import gg.sona.sora.build.RuntimeBuildTask
+import gg.sona.sora.gradle.CodeRulesTask
+import gg.sona.sora.gradle.RuntimeBuildTask
 
 plugins {
     base
