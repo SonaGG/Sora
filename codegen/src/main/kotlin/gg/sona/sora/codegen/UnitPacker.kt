@@ -62,6 +62,12 @@ class UnitPacker(private val plan: UnitPlan) {
         return result
     }
 
+    private fun withoutTypes(function: MirFunction): IntArray {
+        val result = function.second.array().copyOf(function.second.size)
+        for (index in result.indices) if (function.op(index) == MirOp.TO_POINTER) result[index] = 0
+        return result
+    }
+
     private fun scopes(sources: SourceTable): IntArray {
         val result = sources.scopes.array().copyOf(sources.scopes.size)
         for (scope in result.indices step SourceTable.SCOPE_WORDS) {
@@ -102,7 +108,7 @@ class UnitPacker(private val plan: UnitPlan) {
         header(function, plan.functionNames[index], function.flags or visibility)
         writer.words(function.heads)
         writer.words(operands)
-        writer.words(function.second)
+        writer.words(withoutTypes(function))
         writer.words(function.third)
         writer.words(function.blockStarts)
         writer.words(function.extra)
