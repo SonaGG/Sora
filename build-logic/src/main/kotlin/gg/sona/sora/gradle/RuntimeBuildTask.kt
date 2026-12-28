@@ -43,15 +43,22 @@ abstract class RuntimeBuildTask @Inject constructor(
     fun build() {
         val output = outputDirectory.get().asFile
         files.delete { delete(output.listFiles()) }
-        sources.files.filter { it.extension == "cpp" || it.extension == "S" }.forEach { compile(it, output) }
+        val objects = sources.files.filter { it.extension == "cpp" || it.extension == "S" }.map { compile(it, temporaryDir) }
+        processes.exec {
+            executable = "${llvmHome.get()}/bin/llvm-ar"
+            args("rcsD", output.resolve("libsora.a").absolutePath)
+            args(objects.map(File::getAbsolutePath))
+        }
     }
 
-    private fun compile(source: File, output: File) {
+    private fun compile(source: File, directory: File): File {
+        val output = directory.resolve("${source.name}.o")
         processes.exec {
             executable = "${llvmHome.get()}/bin/clang++"
             args("-target", triple.get(), "--sysroot=${sysroot.get()}")
             args(flags.get())
-            args("-c", source.absolutePath, "-o", output.resolve("${source.name}.o").absolutePath)
+            args("-c", source.absolutePath, "-o", output.absolutePath)
         }
+        return output
     }
 }

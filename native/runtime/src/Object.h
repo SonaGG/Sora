@@ -13,8 +13,9 @@ constexpr size_t kObjectAlignment = 8;
 struct TypeInfo {
     uint32_t id;
     uint32_t instanceSize;
-    uint32_t elementSize;
-    uint32_t elementsAreReferences;
+    uint8_t elementSize;
+    uint8_t elementsAreReferences;
+    uint16_t packageLength;
     uint32_t referenceCount;
     uint32_t methodCount;
     uint32_t name;

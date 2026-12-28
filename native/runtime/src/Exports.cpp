@@ -1,5 +1,6 @@
 #include "Heap.h"
 #include "Platform.h"
+#include "StaticObjects.h"
 
 extern "C" {
 
@@ -17,8 +18,6 @@ int64_t sora_full_collections() { return sora::heap.fullCollections(); }
 
 int64_t sora_nanoseconds() { return sora::monotonicNanoseconds(); }
 
-[[noreturn]] void sora_divide_by_zero() { sora::fail("division by zero"); }
-
 void sora_print_long(int64_t value) {
     char digits[21];
     auto* cursor = digits + sizeof(digits);
@@ -31,6 +30,7 @@ void sora_print_long(int64_t value) {
 }
 
 [[noreturn]] void sora_start() {
+    sora::compressStaticReferences();
     sora::heap.initialize();
     sora_main();
     sora::exitProcess(0);

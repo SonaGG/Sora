@@ -27,5 +27,24 @@ constexpr bool kExpandsNewlines = false;
 
 uintptr_t imageEnd();
 int64_t monotonicNanoseconds();
+int64_t systemNanoseconds();
+
+void* allocateNative(size_t size);
+void* resizeNative(void* memory, size_t size);
+void freeNative(void* memory);
+
+constexpr ptrdiff_t kReadFailed = -1;
+ptrdiff_t readInput(uint8_t* buffer, size_t capacity);
+bool fillRandom(uint8_t* bytes, size_t count);
+
+struct NativeText {
+    const char16_t* units;
+    size_t length;
+};
+
+NativeText programName();
+NativeText environmentVariable(const char16_t* name, char16_t* buffer, size_t capacity);
+int processorCount();
+uint64_t threadIdentifier();
 
 }

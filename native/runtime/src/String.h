@@ -19,6 +19,9 @@ struct String : Object {
     }
 
     static String* create(size_t length, bool isWide);
+    static String* fromBytes(const uint8_t* bytes, size_t length);
+    static String* fromUnits(const char16_t* units, size_t length);
+    static String* slice(Object* owner, size_t offset, size_t length, bool isWide);
 };
 
 static_assert(sizeof(String) == 16);

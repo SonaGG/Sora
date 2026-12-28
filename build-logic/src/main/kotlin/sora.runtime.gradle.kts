@@ -1,5 +1,6 @@
 import gg.sona.sora.gradle.CodeRulesTask
 import gg.sona.sora.gradle.RuntimeBuildTask
+import gg.sona.sora.gradle.RuntimeTestTask
 
 plugins {
     base
@@ -26,12 +27,30 @@ val codeRules = tasks.register<CodeRulesTask>("codeRules") {
     marker.set(layout.buildDirectory.file("code-rules.ok"))
 }
 
+val runtimeTestBuild = tasks.register<RuntimeBuildTask>("runtimeTestBuild") {
+    sources.from(fileTree(layout.projectDirectory.dir("test")))
+    sources.from(fileTree(layout.projectDirectory.dir("src")) { include("*.h") })
+    llvmHome.set(runtimeBuild.flatMap { it.llvmHome })
+    sysroot.set(runtimeBuild.flatMap { it.sysroot })
+    triple.set(runtimeBuild.flatMap { it.triple })
+    flags.set(runtimeBuild.flatMap { it.flags }.map { it + "-fno-builtin" })
+    outputDirectory.set(layout.buildDirectory.dir("windows-x64-test"))
+}
+
+val runtimeTest = tasks.register<RuntimeTestTask>("runtimeTest") {
+    tests.from(runtimeTestBuild)
+    runtime.from(runtimeBuild)
+    llvmHome.set(runtimeBuild.flatMap { it.llvmHome })
+    sysroot.set(runtimeBuild.flatMap { it.sysroot })
+    executable.set(layout.buildDirectory.file("runtime-test.exe"))
+}
+
 tasks.assemble {
     dependsOn(runtimeBuild)
 }
 
 tasks.check {
-    dependsOn(codeRules)
+    dependsOn(codeRules, runtimeTest)
 }
 
 configurations.consumable("nativeLibrary") {

@@ -18,4 +18,10 @@ void Kotlin_io_Console_println0() {
     output.append(uint32_t{'\n'});
 }
 
+void Kotlin_io_Console_printlnToStdErr(sora::String* message) {
+    sora::OutputBuffer output(sora::writeError);
+    output.append(message);
+    output.append(uint32_t{'\n'});
+}
+
 }

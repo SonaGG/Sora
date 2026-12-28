@@ -1,5 +1,7 @@
 #include "String.h"
 
+#include "CodeUnits.h"
+#include "Decimal.h"
 #include "Heap.h"
 #include "Platform.h"
 #include "RootScope.h"
@@ -16,24 +18,42 @@ String* String::create(size_t length, bool isWide) {
 namespace {
 
 String* decimal(int64_t value) {
-    uint8_t digits[20];
-    auto* cursor = digits + sizeof(digits);
-    auto magnitude = value < 0 ? 0 - static_cast<uint64_t>(value) : static_cast<uint64_t>(value);
-    do *--cursor = static_cast<uint8_t>('0' + magnitude % 10);
-    while (magnitude /= 10);
-    if (value < 0) *--cursor = '-';
-    auto length = static_cast<size_t>(digits + sizeof(digits) - cursor);
-    auto* result = String::create(length, false);
-    __builtin_memcpy(result->narrow(), cursor, length);
-    return result;
+    uint8_t digits[kMaximumDecimalLength];
+    auto* cursor = writeDecimal(value, digits + sizeof(digits));
+    return String::fromBytes(cursor, static_cast<size_t>(digits + sizeof(digits) - cursor));
 }
 
 void copy(String* source, String* target, size_t position) {
     if (source->isWide == target->isWide) {
         __builtin_memcpy(target->narrow() + (position << target->isWide), source->narrow(), source->byteCount);
-        return;
+    } else {
+        widen(source->narrow(), target->wide() + position, source->byteCount);
     }
-    for (size_t index = 0; index < source->length(); ++index) target->wide()[position + index] = source->narrow()[index];
+}
+
+template <typename T>
+uint32_t hash(const T* units, size_t count) {
+    uint32_t result = 0;
+    size_t index = 0;
+    for (; index + 4 <= count; index += 4) {
+        result = result * (31 * 31 * 31 * 31) + units[index] * (31u * 31 * 31) + units[index + 1] * (31u * 31) +
+                 units[index + 2] * 31u + units[index + 3];
+    }
+    for (; index < count; ++index) result = result * 31 + units[index];
+    return result;
+}
+
+template <typename L, typename R>
+int32_t compare(const L* left, const R* right, size_t count) {
+    for (size_t index = 0; index < count; ++index) {
+        if (left[index] != right[index]) return left[index] < right[index] ? -1 : 1;
+    }
+    return 0;
+}
+
+int32_t compare(String* left, String* right, size_t count) {
+    if (left->isWide) return right->isWide ? compare(left->wide(), right->wide(), count) : compare(left->wide(), right->narrow(), count);
+    return right->isWide ? compare(left->narrow(), right->wide(), count) : __builtin_memcmp(left->narrow(), right->narrow(), count);
 }
 
 }
@@ -82,9 +102,8 @@ char16_t Kotlin_String_get(sora::String* string, int32_t index) {
 }
 
 int32_t Kotlin_String_hashCode(sora::String* string) {
-    uint32_t hash = 0;
-    for (size_t index = 0; index < string->length(); ++index) hash = hash * 31 + string->at(index);
-    return static_cast<int32_t>(hash);
+    size_t length = string->length();
+    return static_cast<int32_t>(string->isWide ? sora::hash(string->wide(), length) : sora::hash(string->narrow(), length));
 }
 
 bool Kotlin_String_equals(sora::String* string, sora::Object* other) {
@@ -99,9 +118,7 @@ int32_t Kotlin_String_compareTo(sora::String* left, sora::String* right) {
     size_t leftLength = left->length();
     size_t rightLength = right->length();
     size_t shared = leftLength < rightLength ? leftLength : rightLength;
-    for (size_t index = 0; index < shared; ++index) {
-        if (left->at(index) != right->at(index)) return left->at(index) < right->at(index) ? -1 : 1;
-    }
+    if (auto order = sora::compare(left, right, shared)) return order;
     return leftLength == rightLength ? 0 : leftLength < rightLength ? -1 : 1;
 }
 

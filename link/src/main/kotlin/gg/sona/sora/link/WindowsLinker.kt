@@ -4,8 +4,6 @@ import gg.sona.sora.codegen.NativeCodegen
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.deleteIfExists
-import kotlin.io.path.extension
-import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.writeBytes
 
 class WindowsLinker(
@@ -16,8 +14,7 @@ class WindowsLinker(
     fun link(objects: List<ByteArray>, output: Path) {
         val inputs = objects.map { contents -> Files.createTempFile("sora", ".o").apply { writeBytes(contents) } }
         try {
-            val runtime = runtimeDirectory.listDirectoryEntries().filter { it.extension == "o" }.sorted()
-            codegen.link(arguments(output, inputs + runtime))
+            codegen.link(arguments(output, inputs.plusElement(runtimeDirectory.resolve(RUNTIME))))
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
@@ -29,5 +26,9 @@ class WindowsLinker(
         addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--strip-all", "--no-insert-timestamp"))
         inputs.mapTo(this, Path::toString)
         addAll(listOf("-L", sysroot.resolve("x86_64-w64-mingw32/lib").toString(), "-lkernel32"))
+    }
+
+    private companion object {
+        const val RUNTIME = "libsora.a"
     }
 }
