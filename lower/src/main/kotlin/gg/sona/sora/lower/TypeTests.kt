@@ -23,8 +23,12 @@ internal class TypeTests(private val program: ProgramLowering) {
     private fun test(key: Any, name: String, matchesAll: Boolean, matches: () -> List<ClassInfo>): Int = tests.getOrPut(key) {
         val flags = FunctionFlag.MANAGED.mask or FunctionFlag.ALWAYS_INLINE.mask
         val signature = Signature(listOf(Representation.REFERENCE), Representation.BOOLEAN)
-        TypeTest(program.declare("is:$name", signature, flags), name, matchesAll, matches)
+        val function = program.declare("is:$name", signature, flags)
+        if (key is Declaration) program.identify(function, key.identity, key.source.unit)
+        TypeTest(function, name, matchesAll, matches)
     }.function
+
+    fun numbered(): Set<ClassInfo> = tests.values.filter(TypeTest::needsNumbers).flatMapTo(HashSet(), TypeTest::matches)
 
     fun complete() {
         for (test in tests.values) {
@@ -35,7 +39,7 @@ internal class TypeTests(private val program: ProgramLowering) {
     }
 
     private fun emit(builder: MirBuilder, test: TypeTest): Int {
-        val matches = test.matches()
+        val matches = test.matches
         if (matches.isEmpty()) return builder.const(MirType.I1, 0)
         if (test.matchesAll) return builder.const(MirType.I1, 1)
         val actual = builder.toPointer(builder.load(MirType.I32, builder.parameter(0), Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
@@ -52,7 +56,7 @@ internal class TypeTests(private val program: ProgramLowering) {
     }
 
     private fun lookUp(builder: MirBuilder, id: Int, name: String, matches: List<ClassInfo>): Int {
-        val words = IntArray(program.classes.instantiated.size / Int.SIZE_BITS + 1)
+        val words = IntArray((program.classes.highestId / Int.SIZE_BITS).takeHighestOneBit() * 2 + 1)
         for (match in matches) words[match.id / Int.SIZE_BITS] = words[match.id / Int.SIZE_BITS] or (1 shl match.id % Int.SIZE_BITS)
         val bytes = ByteBuffer.allocate(words.size * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         words.forEach(bytes::putInt)

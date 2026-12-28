@@ -40,7 +40,9 @@ class Declaration internal constructor(
 
     val simpleName: String get() = source.string(this[Slot.NAME])
 
-    val uniqueName: String get() = if (isLocal) "$name#$node" else name
+    val uniqueName: String get() = if (isLocal) if (scope.identity == 0L) "$name#$node" else "$name#$node#${scope.identity.toString(Character.MAX_RADIX)}" else name
+
+    internal val identity: Long by lazy { if (isLocal || isSynthetic) Identity.of(node, scope.identity) else source.identity(symbol) }
 
     val memberPath: String get() = name.removePrefix("${checkNotNull(owner).name}.")
 

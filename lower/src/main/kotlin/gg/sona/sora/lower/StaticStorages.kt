@@ -13,7 +13,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private val enums = HashMap<Declaration, EnumStorage>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
-        val name = "statics:${source.packageName}:${source.file.index}"
+        val name = "statics:${source.unit}"
         create(name, source.scope, source.staticFields.filterNot(::isThreadLocal), null).also { files[source] = it }
     }
 
@@ -30,7 +30,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     }
 
     private fun ofThread(source: SourceFile): StaticStorage = locals.getOrPut(source) {
-        program.threadStorages.ofFields("${source.packageName}:${source.file.index}", source.scope, source.staticFields.filter(::isThreadLocal))
+        program.threadStorages.ofFields(source.unit, source.scope, source.staticFields.filter(::isThreadLocal))
     }
 
     private fun isThreadLocal(field: Declaration): Boolean = ThreadStorages.holds(field) || field.parent?.let(ThreadStorages::holds) == true
@@ -47,7 +47,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     }
 
     fun eagerInitializer(source: SourceFile): Int {
-        val name = "initialize:eager:${source.packageName}:${source.file.index}"
+        val name = "initialize:eager:${source.unit}"
         val fields = of(source).shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.filter(::isEager)
         return program.lowered(name, Signature(emptyList(), Representation.UNIT), source.scope) {
             initializers.eagerFields(source.staticFields.filter { it in fields })

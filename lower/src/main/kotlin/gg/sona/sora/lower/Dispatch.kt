@@ -20,6 +20,7 @@ internal class Dispatch(private val program: ProgramLowering) {
         val signature = program.signature(function)
         val flags = FunctionFlag.MANAGED.mask or FunctionFlag.ALWAYS_INLINE.mask
         val thunk = program.declare("dispatch:${function.name}", signature, flags)
+        program.identify(thunk, function.identity, function.source.unit)
         val selector = Selector(function, program.module.functions[thunk], thunk, signature)
         selectors[function] = selector
         index.add(selector)
@@ -42,13 +43,15 @@ internal class Dispatch(private val program: ProgramLowering) {
     }
 
     fun complete() {
+        val shared = ArrayList<Selector>()
         for (selector in selectors.values) {
             when (selector.targets.values.distinct().size) {
                 0 -> emitUnreachable(selector)
                 1 -> emitDirect(selector)
-                else -> if (isTiny(selector)) emitComparisons(selector) else emitTable(selector)
+                else -> if (isTiny(selector)) emitComparisons(selector) else shared.add(selector)
             }
         }
+        shared.sortedWith(SLOT_ORDER).forEach(::emitTable)
     }
 
     private fun candidates(selector: Selector): List<ClassInfo> =
@@ -142,6 +145,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     }
 
     private companion object {
+        val SLOT_ORDER = compareByDescending<Selector> { it.targets.size.takeHighestOneBit() }.thenBy { it.declaration.name }.thenBy { it.declaration.identity }
         const val MAXIMUM_COMPARED = 4
         const val TINY_SIZE = 24
         const val TINY_BLOCKS = 3

@@ -74,16 +74,16 @@ internal class TypeReflection(private val program: ProgramLowering) {
         val shape = program.shapes.of(owner)
         val slots = shape.all.associateBy { it.declaration?.parent?.simpleName }
         val stored = values.mapNotNull { (name, value) -> value?.let { slots.getValue(name) to StaticValue(it.toLong()) } }
-        program.statics.instance("type:${objects.size}", program.classes.of(owner).typeInfo, shape, stored.toMap())
+        program.statics.instance(REFLECTED, program.classes.of(owner).typeInfo, shape, stored.toMap())
     }
 
     private fun references(elements: List<Int?>): Int =
         if (elements.isEmpty()) program.arrays.empty(ArrayType.Array)
-        else objects.getOrPut(listOf(ArrayType.Array, elements)) { program.statics.array("type:${objects.size}", elements) }
+        else objects.getOrPut(listOf(ArrayType.Array, elements)) { program.statics.array(REFLECTED, elements) }
 
     private fun numbers(elements: List<Int>): Int =
         if (elements.isEmpty()) program.arrays.empty(ArrayType.IntArray)
-        else objects.getOrPut(listOf(ArrayType.IntArray, elements)) { program.statics.numbers("type:${objects.size}", elements) }
+        else objects.getOrPut(listOf(ArrayType.IntArray, elements)) { program.statics.numbers(REFLECTED, elements) }
 
     private fun id(variance: Variance): Int = when (variance) {
         Variance.INVARIANT -> 0
@@ -93,5 +93,6 @@ internal class TypeReflection(private val program: ProgramLowering) {
 
     private companion object {
         const val STAR = -1
+        const val REFLECTED = "reflected"
     }
 }

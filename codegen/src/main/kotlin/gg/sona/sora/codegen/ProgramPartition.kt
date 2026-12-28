@@ -20,34 +20,27 @@ internal class ProgramPartition(private val module: MirModule, private val names
         module.functions.forEachIndexed { index, function ->
             if (!function.isDeclaration) groups.getOrPut(home(index)) { IntBuffer() }.add(index)
         }
-        var weight = 0
-        for (key in groups.keys.sorted()) {
-            val members = groups.getValue(key)
-            if (keys.isEmpty() || key == FOREIGN || keys.last() == FOREIGN || isBoundary(key, weight)) {
-                keys.add(key)
-                weight = 0
-            }
-            for (position in 0..<members.size) {
-                functionUnits[members[position]] = keys.lastIndex
-                weight += module.functions[members[position]].heads.size
-            }
+        val files = groups.keys.sorted().map { key -> UnitGroup(key, groups.getValue(key), weight(groups.getValue(key))) }
+        val (foreign, others) = files.partition { it.key == FOREIGN }
+        for (unit in GroupPacking(LARGEST_UNIT).pack(others) + foreign.map(::listOf)) {
+            keys.add(unit.first().key)
+            for (group in unit) for (position in 0..<group.members.size) functionUnits[group.members[position]] = keys.lastIndex
         }
     }
 
-    private fun isBoundary(key: String, weight: Int): Boolean =
-        weight >= LARGEST_UNIT || weight >= SMALLEST_UNIT && StableHash.bucket(key, BOUNDARY_ODDS) == 0
+    private fun weight(members: IntBuffer): Int {
+        var weight = 0
+        for (position in 0..<members.size) weight += module.functions[members[position]].heads.size
+        return weight
+    }
 
     private fun home(function: Int): String {
-        var current = function
-        repeat(LONGEST_CHAIN) {
-            val body = module.functions[current]
-            val caller = calls.firstCallers[current]
-            val follows = body.origin == null || calls.isCalledOnce(current) && body.heads.size <= LARGEST_PRIVATE
-            if (calls.callsForeignCode[current]) return FOREIGN
-            if (!follows || caller == CallGraph.NONE) return body.origin ?: shared(current)
-            current = caller
-        }
-        return module.functions[current].origin ?: shared(current)
+        if (calls.callsForeignCode[function]) return FOREIGN
+        val body = module.functions[function]
+        val caller = calls.firstCallers[function]
+        val follows = calls.isCalledOnce(function) && body.heads.size <= LARGEST_PRIVATE && caller != CallGraph.NONE
+        val owner = if (follows && !calls.callsForeignCode[caller]) module.functions[caller].origin else null
+        return owner ?: body.origin ?: shared(function)
     }
 
     private fun shared(function: Int): String = "$SHARED${StableHash.bucket(names.functions[function], SHARED_BUCKETS)}"
@@ -64,7 +57,9 @@ internal class ProgramPartition(private val module: MirModule, private val names
                 if (relocation.kind != RelocationKind.FUNCTION_32) claim(relocation.target, globalUnits[global], pending)
             }
         }
-        for (index in globalUnits.indices) if (globalUnits[index] == NONE) globalUnits[index] = 0
+        if (NONE !in globalUnits) return
+        keys.add(DATA)
+        for (index in globalUnits.indices) if (globalUnits[index] == NONE) globalUnits[index] = keys.lastIndex
     }
 
     private fun claimGlobals(index: Int, unit: Int, pending: IntBuffer) {
@@ -83,12 +78,10 @@ internal class ProgramPartition(private val module: MirModule, private val names
     companion object {
         const val NONE = -1
         const val FOREIGN = "~foreign"
+        private const val DATA = "~static"
         private const val SHARED = "~shared:"
         private const val SHARED_BUCKETS = 8
-        private const val SMALLEST_UNIT = 6_000
         private const val LARGEST_UNIT = 12_000
-        private const val BOUNDARY_ODDS = 4
         private const val LARGEST_PRIVATE = 200
-        private const val LONGEST_CHAIN = 8
     }
 }

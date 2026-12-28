@@ -23,6 +23,8 @@ internal class Resolver(private val libraries: List<Library>) {
     private val escaping = EscapingDeclarations(this)
     private val functionInterfaces = FunctionInterfaces(this)
 
+    fun priority(library: Library): Int = -libraries.indexOf(library)
+
     fun resolve(scope: Scope, symbol: SymbolReference): Declaration {
         scope[symbol]?.let { return it }
         inheritedLocally[scope to symbol]?.let { return it }
