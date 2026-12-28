@@ -12,6 +12,10 @@ class MirModule(val name: String) {
         return mutableFunctions.lastIndex
     }
 
+    fun replace(index: Int, global: MirGlobal) {
+        mutableGlobals[index] = global
+    }
+
     fun add(global: MirGlobal): Int {
         mutableGlobals.add(global)
         return mutableGlobals.lastIndex

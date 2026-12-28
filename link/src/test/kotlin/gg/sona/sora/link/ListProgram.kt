@@ -1,19 +1,17 @@
 package gg.sona.sora.link
 
+import gg.sona.sora.lower.ObjectLayout
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
-import gg.sona.sora.mir.MirGlobal
 import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 internal class ListProgram(private val nodes: Long, private val stress: Boolean) {
     private val module = MirModule("list")
-    private val nodeType = module.add(typeInfo("Node", 24, 0, false, 16))
+    private val nodeType = module.add(ObjectLayout("Node", 24, listOf(16)).typeInfo())
     private val allocate = declare("sora_allocate", MirType.REF, MirType.PTR, MirType.I32)
     private val setStress = declare("sora_set_stress", MirType.VOID, MirType.I1)
     private val collections = declare("sora_young_collections", MirType.I64)
@@ -90,13 +88,6 @@ internal class ListProgram(private val nodes: Long, private val stress: Boolean)
 
     private fun declare(name: String, returnType: MirType, vararg parameters: MirType): Int =
         module.add(MirFunction(name, returnType, parameters.asList(), 0))
-
-    private fun typeInfo(name: String, size: Int, elementSize: Int, references: Boolean, vararg offsets: Int): MirGlobal {
-        val bytes = ByteBuffer.allocate(16 + offsets.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-        bytes.putInt(size).putInt(elementSize).putInt(if (references) 1 else 0).putInt(offsets.size)
-        offsets.forEach(bytes::putInt)
-        return MirGlobal(name, bytes.array(), alignment = 8, isConstant = true, isExported = false)
-    }
 
     private companion object {
         val FLAGS = FunctionFlag.MANAGED.mask or FunctionFlag.NO_INLINE.mask

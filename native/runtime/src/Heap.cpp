@@ -1,6 +1,7 @@
 #include "Heap.h"
 
 #include "Platform.h"
+#include "RootScope.h"
 #include "StackWalker.h"
 #include "Thread.h"
 
@@ -9,7 +10,7 @@ namespace sora {
 Heap heap;
 
 void Heap::initialize() {
-    if (imageEnd() > kAddressLimit) fail("the executable is loaded outside the compressed address range");
+    if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
     auto* memory = static_cast<uint8_t*>(reserveLow(kReservation, kAddressLimit));
     if (!memory || !commit(memory, kNurserySize)) fail("cannot reserve the heap");
     nursery_ = memory;
@@ -44,7 +45,7 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
     } else {
         object = reinterpret_cast<Object*>(allocateYoung(size));
     }
-    object->type = compress(type);
+    object->setTypeInfo(type);
     if (type->elementSize) object->elementCount() = elementCount;
     return object;
 }
@@ -78,6 +79,7 @@ void Heap::collect() {
     full_ = old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
     if (full_) old_.beginFullCollection();
     walkStack(stackMaps_, visitRoot, this);
+    for (auto* scope = sora_thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
     if (!full_) {
         for (size_t index = 0; index < remembered_.size(); ++index) {
             auto* object = remembered_[index];

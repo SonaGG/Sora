@@ -5,30 +5,6 @@
 
 namespace sora {
 
-namespace {
-
-struct PendingRelocation {
-    uint32_t global;
-    uint32_t offset;
-    uint32_t target;
-};
-
-llvm::Constant* initializer(llvm::LLVMContext& context, llvm::StringRef bytes, llvm::ArrayRef<PendingRelocation> relocations,
-                            llvm::ArrayRef<llvm::GlobalVariable*> globals) {
-    if (relocations.empty()) return llvm::ConstantDataArray::getString(context, bytes, false);
-    llvm::SmallVector<llvm::Constant*> fields;
-    uint32_t position = 0;
-    for (const auto& relocation : relocations) {
-        fields.push_back(llvm::ConstantDataArray::getString(context, bytes.slice(position, relocation.offset), false));
-        fields.push_back(globals[relocation.target]);
-        position = relocation.offset + 8;
-    }
-    fields.push_back(llvm::ConstantDataArray::getString(context, bytes.drop_front(position), false));
-    return llvm::ConstantStruct::getAnon(context, fields, true);
-}
-
-}
-
 ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader) : context_(context), reader_(reader) {
     types_[static_cast<size_t>(Type::Void)] = llvm::Type::getVoidTy(context);
     types_[static_cast<size_t>(Type::I1)] = llvm::Type::getInt1Ty(context);
@@ -50,7 +26,11 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
     uint32_t globalCount = reader_.word();
     uint32_t functionCount = reader_.word();
     declareIntrinsics();
-    readGlobals(globalCount);
+    std::vector<GlobalRecord> globals;
+    for (uint32_t index = 0; index < globalCount && !reader_.failed(); ++index) {
+        globals.push_back(GlobalRecord::read(reader_));
+        if (!reader_.failed()) declareGlobal(globals.back());
+    }
     records_.reserve(functionCount);
     functions_.reserve(functionCount);
     for (uint32_t index = 0; index < functionCount && !reader_.failed(); ++index) {
@@ -58,6 +38,7 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
         if (!reader_.failed()) declare(records_.back());
     }
     if (reader_.failed()) return nullptr;
+    for (uint32_t index = 0; index < globalCount; ++index) globals_[index]->setInitializer(initializer(globals[index]));
     for (uint32_t index = 0; index < functionCount; ++index) {
         if (!records_[index].blockStarts.empty()) FunctionBuilder(*this, records_[index], *functions_[index]).build();
     }
@@ -89,44 +70,48 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
     return thread_;
 }
 
-void ModuleBuilder::readGlobals(uint32_t count) {
-    std::vector<llvm::StringRef> contents;
-    std::vector<llvm::SmallVector<PendingRelocation, 0>> relocations(count);
-    for (uint32_t index = 0; index < count && !reader_.failed(); ++index) {
-        auto name = reader_.string();
-        uint32_t flags = reader_.word();
-        uint32_t alignment = reader_.word();
-        auto bytes = reader_.string();
-        uint32_t relocationCount = reader_.word();
-        for (uint32_t item = 0; item < relocationCount; ++item) {
-            uint32_t offset = reader_.word();
-            relocations[index].push_back({index, offset, reader_.word()});
-        }
-        auto linkage = flags & kExportedData ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
-        llvm::Type* valueType;
-        if (relocations[index].empty()) {
-            valueType = llvm::ArrayType::get(type(Type::I8), bytes.size());
-        } else {
-            llvm::SmallVector<llvm::Type*> fields;
-            uint32_t position = 0;
-            for (const auto& relocation : relocations[index]) {
-                fields.push_back(llvm::ArrayType::get(type(Type::I8), relocation.offset - position));
-                fields.push_back(type(Type::Ptr));
-                position = relocation.offset + 8;
-            }
-            fields.push_back(llvm::ArrayType::get(type(Type::I8), bytes.size() - position));
-            valueType = llvm::StructType::get(context_, fields, true);
-        }
-        auto* global = new llvm::GlobalVariable(*module_, valueType, flags & kConstantData, linkage, nullptr, name);
-        global->setAlignment(llvm::Align(alignment));
-        if (!(flags & kExportedData)) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
-        contents.push_back(bytes);
-        globals_.push_back(global);
+llvm::Type* ModuleBuilder::globalType(const GlobalRecord& record) {
+    if (record.relocations.empty()) return llvm::ArrayType::get(type(Type::I8), record.bytes.size());
+    llvm::SmallVector<llvm::Type*> fields;
+    uint32_t position = 0;
+    for (const auto& relocation : record.relocations) {
+        fields.push_back(llvm::ArrayType::get(type(Type::I8), relocation.offset - position));
+        fields.push_back(type(relocation.isShort() ? Type::I32 : Type::Ptr));
+        position = relocation.end();
     }
-    if (reader_.failed()) return;
-    for (uint32_t index = 0; index < count; ++index) {
-        globals_[index]->setInitializer(initializer(context_, contents[index], relocations[index], globals_));
+    fields.push_back(llvm::ArrayType::get(type(Type::I8), record.bytes.size() - position));
+    return llvm::StructType::get(context_, fields, true);
+}
+
+llvm::Constant* ModuleBuilder::initializer(const GlobalRecord& record) {
+    if (record.relocations.empty()) return llvm::ConstantDataArray::getString(context_, record.bytes, false);
+    llvm::SmallVector<llvm::Constant*> fields;
+    uint32_t position = 0;
+    for (const auto& relocation : record.relocations) {
+        fields.push_back(llvm::ConstantDataArray::getString(context_, record.bytes.slice(position, relocation.offset), false));
+        llvm::Constant* target = relocation.kind == RelocationKind::Function32
+                                     ? static_cast<llvm::Constant*>(functions_[relocation.target])
+                                     : globals_[relocation.target];
+        if (relocation.isShort()) {
+            target = llvm::ConstantExpr::getPtrToInt(target, type(Type::I64));
+            target = llvm::ConstantExpr::getTrunc(target, type(Type::I32));
+        }
+        fields.push_back(target);
+        position = relocation.end();
     }
+    fields.push_back(llvm::ConstantDataArray::getString(context_, record.bytes.drop_front(position), false));
+    return llvm::ConstantStruct::getAnon(context_, fields, true);
+}
+
+void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
+    bool exported = record.flags & kExportedData;
+    auto linkage = exported ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
+    unsigned space = record.flags & kObjectData ? kManagedAddressSpace : 0;
+    auto* global = new llvm::GlobalVariable(*module_, globalType(record), record.flags & kConstantData, linkage, nullptr, record.name,
+                                            nullptr, llvm::GlobalValue::NotThreadLocal, space);
+    global->setAlignment(llvm::Align(record.alignment));
+    if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    globals_.push_back(global);
 }
 
 void ModuleBuilder::declare(const FunctionRecord& record) {

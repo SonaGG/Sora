@@ -65,6 +65,8 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Unreachable: return builder_.CreateUnreachable();
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
+        case Op::ToPointer:
+            return builder_.CreateIntToPtr(builder_.CreateZExt(first(index), builder_.getInt64Ty()), typeOf(index));
         default: return record_.op(index) < Op::FNeg ? emitBinary(index) : emitConversion(index);
     }
 }

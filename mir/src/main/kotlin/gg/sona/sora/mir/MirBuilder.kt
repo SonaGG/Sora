@@ -84,6 +84,22 @@ class MirBuilder(private val function: MirFunction) {
 
     fun addressBits(pointer: Int): Int = function.append(MirOp.ADDRESS_BITS, MirType.I64, 0, pointer, 0, 0)
 
+    fun toPointer(address: Int): Int = function.append(MirOp.TO_POINTER, MirType.PTR, 0, address, 0, 0)
+
+    fun objectAddress(global: Int): Int = function.append(MirOp.GLOBAL_ADDRESS, MirType.REF, 0, global, 0, 0)
+
+    fun retarget(branch: Int, target: Int) {
+        function.first[branch] = target
+    }
+
+    fun retarget(branch: Int, whenTrue: Boolean, target: Int) {
+        if (whenTrue) function.second[branch] = target else function.third[branch] = target
+    }
+
+    fun limitIncoming(phi: Int, count: Int) {
+        function.second[phi] = count
+    }
+
     fun type(value: Int): MirType = function.type(value)
 
     val nextBlock: Int get() = function.blockStarts.size

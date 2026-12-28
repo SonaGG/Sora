@@ -35,8 +35,17 @@ bool commit(void* address, size_t size) { return VirtualAlloc(address, size, MEM
 void decommit(void* address, size_t size) { VirtualFree(address, size, MEM_DECOMMIT); }
 
 void writeOutput(const char* text, size_t length) {
-    DWORD written;
-    WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), text, static_cast<DWORD>(length), &written, nullptr);
+    static HANDLE output;
+    if (!output) {
+        output = GetStdHandle(STD_OUTPUT_HANDLE);
+        SetConsoleOutputCP(CP_UTF8);
+    }
+    while (length) {
+        DWORD written;
+        if (!WriteFile(output, text, static_cast<DWORD>(length), &written, nullptr)) return;
+        text += written;
+        length -= written;
+    }
 }
 
 void exitProcess(int code) { ExitProcess(static_cast<UINT>(code)); }

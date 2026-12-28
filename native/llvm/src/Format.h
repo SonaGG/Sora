@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 1;
+constexpr uint32_t kFormatVersion = 2;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
 
@@ -17,7 +17,7 @@ enum class Op : uint8_t {
     Trunc, ZExt, SExt, SIToFP, FPToSI, FPExt, FPTrunc, BitCast,
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
-    Thread, AddressBits,
+    Thread, AddressBits, ToPointer,
 };
 
 enum FunctionFlag : uint32_t {
@@ -40,7 +40,10 @@ enum MemoryFlag : uint32_t {
 enum GlobalFlag : uint32_t {
     kConstantData = 1u << 0,
     kExportedData = 1u << 1,
+    kObjectData = 1u << 2,
 };
+
+enum class RelocationKind : uint32_t { Global64, Global32, Function32 };
 
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 

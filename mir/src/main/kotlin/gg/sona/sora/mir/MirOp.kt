@@ -52,4 +52,5 @@ enum class MirOp {
     UNREACHABLE,
     THREAD,
     ADDRESS_BITS,
+    TO_POINTER,
 }

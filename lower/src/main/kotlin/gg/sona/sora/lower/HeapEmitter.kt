@@ -22,8 +22,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         builder.branch(builder.compare(IntPredicate.ULE, next, limit), fast, fast + 1)
         startBlock()
         builder.store(thread, next, POINTER_SIZE)
-        val header = builder.binary(MirOp.LSHR, builder.addressBits(type), builder.const(MirType.I64, REFERENCE_SHIFT))
-        builder.store(top, header, ObjectLayout.ALIGNMENT)
+        builder.store(top, builder.addressBits(type), ObjectLayout.ALIGNMENT)
         builder.branch(fast + 2)
         startBlock()
         val slow = builder.call(runtime.allocate, MirType.REF, type, builder.const(MirType.I32, 0))
@@ -60,6 +59,5 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         const val LIMIT_OFFSET = 8
         const val STATE_OFFSET = 4
         const val UNLOGGED = 2L
-        const val REFERENCE_SHIFT = 3L
     }
 }

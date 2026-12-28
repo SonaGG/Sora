@@ -17,6 +17,8 @@ int64_t sora_full_collections() { return sora::heap.fullCollections(); }
 
 int64_t sora_nanoseconds() { return sora::monotonicNanoseconds(); }
 
+[[noreturn]] void sora_divide_by_zero() { sora::fail("division by zero"); }
+
 void sora_print_long(int64_t value) {
     char digits[21];
     auto* cursor = digits + sizeof(digits);

@@ -29,13 +29,14 @@ internal class ModulePacker(private val module: MirModule) {
 
     private fun global(index: Int, global: MirGlobal) {
         bytes(globalNames[index])
-        word((if (global.isConstant) 1 else 0) or (if (global.isExported) 2 else 0))
+        word((if (global.isConstant) 1 else 0) or (if (global.isExported) 2 else 0) or (if (global.isObject) 4 else 0))
         word(global.alignment)
         bytes(global.bytes)
         word(global.relocations.size)
         for (relocation in global.relocations) {
             word(relocation.offset)
-            word(relocation.targetGlobal)
+            word(relocation.target)
+            word(relocation.kind.ordinal)
         }
     }
 
@@ -59,7 +60,7 @@ internal class ModulePacker(private val module: MirModule) {
     private fun size(): Long {
         var words = 4L + paddedWords(name)
         module.globals.forEachIndexed { index, global ->
-            words += 5 + paddedWords(globalNames[index]) + paddedWords(global.bytes) + global.relocations.size * 2
+            words += 5 + paddedWords(globalNames[index]) + paddedWords(global.bytes) + global.relocations.size * 3
         }
         module.functions.forEachIndexed { index, function ->
             words += 7 + paddedWords(functionNames[index]) + function.parameterTypes.size
@@ -88,6 +89,6 @@ internal class ModulePacker(private val module: MirModule) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

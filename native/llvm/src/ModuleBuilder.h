@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "FunctionRecord.h"
+#include "GlobalRecord.h"
 #include "llvm/IR/Module.h"
 
 namespace sora {
@@ -23,7 +24,9 @@ public:
 
 private:
     void declareIntrinsics();
-    void readGlobals(uint32_t count);
+    void declareGlobal(const GlobalRecord& record);
+    llvm::Type* globalType(const GlobalRecord& record);
+    llvm::Constant* initializer(const GlobalRecord& record);
     void declare(const FunctionRecord& record);
     llvm::Function* declareConversion(const char* name, llvm::Type* result, llvm::Type* argument);
 

@@ -1,0 +1,63 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.klib.ClassFlags
+import gg.sona.sora.klib.FunctionFlags
+import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.Modality
+import gg.sona.sora.klib.NodeKind
+import gg.sona.sora.klib.PropertyFlags
+import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.SymbolReference
+
+class Declaration internal constructor(val source: SourceFile, val tree: IrTree, val node: Int, val parent: Declaration?) {
+    val kind: NodeKind get() = tree.kind(node)
+
+    val symbol: SymbolReference get() = SymbolReference(this[Slot.SYMBOL])
+
+    val name: String get() = source.name(symbol)
+
+    val function: FunctionFlags get() = FunctionFlags(this[Slot.FLAGS])
+
+    val classFlags: ClassFlags get() = ClassFlags(this[Slot.FLAGS])
+
+    val isConstProperty: Boolean get() = PropertyFlags(this[Slot.FLAGS]).isConst
+
+    val owner: Declaration? get() = if (parent?.kind == NodeKind.PROPERTY) parent.parent else parent
+
+    val isAbstract: Boolean get() = function.modality == Modality.ABSTRACT
+
+    val isVirtual: Boolean
+        get() {
+            val owner = owner ?: return false
+            return this[Slot.DISPATCH_RECEIVER] != IrTree.NONE &&
+                function.modality != Modality.FINAL && owner.classFlags.modality != Modality.FINAL
+        }
+
+    val parameters: List<Int> by lazy {
+        buildList {
+            if (this@Declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) add(this@Declaration[Slot.DISPATCH_RECEIVER])
+            tree.forEachChild(node, Slot.CONTEXT_PARAMETERS, ::add)
+            if (this@Declaration[Slot.EXTENSION_RECEIVER] != IrTree.NONE) add(this@Declaration[Slot.EXTENSION_RECEIVER])
+            tree.forEachChild(node, Slot.PARAMETERS, ::add)
+        }
+    }
+
+    val members: List<Declaration> by lazy {
+        when (kind) {
+            NodeKind.CLASS -> buildList { tree.forEachChild(node, Slot.DECLARATIONS) { add(child(it)) } }
+            NodeKind.PROPERTY -> listOf(Slot.BACKING_FIELD, Slot.GETTER_FUNCTION, Slot.SETTER_FUNCTION)
+                .map(::get).filter { it != IrTree.NONE }.map(::child)
+            else -> emptyList()
+        }
+    }
+
+    val functions: List<Declaration> by lazy {
+        members.flatMap { if (it.kind == NodeKind.PROPERTY) it.members else listOf(it) }.filter { it.kind == NodeKind.FUNCTION }
+    }
+
+    operator fun get(slot: Int): Int = tree[node, slot]
+
+    override fun toString(): String = name
+
+    private fun child(node: Int) = Declaration(source, tree, node, this)
+}

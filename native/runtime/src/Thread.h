@@ -4,10 +4,13 @@
 
 namespace sora {
 
+struct RootScope;
+
 struct alignas(64) Thread {
     uint8_t* top;
     uint8_t* limit;
-    uint64_t reserved[6];
+    RootScope* roots;
+    uint64_t reserved[5];
 };
 
 static_assert(sizeof(Thread) == 64);
