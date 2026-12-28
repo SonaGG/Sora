@@ -15,7 +15,7 @@ class Compiler(private val codegen: NativeCodegen, private val linker: WindowsLi
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
-            val module = ProgramLowering(opened.map(::Library), collectsAlways).lower(entry)
+            val module = ProgramLowering(opened.map(::Library), collectsAlways, checksCasts = level == OptimizationLevel.DEBUG).lower(entry)
             linker.link(listOf(codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level))), output)
         } finally {
             opened.forEach(Klib::close)

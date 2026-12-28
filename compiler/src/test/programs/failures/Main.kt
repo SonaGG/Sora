@@ -39,3 +39,8 @@ fun comparesNumbers() {
     val zeros = Measure(0.0, 1f).equals(Measure(-0.0, 1f))
     throw IllegalStateException("$same $zeros ${Measure(2.5, 1f).hashCode()}")
 }
+
+@Suppress("UNCHECKED_CAST")
+fun <T> forged(value: Any) = value as T
+
+fun castsGenerically() = println(forged<String>(Box(1)).length)

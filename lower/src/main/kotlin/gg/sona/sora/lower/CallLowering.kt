@@ -19,17 +19,12 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val inlining = function.inlining
     private val atomics = AtomicLowering(context, function, externals)
 
-    fun lower(node: Int): Int {
-        val name = context.source.name(context.symbol(node))
-        if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
-        if (name in ASSERTION_SWITCHES) return builder.const(MirType.I1, 0)
+    fun lower(node: Int, expected: Representation): Int {
+        val own = function.representation(node)
+        builtin(node)?.let { return function.coerce(it, own, expected) }
         val callee = context.resolve(node)
-        val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
-        AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
-        AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
-        if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
-        if (inlining.accepts(node, callee)) return inlining.lower(node, callee)
-        ENUM_OPERATIONS[intrinsic]?.let { return enumOperation(it, node) }
+        special(node, callee)?.let { return function.coerce(it, own, expected) }
+        if (inlining.accepts(node, callee)) return inlining.lower(node, callee, expected)
         val arguments = arguments(node, callee) ?: return Flow.NONE
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
@@ -37,7 +32,24 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             callee.isVirtual -> invoke(program.dispatch.selector(callee).index, arguments.signature, arguments.values)
             else -> direct(callee, arguments.signature, arguments.values)
         }
-        return function.coerce(value, arguments.signature.result, function.representation(node))
+        val result = arguments.signature.result
+        val isIntrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION) != null
+        if (isIntrinsic) return function.coerce(function.coerce(value, result, own), own, expected)
+        return function.casts.refine(value, result, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
+    }
+
+    private fun builtin(node: Int): Int? {
+        val name = context.source.name(context.symbol(node))
+        if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
+        return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, 0) else null
+    }
+
+    private fun special(node: Int, callee: Declaration): Int? {
+        val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
+        AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
+        AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
+        if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
+        return ENUM_OPERATIONS[intrinsic]?.let { enumOperation(it, node) }
     }
 
     private fun enumOperation(kind: SyntheticBodyKind, node: Int): Int {

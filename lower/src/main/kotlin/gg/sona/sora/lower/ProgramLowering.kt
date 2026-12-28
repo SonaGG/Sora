@@ -7,11 +7,13 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
 
-class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false) {
+class ProgramLowering(private val libraries: List<Library>, private val collectsAlways: Boolean = false, internal val checksCasts: Boolean = false) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
+    internal val bounds = TypeBounds(resolver)
+    internal val guards = Guards(this)
     internal val captures = CaptureTable(types)
     internal val dispatch = Dispatch(this)
     internal val shapes = ShapeTable(this)
@@ -25,7 +27,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val externals = HashMap<String, Int>()
-    private val bridges = HashMap<Pair<Int, Signature>, Int>()
+    private val bridges = HashMap<Triple<Int, Signature, List<Guard>>, Int>()
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
@@ -81,13 +83,14 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         index
     }
 
-    internal fun bridge(target: Declaration, signature: Signature): Int = adapt(function(target), signature(target), signature, target)
+    internal fun bridge(target: Declaration, signature: Signature, guards: List<Guard> = emptyList()): Int =
+        adapt(function(target), signature(target), signature, target, guards)
 
-    internal fun adapt(function: Int, actual: Signature, expected: Signature, origin: Declaration): Int {
-        if (actual == expected) return function
-        return bridges.getOrPut(function to expected) {
+    internal fun adapt(function: Int, actual: Signature, expected: Signature, origin: Declaration, guards: List<Guard>): Int {
+        if (actual == expected && guards.isEmpty()) return function
+        return bridges.getOrPut(Triple(function, expected, guards)) {
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
-            lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual)
+            lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual, guards)
             index
         }
     }

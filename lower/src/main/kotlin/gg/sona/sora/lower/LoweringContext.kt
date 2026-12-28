@@ -7,6 +7,7 @@ import gg.sona.sora.klib.SymbolReference
 
 internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission) {
     val tree = IrTree()
+    var container: Declaration? = null
     private val declarations = LocalDeclarations(scope, tree)
     val builder = emission.builder
     val heap = emission.heap

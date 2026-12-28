@@ -97,6 +97,9 @@ class CompilerTest {
     fun operands() = checkRecorded("operands")
 
     @Test
+    fun barriers() = checkRecorded("barriers")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test
@@ -107,6 +110,13 @@ class CompilerTest {
         checkFailure("comparesNumbers", "kotlin.IllegalStateException: true false -262144")
         checkFailure("throws", "kotlin.IllegalStateException: state 3")
     }
+
+    @Test
+    fun genericCastsAreCheckedWhenDebugging() = checkFailure(
+        "castsGenerically",
+        "kotlin.ClassCastException: class failures.Box cannot be cast to class kotlin.String",
+        OptimizationLevel.DEBUG,
+    )
 
     @Test
     fun helloWorldIsSmall() {
@@ -132,8 +142,8 @@ class CompilerTest {
     private fun checkRecorded(name: String) =
         check(name, *checkNotNull(javaClass.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
 
-    private fun checkFailure(name: String, message: String) {
-        val (code, output) = run(compile("failures/$name", OptimizationLevel.RELEASE))
+    private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
+        val (code, output) = run(compile("failures/$name", level))
         assertEquals(134, code)
         assertEquals("Uncaught Kotlin exception: $message\r\n", output)
     }

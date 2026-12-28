@@ -98,7 +98,9 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         else function.lower(tree[node, Slot.RECEIVER], Representation.REFERENCE)
 
     private fun convert(value: Int, field: Declaration, node: Int): Int =
-        function.coerce(value, program.types.ofField(field), function.representation(node))
+        function.casts.refine(
+            value, program.types.ofField(field), { program.bounds.of(field.scope, field[Slot.TYPE], field) }, node, function.representation(node),
+        )
 
     private fun immediate(field: Declaration, constant: ConstantValue): Int {
         val representation = program.types.ofField(field)

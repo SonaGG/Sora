@@ -8,13 +8,31 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
     private val heap = context.heap
     private val flow = context.flow
 
-    fun bridge(callee: Int, signature: Signature, actual: Signature) {
+    fun bridge(callee: Int, signature: Signature, actual: Signature, guards: List<Guard>) {
         flow.start()
+        for (guard in guards) check(guard, signature.result)
         val arguments = IntArray(signature.parameters.size) {
             function.coerce(builder.parameter(it), signature.parameters[it], actual.parameters[it])
         }
         val value = calls.invoke(callee, actual, arguments)
         if (flow.isReachable) function.returnValue(function.coerce(value, actual.result, signature.result))
+    }
+
+    private fun check(guard: Guard, result: Representation) {
+        val value = builder.parameter(guard.parameter)
+        if (guard.barrier == null) return function.casts.require(value, guard.bounds)
+        val isValid = flow.split(function.casts.isInstance(value, guard.bounds))
+        val accepted = flow.join()
+        flow.jump(accepted)
+        flow.enterFalse(isValid)
+        function.returnValue(
+            when (guard.barrier) {
+                Barrier.FALSE -> builder.const(MirType.I1, 0)
+                Barrier.NULL -> builder.nullRef(result.type)
+                Barrier.INDEX -> builder.const(MirType.I32, -1)
+            },
+        )
+        flow.place(accepted)
     }
 
     fun convert(method: Declaration, slot: FieldSlot, signature: Signature) {

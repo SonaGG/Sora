@@ -41,7 +41,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun closure(name: String, function: Declaration, type: Declaration, closure: Closure): ClassInfo {
         val typeInfo = program.module.add(closure.shape.layout.typeInfo())
         val typeName = TypeName.ofReference(function, program.resolver)
-        return ClassInfo(name, listOf(type), null, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
+        return ClassInfo(name, listOf(type), null, closure.shape.layout, typeInfo, typeName, closure, function).also { add(closure, it) }
     }
 
     fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {

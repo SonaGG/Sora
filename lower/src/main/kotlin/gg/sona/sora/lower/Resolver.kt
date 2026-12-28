@@ -15,6 +15,7 @@ internal class Resolver(private val libraries: List<Library>) {
     private val hasher = SignatureHasher()
     private val superclasses = HashMap<Declaration, List<Declaration>>()
     private val ancestors = HashMap<Declaration, Set<Declaration>>()
+    private val overridden = HashMap<Declaration, List<Declaration>>()
     private val inherited = HashMap<Fingerprint, Declaration>()
     private val inheritedLocally = HashMap<Pair<Scope, SymbolReference>, Declaration>()
     private val mangler = Mangler(this)
@@ -78,8 +79,10 @@ internal class Resolver(private val libraries: List<Library>) {
         val own = type.functions.firstOrNull { overrides(it, base) }
         if (own != null && !own.isAbstract) return own
         val (interfaces, classes) = supertypes(type).partition { it.classFlags.kind == ClassKind.INTERFACE }
-        classes.firstNotNullOfOrNull { overriding(it, base) }?.let { return it }
         val defaults = interfaces.mapNotNull { overriding(it, base) }.distinct()
+        classes.firstNotNullOfOrNull { overriding(it, base) }?.let { inherited ->
+            return defaults.firstOrNull { it !== inherited && overrides(it, inherited) } ?: inherited
+        }
         return defaults.firstOrNull { candidate -> defaults.all { overrides(candidate, it) } }
     }
 
@@ -198,9 +201,15 @@ internal class Resolver(private val libraries: List<Library>) {
         result
     }
 
-    private fun overridden(function: Declaration): List<Declaration> {
+    fun overridden(function: Declaration): List<Declaration> = overridden[function] ?: run {
         val block = function[Slot.OVERRIDDEN]
-        return List(function.tree.count(block)) { resolve(function.scope, SymbolReference(function.tree.element(block, it))) }
+        val symbols = List(function.tree.count(block)) { SymbolReference(function.tree.element(block, it)) }
+        symbols.flatMap { overridden(function.scope, it) }.distinct().also { overridden[function] = it }
+    }
+
+    private fun overridden(scope: Scope, symbol: SymbolReference): List<Declaration> {
+        declared(scope, symbol)?.let { return listOf(it) }
+        return inheritedMembers(scope, symbol).ifEmpty { listOf(resolve(scope, symbol)) }
     }
 
     private fun declared(source: SourceFile, symbol: SymbolReference, signature: Fingerprint): Declaration? {

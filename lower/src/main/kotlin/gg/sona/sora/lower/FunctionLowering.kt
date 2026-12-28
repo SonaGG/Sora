@@ -17,7 +17,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val coercion = Coercion(context)
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
-    private val casts = CastLowering(context, this)
+    val casts = CastLowering(context, this)
     private val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
     val references = ReferenceLowering(context, this, calls)
@@ -31,6 +31,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private var returnsSelf = false
 
     fun lowerBody(function: Declaration, signature: Signature) {
+        context.container = function
         flow.start()
         returnsSelf = function.kind == NodeKind.CONSTRUCTOR && program.types.isUnboxed(checkNotNull(function.owner))
         if (function.kind == NodeKind.CONSTRUCTOR) entry.constructor(function, signature, returnsSelf) else entry.function(function, signature)
@@ -38,6 +39,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     fun lowerClosure(function: Declaration, signature: Signature, shape: ClassShape, boundCount: Int) {
+        context.container = function
         flow.start()
         val instance = builder.parameter(0)
         for (slot in shape.own) bind(slot.key as Int, members.load(instance, slot), slot.representation)
@@ -58,6 +60,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     }
 
     fun lowerDefaults(target: Declaration, isMissing: BooleanArray) {
+        context.container = target
         flow.start()
         val signature = program.signature(target)
         val captures = program.capturesOf(target)
@@ -125,7 +128,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         return Flow.NONE
     }
 
-    fun lower(node: Int, expected: Representation): Int = coerce(lower(node), representation(node), expected)
+    fun lower(node: Int, expected: Representation): Int =
+        if (flow.isReachable && tree.kind(node) == NodeKind.CALL) calls.lower(node, expected) else coerce(lower(node), representation(node), expected)
 
     fun lowerResult(node: Int): Int = if (returnsSelf) lower(node, Representation.UNIT) else lower(node, result)
 
@@ -174,6 +178,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
                 if (tree[node, Slot.DELEGATE_VARIABLE] != IrTree.NONE) declare(tree[node, Slot.DELEGATE_VARIABLE])
                 for (slot in ACCESSORS) if (tree[node, slot] != IrTree.NONE) context.scope.declare(tree, tree[node, slot])
             }
+            NodeKind.CALL -> calls.lower(node, Representation.UNIT)
             else -> lower(node)
         }
     }
@@ -182,7 +187,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         if (!flow.isReachable) return Flow.NONE
         return when (val kind = tree.kind(node)) {
             NodeKind.CONST -> constant(node)
-            NodeKind.CALL -> calls.lower(node)
+            NodeKind.CALL -> calls.lower(node, representation(node))
             NodeKind.STRING_CONCATENATION -> calls.concatenate(node)
             NodeKind.GET_VALUE -> read(node)
             NodeKind.SET_VALUE -> write(node)
