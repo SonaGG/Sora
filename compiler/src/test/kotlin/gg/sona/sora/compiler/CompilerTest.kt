@@ -195,6 +195,8 @@ class CompilerTest {
     fun unsupportedCodeIsRejected() {
         val vector = assertFailsWith<UnsupportedFeatureException> { compile("failures/vector", OptimizationLevel.DEBUG) }
         assertContains(vector.message.orEmpty(), "Vector128")
+        val reference = assertFailsWith<UnsupportedFeatureException> { compile("failures/queriesMemory", OptimizationLevel.DEBUG) }
+        assertContains(reference.message.orEmpty(), "Runtime function")
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 
