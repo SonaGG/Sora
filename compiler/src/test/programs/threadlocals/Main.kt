@@ -27,6 +27,16 @@ fun work(rounds: Int): String {
     return "$counter ${names.size} ${names.last()} ${Session.requests} ${Session.label} ${Session.Limits.maximum}"
 }
 
+fun attempt(action: () -> String) {
+    repeat(2) {
+        try {
+            println(action())
+        } catch (error: Throwable) {
+            println("${error is Error} ${error.message}, ${error.cause?.message}")
+        }
+    }
+}
+
 fun main() {
     val workers = List(3) { Worker.start() }
     val results = workers.mapIndexed { index, worker -> worker.execute(TransferMode.SAFE, { (index + 1) * 1000 }, ::work) }
@@ -34,4 +44,8 @@ fun main() {
     println("$counter $names ${Session.requests} $shared")
     println(work(10))
     workers.forEach { it.requestTermination().result }
+    attempt { broken }
+    attempt { unreached }
+    attempt { sibling }
+    attempt { BrokenSession.label }
 }
