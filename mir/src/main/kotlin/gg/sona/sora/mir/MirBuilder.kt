@@ -122,6 +122,13 @@ class MirBuilder(private val function: MirFunction) {
 
     val nextBlock: Int get() = function.blockStarts.size
 
+    fun suspend(): Int = function.append(MirOp.SUSPEND, MirType.REF, 0, 0, 0, 0)
+
+    fun resume(result: Int, suspension: Int, isUnit: Boolean): Int =
+        function.append(MirOp.RESUME, MirType.REF, if (isUnit) 1 else 0, result, suspension, 0)
+
+    fun resumed(): Int = function.append(MirOp.RESUMED, MirType.I1, 0, 0, 0, 0)
+
     fun ret(): Int = function.append(MirOp.RET, MirType.VOID, 0, -1, 0, 0)
 
     fun ret(value: Int): Int = function.append(MirOp.RET, MirType.VOID, 0, value, 0, 0)

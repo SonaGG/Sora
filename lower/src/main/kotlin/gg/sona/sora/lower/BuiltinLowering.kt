@@ -36,7 +36,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val representation = function.representation(argument)
         val value = function.lower(argument, representation)
         if (!flow.isReachable) return Flow.NONE
-        if (representation.isValue && (representation.isReference || representation.isNullable)) {
+        if (representation == Representation.REFERENCE || representation.isNullable) {
             val done = flow.join()
             val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef(representation.type)))
             fail("NullPointerException")

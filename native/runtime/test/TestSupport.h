@@ -84,6 +84,7 @@ void testNumbers();
 void testDecompositions();
 void testMath();
 void testSystem();
+void testCommandLine();
 
 }
 

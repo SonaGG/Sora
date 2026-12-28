@@ -20,8 +20,8 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
     fun convert(method: Declaration, slot: FieldSlot, signature: Signature) {
         flow.start()
         val parameters = signature.parameters.drop(1)
-        val name = if (method.function.isSuspend) "kotlin.coroutines/SuspendFunction" else "kotlin/Function"
-        val invoke = program.dispatch.selector(checkNotNull(program.resolver.functionNamed("$name${parameters.size}.invoke")))
+        val name = if (method.isSuspend) "kotlin.coroutines/SuspendFunction" else "kotlin/Function"
+        val invoke = program.dispatch.selector(checkNotNull(program.resolver.functionNamed("$name${if (method.isSuspend) parameters.size - 1 else parameters.size}.invoke")))
         val target = heap.loadReference(builder.parameter(0), slot.offset)
         val arguments = parameters.mapIndexed { index, representation ->
             function.coerce(builder.parameter(index + 1), representation, Representation.REFERENCE)
@@ -42,7 +42,11 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         val onFailure = if (program.runtime.throwsExceptions) flow.join() else null
         flow.handler = onFailure
-        calls.invoke(program.function(main), program.signature(main), IntArray(0))
+        val signature = program.signature(main)
+        val arguments = IntArray(signature.parameters.size) {
+            calls.invoke(program.external(ARGUMENTS, PROGRAM_ARGUMENTS), PROGRAM_ARGUMENTS, IntArray(0))
+        }
+        calls.invoke(program.function(main), signature, arguments)
         flow.handler = null
         function.returnValue(Flow.NONE)
         if (onFailure == null) return
@@ -50,5 +54,10 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         val toString = program.dispatch.selector(program.known.toString)
         val text = calls.invoke(toString.index, toString.signature, intArrayOf(heap.exception()))
         flow.fail(program.runtime.reportUncaught, text)
+    }
+
+    private companion object {
+        const val ARGUMENTS = "sora_arguments"
+        val PROGRAM_ARGUMENTS = Signature(emptyList(), Representation.REFERENCE)
     }
 }

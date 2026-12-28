@@ -6,18 +6,51 @@ class MirFunction(
     val parameterTypes: List<MirType>,
     val flags: Int,
 ) {
-    val heads = IntBuffer(64)
-    val first = IntBuffer(64)
-    val second = IntBuffer(64)
-    val third = IntBuffer(64)
-    val blockStarts = IntBuffer()
-    val extra = IntBuffer()
+    var heads = IntBuffer(64)
+        private set
+    var first = IntBuffer(64)
+        private set
+    var second = IntBuffer(64)
+        private set
+    var third = IntBuffer(64)
+        private set
+    var blockStarts = IntBuffer()
+        private set
+    var extra = IntBuffer()
+        private set
 
     val isDeclaration: Boolean get() = blockStarts.size == 0
 
     fun op(instruction: Int): MirOp = OPS[heads[instruction] and 0xFF]
 
     fun type(instruction: Int): MirType = TYPES[heads[instruction] ushr 8 and 0xFF]
+
+    fun adopt(body: MirFunction) {
+        heads = body.heads
+        first = body.first
+        second = body.second
+        third = body.third
+        blockStarts = body.blockStarts
+        extra = body.extra
+    }
+
+    fun operand(instruction: Int, index: Int): Int = when (index) {
+        0 -> first[instruction]
+        1 -> second[instruction]
+        else -> third[instruction]
+    }
+
+    inline fun forEachOperand(instruction: Int, action: (Int) -> Unit) {
+        val op = op(instruction)
+        when {
+            op == MirOp.RET -> if (first[instruction] != NO_VALUE) action(first[instruction])
+            op == MirOp.PHI -> repeat(second[instruction]) { action(extra[first[instruction] + it * 2 + 1]) }
+            else -> {
+                repeat(op.operandCount) { action(operand(instruction, it)) }
+                if (op.isCall) repeat(third[instruction]) { action(extra[second[instruction] + it]) }
+            }
+        }
+    }
 
     internal fun append(op: MirOp, type: MirType, detail: Int, a: Int, b: Int, c: Int): Int {
         first.add(a)
@@ -26,8 +59,9 @@ class MirFunction(
         return heads.add(op.ordinal or (type.ordinal shl 8) or (detail shl 16))
     }
 
-    private companion object {
-        val OPS = MirOp.entries.toTypedArray()
-        val TYPES = MirType.entries.toTypedArray()
+    companion object {
+        const val NO_VALUE = -1
+        private val OPS = MirOp.entries.toTypedArray()
+        private val TYPES = MirType.entries.toTypedArray()
     }
 }

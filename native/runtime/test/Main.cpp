@@ -32,6 +32,7 @@ void runAll() {
     testDecompositions();
     testMath();
     testSystem();
+    testCommandLine();
 }
 
 }

@@ -1,0 +1,47 @@
+[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
+[1, 2, 3, 4, 6]
+10
+tagged
+499500
+immediate finished: ok
+resume kotlin.Unit
+1
+reference finished: ok
+started
+failing finished: uncaught
+6
+forward finished: ok
+tagged
+context finished: ok
+resume 3
+3
+finally waiting 1
+waiting 1
+surrounded
+20
+worker finished: ok
+resume text
+text
+release
+release
+traced finished: ok
+4
+apply finished: ok
+surrounded
+surrounded
+3
+nested finished: ok
+0;1;2;
+6.0
+scaled finished: ok
+finally waiting 2 caught broken 2
+waiting 2 caught broken 2
+guarded finished: ok
+true x 7 1099511627776 1.5 null
+types finished: ok
+0;1;2;3;
+3.0
+sum finished: ok
+1
+4
+9

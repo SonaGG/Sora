@@ -37,10 +37,16 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun box(representation: Representation): ClassInfo =
         of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
 
-    fun closure(name: String, function: Declaration, type: Declaration, closure: Closure): ClassInfo {
+    fun closure(name: String, function: Declaration, types: List<Declaration>, closure: Closure): ClassInfo {
         val typeInfo = program.module.add(closure.shape.layout.typeInfo())
         val typeName = TypeName.ofReference(function, program.resolver)
-        return ClassInfo(name, listOf(type), null, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
+        return ClassInfo(name, types, null, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
+    }
+
+    fun frame(name: String, base: Declaration, closure: Closure): ClassInfo {
+        val typeInfo = program.module.add(closure.shape.layout.typeInfo())
+        val typeName = TypeName.of(base, program.resolver)
+        return ClassInfo(name, listOf(base), base, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
     }
 
     fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {

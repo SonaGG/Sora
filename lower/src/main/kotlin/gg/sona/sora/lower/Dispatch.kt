@@ -38,7 +38,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private fun connect(type: ClassInfo, selector: Selector) {
         if (type in selector.targets) return
         val closure = type.closure
-        if (closure != null && program.resolver.overrides(closure.method, selector.declaration)) {
+        if (closure != null && closure.methods.any { program.resolver.overrides(it, selector.declaration) }) {
             selector.targets[type] = program.adapt(closure.function, closure.signature, selector.signature, selector.declaration)
             return
         }

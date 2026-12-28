@@ -17,13 +17,15 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val builtins = BuiltinLowering(context, function)
     private val externals = ExternalLowering(program, builder, context.heap, flow)
     private val inlining = function.inlining
+    private val suspending = SuspendLowering(context, function, this)
     private val atomics = AtomicLowering(context, function, externals)
 
     fun lower(node: Int): Int {
         val name = context.source.name(context.symbol(node))
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
+        if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
         if (name in ASSERTION_SWITCHES) return builder.const(MirType.I1, 0)
-        val callee = context.resolve(node)
+        val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
@@ -31,12 +33,14 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee)
         ENUM_OPERATIONS[intrinsic]?.let { return enumOperation(it, node) }
         val arguments = arguments(node, callee) ?: return Flow.NONE
+        if (callee.isSuspend) arguments.values[arguments.values.lastIndex] = suspending.suspend()
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
             tree[node, Slot.SUPER] != IrTree.NONE -> callSuper(SymbolReference(tree[node, Slot.SUPER]), arguments)
             callee.isVirtual -> invoke(program.dispatch.selector(callee).index, arguments.signature, arguments.values)
             else -> direct(callee, arguments.signature, arguments.values)
         }
+        if (callee.isSuspend) return if (flow.isReachable) suspending.resume(value, node) else Flow.NONE
         return function.coerce(value, arguments.signature.result, function.representation(node))
     }
 
@@ -61,9 +65,10 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         for (index in omitted.indices) if (omitted[index] != null) isMissing[index] = false
         val target = if (isMissing.any { it }) program.resolver.withDefaults(callee, isMissing) else callee
         val full = program.signature(target)
-        val skipped = full.parameters.size - isMissing.size
+        val trailing = if (target.isSuspend) 1 else 0
+        val skipped = full.parameters.size - isMissing.size - trailing
         val captured = program.capturesOf(target)
-        val values = IntArray(captured.size + isMissing.count { !it })
+        val values = IntArray(captured.size + isMissing.count { !it } + trailing)
         captured.forEachIndexed { index, capture -> values[index] = function.captured(capture) }
         var count = captured.size
         for (index in isMissing.indices) {
@@ -74,7 +79,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             if (!flow.isReachable) return null
         }
         if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values)
-        val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || !isMissing[index - skipped] }, full.result)
+        val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || isMissing.getOrNull(index - skipped) != true }, full.result)
         return CallArguments(target, signature, program.defaults(target, isMissing, signature), values)
     }
 

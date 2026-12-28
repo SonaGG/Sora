@@ -62,7 +62,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         flow.start()
         val signature = program.signature(target)
         val captures = program.capturesOf(target)
-        val first = signature.parameters.size - isMissing.size
+        val trailing = if (target.isSuspend) 1 else 0
+        val first = signature.parameters.size - isMissing.size - trailing
         val arguments = IntArray(signature.parameters.size)
         repeat(first) { arguments[it] = builder.parameter(it) }
         entry.captures(captures, first - captures.size)
@@ -81,6 +82,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             arguments[index + first] = value
             bind(target.tree[parameter, Slot.SYMBOL], value, representation)
         }
+        if (target.isSuspend) arguments[arguments.lastIndex] = builder.parameter(provided)
         val value = calls.invoke(calls.target(target), signature, arguments)
         if (flow.isReachable) returnValue(value)
     }

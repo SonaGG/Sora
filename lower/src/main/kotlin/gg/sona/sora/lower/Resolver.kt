@@ -49,6 +49,13 @@ internal class Resolver(private val libraries: List<Library>) {
             ?: throw UnresolvedSymbolException("$packageName/$name")
     }
 
+    fun topLevelFunction(packageName: String, mangled: String): Declaration {
+        val name = mangled.substringBefore('(').substringBefore('@')
+        hasher.hash(packageName, name, CityHash.of(mangled))
+        val signature = hasher.fingerprint()
+        return find(libraries, signature, signature) ?: throw UnresolvedSymbolException("$packageName/$name")
+    }
+
     fun functionNamed(name: String): Declaration? = functionInterfaces.find(name)
 
     fun define(type: Declaration, supertypes: List<Declaration>) {

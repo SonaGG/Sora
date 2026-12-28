@@ -1,7 +1,7 @@
 package gg.sona.sora.lower
 
 internal class Closure(
-    val method: Declaration,
+    val methods: List<Declaration>,
     val function: Int,
     val signature: Signature,
     val shape: ClassShape,

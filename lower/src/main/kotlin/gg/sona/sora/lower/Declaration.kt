@@ -53,6 +53,8 @@ class Declaration internal constructor(
 
     val owner: Declaration? get() = if (parent?.kind == NodeKind.PROPERTY || parent?.kind == NodeKind.ENUM_ENTRY) parent.parent else parent
 
+    val isSuspend: Boolean get() = kind == NodeKind.FUNCTION && function.isSuspend
+
     val isAbstract: Boolean get() = function.modality == Modality.ABSTRACT
 
     val isVirtual: Boolean

@@ -88,6 +88,16 @@ class CompilerTest {
     fun inlining() = checkRecorded("inlining")
 
     @Test
+    fun programArguments() {
+        val (code, output) = run(compile("arguments/main", OptimizationLevel.RELEASE), "plain", "with space", "caf\u00E9 \u4E2D")
+        assertEquals(0, code)
+        assertEquals("3\r\nplain\r\nwith space\r\ncaf\u00E9 \u4E2D\r\n", output)
+    }
+
+    @Test
+    fun coroutines() = checkRecorded("coroutines")
+
+    @Test
     fun uncaughtFailuresAreReported() {
         checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
         checkFailure("castsNull", "kotlin.NullPointerException")
@@ -142,9 +152,9 @@ class CompilerTest {
         return executable
     }
 
-    private fun run(executable: Path): Pair<Int, String> {
+    private fun run(executable: Path, vararg arguments: String): Pair<Int, String> {
         val log = directory.resolve("output.txt")
-        val process = ProcessBuilder(executable.toString()).redirectErrorStream(true).redirectOutput(log.toFile()).start()
+        val process = ProcessBuilder(executable.toString(), *arguments).redirectErrorStream(true).redirectOutput(log.toFile()).start()
         if (!process.waitFor(20, TimeUnit.SECONDS)) {
             process.destroyForcibly().waitFor()
             fail("$executable timed out")

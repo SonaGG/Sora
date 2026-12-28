@@ -2,7 +2,6 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
-import gg.sona.sora.mir.FunctionFlag
 
 internal class ClosureTable(private val program: ProgramLowering) {
     private val closures = HashMap<Pair<Declaration, Declaration>, ClassInfo>()
@@ -23,8 +22,8 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val signature = program.signature(method)
         val name = "convert:${type.name}"
         val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE))
-        val index = program.lowered(name, signature, method.scope, FunctionFlag.MANAGED.mask) { thunks.convert(method, shape.own.single(), signature) }
-        program.classes.closure(name, method, type, Closure(method, index, signature, shape, 0, emptyList(), listOf(method)))
+        val index = program.lowered(name, signature, method.scope, isSuspend = method.isSuspend) { thunks.convert(method, shape.own.single(), signature) }
+        program.classes.closure(name, method, listOf(type), Closure(listOf(method), index, signature, shape, 0, emptyList(), listOf(method)))
     }
 
     private fun create(function: Declaration, method: Declaration, type: Declaration, boundCount: Int): ClassInfo {
@@ -34,10 +33,12 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val fields = List(boundCount) { index -> function.tree[function.parameters[index], Slot.SYMBOL] as Any to parameters[index] } +
             captures.map { it.symbol as Any to it.representation }
         val shape = ClassShape("closure:$name", null, fields)
-        val signature = Signature(listOf(Representation.REFERENCE) + parameters.drop(boundCount), program.types.ofReturn(function))
-        val index = program.lowered("closure:$name", signature, function.scope, FunctionFlag.MANAGED.mask) {
+        val signature = program.suspending(function, Signature(listOf(Representation.REFERENCE) + parameters.drop(boundCount), program.types.ofReturn(function)))
+        val index = program.lowered("closure:$name", signature, function.scope, isSuspend = function.isSuspend) {
             lowerClosure(function, signature, shape, boundCount)
         }
-        return program.classes.closure(name, function, type, Closure(method, index, signature, shape, boundCount, captures, fields.map { it.first }))
+        val plain = if (method.isSuspend && method.isSynthetic) program.resolver.functionNamed("kotlin/Function${method.regularParameterCount + 1}") else null
+        val methods = listOf(method) + plain?.functions.orEmpty()
+        return program.classes.closure(name, function, listOfNotNull(type, plain), Closure(methods, index, signature, shape, boundCount, captures, fields.map { it.first }))
     }
 }

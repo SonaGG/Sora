@@ -16,6 +16,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val dispatch = Dispatch(this)
     internal val shapes = ShapeTable(this)
     internal val classes = ClassTable(this)
+    internal val coroutines = CoroutineTable(this)
     internal val closures = ClosureTable(this)
     internal val arrays = ArrayTable(this)
     internal val throwers = Throwers(this)
@@ -32,7 +33,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
 
     fun lower(entry: String): MirModule {
         classes.string
-        val main = EntryPoint(libraries).find(entry)
+        val main = EntryPoint(libraries, types).find(entry)
         val signature = Signature(emptyList(), Representation.UNIT)
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
         function(main)
@@ -49,11 +50,14 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
 
     internal fun signature(function: Declaration): Signature {
         val parameters = capturesOf(function).map { it.representation } + types.ofParameters(function)
-        if (function.kind != NodeKind.CONSTRUCTOR) return Signature(parameters, types.ofReturn(function))
+        if (function.kind != NodeKind.CONSTRUCTOR) return suspending(function, Signature(parameters, types.ofReturn(function)))
         val owner = checkNotNull(function.owner)
         if (types.isUnboxed(owner)) return Signature(parameters, types.ofValueClass(owner))
         return Signature(listOf(Representation.REFERENCE) + parameters, Representation.UNIT)
     }
+
+    internal fun suspending(function: Declaration, signature: Signature): Signature =
+        if (function.isSuspend) Signature(signature.parameters + Representation.REFERENCE, Representation.REFERENCE) else signature
 
     internal fun capturesOf(function: Declaration): List<Capture> = when {
         !function.isLocal -> emptyList()
@@ -72,7 +76,6 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
         if (external in NEED_NAMES) classes.needsNames = true
         val index = when {
-            declaration.function.isSuspend -> throw UnsupportedFeatureException("Suspending function ${declaration.name}")
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
             else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
         }
@@ -93,7 +96,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
 
     internal fun defaults(target: Declaration, isMissing: BooleanArray, signature: Signature): Int =
         defaults.getOrPut(target to isMissing.toList()) {
-            lowered("defaults:${target.name}", signature, target.scope, MANAGED) { lowerDefaults(target, isMissing) }
+            lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend) { lowerDefaults(target, isMissing) }
         }
 
     internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
@@ -103,10 +106,26 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         return LazyInitializer(flag, index)
     }
 
-    internal fun lowered(name: String, signature: Signature, scope: Scope, flags: Int, body: FunctionLowering.() -> Unit): Int {
+    internal fun lowered(
+        name: String,
+        signature: Signature,
+        scope: Scope,
+        flags: Int = MANAGED,
+        isSuspend: Boolean = false,
+        body: FunctionLowering.() -> Unit,
+    ): Int {
         val index = declare(name, signature, flags)
-        pending.addLast { lowering(scope, index, signature.result).body() }
+        pending.addLast { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
         return index
+    }
+
+    private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
+        val target = module.functions[function]
+        val body = MirFunction(target.name, target.returnType, target.parameterTypes, target.flags)
+        val emission = Emission(body, runtime)
+        emission.completion = signature.parameters.lastIndex
+        FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()
+        if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.split(body, function)
     }
 
     private fun lowering(scope: Scope, function: Int, result: Representation) =
@@ -116,7 +135,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         while (pending.isNotEmpty()) pending.removeFirst()()
     }
 
-    private fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {
+    internal fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {
         for (symbol in RuntimeRequirements.of(name)) {
             val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
             if (type != null) classes.array(type).symbol = symbol
@@ -129,6 +148,10 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
         val intrinsic = Annotations.argument(declaration, INTRINSIC_ANNOTATION)
         val hasBody = declaration[Slot.BODY] != IrTree.NONE
         if (!hasBody && intrinsic == null && external == null) throw UnsupportedFeatureException("External function ${declaration.name}")
+        if (declaration.isSuspend) {
+            pending.addLast { lowerSuspending(declaration.scope, index, signature) { lowerBody(declaration, signature) } }
+            return
+        }
         pending.addLast {
             val lowering = lowering(declaration.scope, index, signature.result)
             when {
