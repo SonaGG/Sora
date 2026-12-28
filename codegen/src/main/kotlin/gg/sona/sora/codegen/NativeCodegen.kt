@@ -12,20 +12,38 @@ import java.nio.file.Path
 
 class NativeCodegen(directory: Path) {
     private val symbols = SymbolLookup.libraryLookup(directory.resolve(System.mapLibraryName("sora_llvm")), Arena.global())
-    private val compile = compileFunction("sora_compile")
-    private val compileBitcode = compileFunction("sora_compile_bitcode")
+    private val compile = bind(
+        "sora_compile",
+        FunctionDescriptor.ofVoid(
+            ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+        ),
+    )
+    private val compileBitcode = bind(
+        "sora_compile_bitcode",
+        FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+    )
     private val link = bind(
         "sora_link",
         FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS),
     )
     private val release = bind("sora_release", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS))
 
-    fun compile(module: MirModule, options: CompileOptions): ByteArray = Arena.ofConfined().use { arena ->
-        invoke(compile, ModulePacker(module).pack(arena), options, arena)
-    }
+    fun compile(module: MirModule, options: CompileOptions, libraries: List<MemorySegment> = emptyList()): ByteArray =
+        Arena.ofConfined().use { arena ->
+            val input = ModulePacker(module).pack(arena)
+            val bitcode = arena.allocate(BITCODE_SIZE * libraries.size, ValueLayout.ADDRESS.byteAlignment())
+            libraries.forEachIndexed { index, library ->
+                bitcode.set(ValueLayout.ADDRESS, index * BITCODE_SIZE, library)
+                bitcode.set(ValueLayout.JAVA_LONG, index * BITCODE_SIZE + ValueLayout.ADDRESS.byteSize(), library.byteSize())
+            }
+            collect(arena) { artifact ->
+                compile.invokeExact(input, input.byteSize(), bitcode, libraries.size, nativeOptions(options, arena), artifact) as Unit
+            }
+        }
 
     fun compileBitcode(bitcode: ByteArray, options: CompileOptions): ByteArray = Arena.ofConfined().use { arena ->
-        invoke(compileBitcode, arena.allocateFrom(ValueLayout.JAVA_BYTE, *bitcode), options, arena)
+        val input = arena.allocateFrom(ValueLayout.JAVA_BYTE, *bitcode)
+        collect(arena) { artifact -> compileBitcode.invokeExact(input, input.byteSize(), nativeOptions(options, arena), artifact) as Unit }
     }
 
     fun link(arguments: List<String>) {
@@ -37,11 +55,6 @@ class NativeCodegen(directory: Path) {
             collect(arena) { artifact -> link.invokeExact(pointers, arguments.size, artifact) as Unit }
         }
     }
-
-    private fun invoke(function: MethodHandle, input: MemorySegment, options: CompileOptions, arena: Arena): ByteArray =
-        collect(arena) { artifact ->
-            function.invokeExact(input, input.byteSize(), nativeOptions(options, arena), artifact) as Unit
-        }
 
     private inline fun collect(arena: Arena, call: (MemorySegment) -> Unit): ByteArray {
         val artifact = arena.allocate(ARTIFACT_SIZE, ValueLayout.ADDRESS.byteAlignment())
@@ -67,15 +80,11 @@ class NativeCodegen(directory: Path) {
         return segment
     }
 
-    private fun compileFunction(name: String): MethodHandle = bind(
-        name,
-        FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-    )
-
     private fun bind(name: String, descriptor: FunctionDescriptor): MethodHandle =
         Linker.nativeLinker().downcallHandle(symbols.find(name).orElseThrow(), descriptor)
 
     private companion object {
+        const val BITCODE_SIZE = 16L
         const val OPTIONS_SIZE = 40L
         const val ARTIFACT_SIZE = 24L
         const val ARTIFACT_LENGTH = 8L

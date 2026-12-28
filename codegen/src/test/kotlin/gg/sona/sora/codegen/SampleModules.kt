@@ -30,6 +30,23 @@ internal object SampleModules {
         builder.setIncoming(sum, 1, loop, nextSum)
     }
 
+    fun foreignCalls(): MirModule {
+        val module = MirModule("sample")
+        val length = module.add(foreign("strlen_0", MirType.I64, listOf(MirType.PTR)))
+        val print = module.add(foreign("printf_0", MirType.I32, listOf(MirType.PTR, MirType.I64, MirType.F64)))
+        val run = MirFunction("run", MirType.I32, listOf(MirType.PTR), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        builder.startBlock()
+        val text = builder.parameter(0)
+        val count = builder.call(length, MirType.I64, text)
+        builder.ret(builder.call(print, MirType.I32, text, count, builder.convert(MirOp.SITOFP, count, MirType.F64)))
+        return module
+    }
+
+    private fun foreign(name: String, result: MirType, parameters: List<MirType>): MirFunction =
+        MirFunction("knifunptr_platform_posix_$name#0", result, parameters, FunctionFlag.FOREIGN.mask)
+
     fun decodeAfterCall(): MirModule = module { slow, builder ->
         builder.startBlock()
         val compressed = builder.load(MirType.I32, builder.parameter(0), 4)

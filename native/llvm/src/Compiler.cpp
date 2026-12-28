@@ -1,4 +1,5 @@
 #include "Artifact.h"
+#include "ForeignLinker.h"
 #include "Format.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
@@ -50,10 +51,13 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
 
 }
 
-void sora_compile(const uint8_t* module, uint64_t size, const SoraOptions* options, SoraArtifact* result) {
-    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string&) {
+void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libraries, uint32_t libraryCount, const SoraOptions* options,
+                  SoraArtifact* result) {
+    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string& error) {
         sora::Reader reader(module, size);
-        return sora::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
+        auto program = sora::ModuleBuilder(context, reader).build(machine.getTargetTriple(), machine.createDataLayout());
+        if (program) error = sora::ForeignLinker(*program).link({libraries, libraryCount});
+        return error.empty() ? std::move(program) : nullptr;
     });
 }
 

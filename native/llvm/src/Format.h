@@ -30,6 +30,7 @@ enum FunctionFlag : uint32_t {
     kAlwaysInline = 1u << 5,
     kNoReturn = 1u << 6,
     kPure = 1u << 7,
+    kForeign = 1u << 8,
 };
 
 enum MemoryFlag : uint32_t {
@@ -53,6 +54,8 @@ constexpr unsigned kManagedAddressSpace = 1;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
 constexpr char kThreadName[] = "sora_thread";
+constexpr char kForeignName[] = "sora-foreign";
+constexpr char kLeafName[] = "gc-leaf-function";
 constexpr char kGcName[] = "sora";
 
 }

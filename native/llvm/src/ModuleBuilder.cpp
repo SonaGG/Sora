@@ -58,7 +58,7 @@ llvm::Function* ModuleBuilder::declareConversion(const char* name, llvm::Type* r
     function->setDoesNotAccessMemory();
     function->setDoesNotThrow();
     function->setWillReturn();
-    function->addFnAttr("gc-leaf-function");
+    function->addFnAttr(kLeafName);
     return function;
 }
 
@@ -146,7 +146,8 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     auto linkage = external ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
     if (!record.blockStarts.empty() && record.flags & kManaged) function->setGC(kGcName);
-    if (record.flags & kNoSafepoint) function->addFnAttr("gc-leaf-function");
+    if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
+    if (record.flags & kForeign) function->addFnAttr(kForeignName);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);
     if (record.flags & kNoInline) function->addFnAttr(llvm::Attribute::NoInline);
     if (record.flags & kAlwaysInline) function->addFnAttr(llvm::Attribute::AlwaysInline);

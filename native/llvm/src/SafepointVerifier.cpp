@@ -77,7 +77,7 @@ bool survivesSafepoint(const llvm::Value* value) {
 bool isSafepoint(const llvm::Instruction& instruction) {
     auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
     if (!call || llvm::isa<llvm::IntrinsicInst>(call)) return false;
-    return !call->hasFnAttr("gc-leaf-function");
+    return !call->hasFnAttr(kLeafName);
 }
 
 std::string verifySafepoints(llvm::Module& module) {

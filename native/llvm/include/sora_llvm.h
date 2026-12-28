@@ -18,6 +18,11 @@ struct SoraOptions {
     uint32_t reserved;
 };
 
+struct SoraBitcode {
+    const uint8_t* data;
+    uint64_t size;
+};
+
 struct SoraArtifact {
     uint8_t* data;
     uint64_t size;
@@ -25,7 +30,8 @@ struct SoraArtifact {
     uint32_t reserved;
 };
 
-SORA_API void sora_compile(const uint8_t* module, uint64_t size, const SoraOptions* options, SoraArtifact* result);
+SORA_API void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libraries, uint32_t libraryCount,
+                           const SoraOptions* options, SoraArtifact* result);
 SORA_API void sora_compile_bitcode(const uint8_t* bitcode, uint64_t size, const SoraOptions* options, SoraArtifact* result);
 SORA_API void sora_link(const char* const* arguments, uint32_t count, SoraArtifact* result);
 SORA_API void sora_release(SoraArtifact* artifact);

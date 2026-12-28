@@ -1,6 +1,8 @@
 package gg.sona.sora.codegen
 
 import gg.sona.sora.mir.MirModule
+import java.lang.foreign.Arena
+import java.nio.channels.FileChannel
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlin.test.Test
@@ -66,13 +68,31 @@ class NativeCodegenTest {
         }
     }
 
+    @Test
+    fun linksForeignFunctionsFromBitcode() {
+        Arena.ofConfined().use { arena ->
+            val stubs = FileChannel.open(POSIX_STUBS).use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size(), arena) }
+            val ir = codegen.compile(SampleModules.foreignCalls(), IR, listOf(stubs)).decodeToString()
+            assertContains(ir, "@strlen")
+            assertContains(ir, "@printf")
+            assertFalse("knifunptr" in ir, ir)
+        }
+        assertFailsWith<CodegenException> { codegen.compile(SampleModules.foreignCalls(), IR) }
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 
     private fun ir(module: MirModule): String =
-        codegen.compile(module, CompileOptions(Target.WINDOWS_X64, OptimizationLevel.RELEASE, OutputKind.IR)).decodeToString()
+        codegen.compile(module, IR).decodeToString()
 
     private companion object {
+        val IR = CompileOptions(Target.WINDOWS_X64, OptimizationLevel.RELEASE, OutputKind.IR)
+        val POSIX_STUBS: Path = Path.of(
+            System.getProperty("user.home"),
+            ".konan/kotlin-native-prebuilt-windows-x86_64-2.4.21/klib/platform/mingw_x64",
+            "org.jetbrains.kotlin.native.platform.posix/default/targets/mingw_x64/native/cstubs.bc",
+        )
         val LOOP = Regex("""(L?BB\d+_\d+):(?:(?!BB\d+_\d+:)[\s\S])*?(?:j\w+|b\.\w+)\s+\.?\1""")
         val STACK_ACCESS = Regex("""\(%[re][sb]p\)|\[(?:sp|x29)""")
     }

@@ -9,6 +9,7 @@ enum class FunctionFlag {
     ALWAYS_INLINE,
     NO_RETURN,
     PURE,
+    FOREIGN,
     ;
 
     val mask: Int get() = 1 shl ordinal
