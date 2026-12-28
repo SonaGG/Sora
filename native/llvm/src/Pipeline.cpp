@@ -8,6 +8,7 @@
 #include "RangeSplitting.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/raw_ostream.h"
@@ -40,6 +41,16 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(RangeSplittingPass());
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
+}
+
+void forgetReturnedArguments(llvm::Module& module) {
+    for (auto& function : module) {
+        for (auto& instruction : llvm::instructions(function)) {
+            auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+            if (!call) continue;
+            for (unsigned index = 0; index < call->arg_size(); ++index) call->removeParamAttr(index, llvm::Attribute::Returned);
+        }
+    }
 }
 
 std::string verify(llvm::Module& module) {
@@ -76,6 +87,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     passes.run(module, modules);
     if (auto message = verifySafepoints(module); !message.empty()) return message;
 
+    forgetReturnedArguments(module);
     llvm::ModulePassManager lowering;
     lowering.addPass(llvm::RewriteStatepointsForGC());
     lowering.addPass(ConversionLoweringPass(compressedShift));
