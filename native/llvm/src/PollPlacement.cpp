@@ -15,17 +15,34 @@ namespace {
 
 using Members = llvm::SmallPtrSet<llvm::Function*, 8>;
 
-bool mayRecur(const llvm::Function& function, llvm::Function* callee, const Members& members) {
-    if (!callee) return function.hasFnAttribute(kSharedName) || function.hasAddressTaken();
+Members reachableIndirectly(llvm::Module& module) {
+    Members reached;
+    llvm::SmallVector<llvm::Function*, 64> pending;
+    auto reach = [&](llvm::Function* function) {
+        if (function && !function->isDeclaration() && reached.insert(function).second) pending.push_back(function);
+    };
+    for (auto& function : module) {
+        if (function.hasFnAttribute(kSharedName) || function.hasAddressTaken()) reach(&function);
+    }
+    while (!pending.empty()) {
+        for (auto& instruction : llvm::instructions(*pending.pop_back_val())) {
+            if (auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction)) reach(call->getCalledFunction());
+        }
+    }
+    return reached;
+}
+
+bool mayRecur(llvm::Function& function, llvm::Function* callee, const Members& members, const Members& indirect) {
+    if (!callee) return indirect.contains(&function);
     return members.contains(callee) || callee->hasFnAttribute(kBackwardName);
 }
 
-llvm::BasicBlock* recursionPoint(llvm::Function& function, const Members& members, llvm::DominatorTree& dominators) {
+llvm::BasicBlock* recursionPoint(llvm::Function& function, const Members& members, const Members& indirect, llvm::DominatorTree& dominators) {
     llvm::BasicBlock* point = nullptr;
     for (auto& instruction : llvm::instructions(function)) {
         auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
         if (!call || llvm::isa<llvm::IntrinsicInst>(call) || !dominators.isReachableFromEntry(call->getParent())) continue;
-        if (!mayRecur(function, call->getCalledFunction(), members)) continue;
+        if (!mayRecur(function, call->getCalledFunction(), members, indirect)) continue;
         point = point ? dominators.findNearestCommonDominator(point, call->getParent()) : call->getParent();
     }
     return point;
@@ -33,6 +50,7 @@ llvm::BasicBlock* recursionPoint(llvm::Function& function, const Members& member
 
 llvm::SmallSetVector<llvm::BasicBlock*, 16> recursionPoints(llvm::Module& module, llvm::FunctionAnalysisManager& analyses) {
     llvm::CallGraph graph(module);
+    auto indirect = reachableIndirectly(module);
     llvm::SmallSetVector<llvm::BasicBlock*, 16> points;
     for (auto component = llvm::scc_begin(&graph); !component.isAtEnd(); ++component) {
         Members members;
@@ -42,7 +60,7 @@ llvm::SmallSetVector<llvm::BasicBlock*, 16> recursionPoints(llvm::Module& module
         for (auto* node : *component) {
             auto* function = node->getFunction();
             if (!function || !function->hasGC() || function->isDeclaration()) continue;
-            auto* point = recursionPoint(*function, members, analyses.getResult<llvm::DominatorTreeAnalysis>(*function));
+            auto* point = recursionPoint(*function, members, indirect, analyses.getResult<llvm::DominatorTreeAnalysis>(*function));
             if (!point) continue;
             auto isReturn = [](llvm::BasicBlock* block) { return llvm::isa<llvm::ReturnInst>(block->getTerminator()); };
             if (AllocationChecks(*function).cover(&function->getEntryBlock(), isReturn, [](llvm::BasicBlock*) { return true; })) continue;

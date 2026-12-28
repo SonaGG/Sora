@@ -16,6 +16,7 @@ tailrec fun drain(remaining: Int) {
 }
 
 fun main() {
+    println(isInterruptible())
     println(count(0))
     println(sum(1_000_000))
     drain(1_000_000)
