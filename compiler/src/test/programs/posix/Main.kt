@@ -41,10 +41,10 @@ fun main() {
     println(EINTR)
     val length = ::strlen
     println(length("reference"))
-    val file = fopen("sora-posix.txt", "w")
+    val file = fopen("sora-posix.txt", "wb")
     fputs("line one\nline two\n", file)
     fclose(file)
-    val input = fopen("sora-posix.txt", "r")
+    val input = fopen("sora-posix.txt", "rb")
     memScoped {
         val buffer = allocArray<ByteVar>(100)
         while (fgets(buffer, 100, input) != null) print(buffer.toKString())

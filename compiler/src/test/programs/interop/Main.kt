@@ -46,7 +46,7 @@ fun fields() = memScoped {
     val holder = alloc<Item>()
     holder.name = "in scope".cstr.ptr
     println(holder.name?.toKString())
-    println("${sizeOf<Item>()} ${alignOf<Vec3>()} ${sizeOf<Flags>()} ${sizeOf<Color>()}")
+    println("${sizeOf<Item>()} ${alignOf<Vec3>()} ${sizeOf<Mixed>()} ${sizeOf<Color>()}")
     val copy = items[1].readValue()
     items[1].id = 100
     println(copy.useContents { id })
@@ -99,4 +99,6 @@ fun main() {
     pointers()
     variadics()
     primitives()
+    structures()
+    functions()
 }
