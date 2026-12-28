@@ -49,7 +49,10 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
             return builder_.CreateInBoundsPtrAdd(first(index), builder_.getInt64(static_cast<int32_t>(record_.second[index])));
         case Op::Index: {
             auto* element = llvm::ArrayType::get(builder_.getInt8Ty(), record_.third[index]);
-            return builder_.CreateInBoundsGEP(element, first(index), extendIndex(second(index)));
+            auto* base = first(index);
+            bool isManaged = base->getType()->getPointerAddressSpace() == kManagedAddressSpace;
+            auto flags = isManaged ? llvm::GEPNoWrapFlags::inBounds() : llvm::GEPNoWrapFlags::none();
+            return builder_.CreateGEP(element, base, extendIndex(second(index)), "", flags);
         }
         case Op::Load: return emitLoad(index);
         case Op::Store: return emitStore(index);

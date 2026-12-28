@@ -14,7 +14,7 @@ internal class ForeignMemberLowering(private val context: LoweringContext, priva
         val isSetter = arguments.size == 2
         val typeNode = if (isSetter) accessor.tree[accessor.parameters[1], Slot.TYPE] else accessor[Slot.TYPE]
         val representation = program.types.representation(accessor.scope, typeNode)
-        if (member.isArray || representation.valueClass?.name == ForeignTypes.POINTED) return builder.index(base, offset(member.offset), 1)
+        if (member.isArray || representation.valueClass?.name == ForeignTypes.POINTED) return address(base, member.offset)
         val type = program.foreignTypes.of(accessor.scope, typeNode)
         if (!isSetter) {
             val value = if (member.isBitField) readBits(base, member, type) else read(base, member.offset, type)
@@ -25,9 +25,7 @@ internal class ForeignMemberLowering(private val context: LoweringContext, priva
         return Flow.NONE
     }
 
-    private fun offset(value: Long): Int = builder.const(MirType.I64, value)
-
-    private fun address(base: Int, offset: Long): Int = if (offset == 0L) base else builder.index(base, offset(offset), 1)
+    private fun address(base: Int, offset: Long): Int = if (offset == 0L) base else builder.offset(base, Math.toIntExact(offset))
 
     private fun alignment(offset: Long, size: Int): Int = if (offset % size == 0L) size else 1
 

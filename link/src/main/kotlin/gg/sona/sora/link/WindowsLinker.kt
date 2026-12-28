@@ -25,13 +25,14 @@ class WindowsLinker(
         addAll(listOf("--entry=sora_start", "--subsystem=console", "--image-base=0x10000000"))
         addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--strip-all", "--no-insert-timestamp"))
         inputs.mapTo(this, Path::toString)
-        addAll(listOf("-L", sysroot.resolve("x86_64-w64-mingw32/lib").toString()))
-        addAll(options)
+        LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
+        addAll(LinkerOptions.of(options))
         addAll(SYSTEM_LIBRARIES)
     }
 
     private companion object {
         const val RUNTIME = "libsora.a"
-        val SYSTEM_LIBRARIES = listOf("-lmingwex", "-lmsvcrt", "-lkernel32")
+        val LIBRARIES = listOf("x86_64-w64-mingw32/lib", "lib")
+        val SYSTEM_LIBRARIES = listOf("-lmingw32", "-lmingwex", "-lmsvcrt", "-lkernel32")
     }
 }

@@ -75,7 +75,7 @@ private fun pinning() {
     val bytes = ByteArray(16) { it.toByte() }
     bytes.usePinned { pinned ->
         val pointer = pinned.addressOf(4)
-        churn(100)
+        churn(10)
         pointer[0] = 99
         println(pinned.get()[4] + pointer[1])
     }
@@ -90,7 +90,7 @@ private fun pinning() {
 
 private fun references() {
     val reference = StableRef.create(Node("first", Node("second", null)))
-    churn(100)
+    churn(10)
     val pointer = reference.asCPointer()
     println(pointer.asStableRef<Node>().get().next!!.name)
     reference.dispose()

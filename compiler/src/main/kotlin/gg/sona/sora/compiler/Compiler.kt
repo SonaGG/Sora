@@ -4,13 +4,20 @@ import gg.sona.sora.codegen.CompileOptions
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
+import gg.sona.sora.interop.InteropCache
 import gg.sona.sora.klib.Klib
 import gg.sona.sora.link.WindowsLinker
 import gg.sona.sora.lower.Library
 import gg.sona.sora.lower.ProgramLowering
 import java.nio.file.Path
 
-class Compiler(private val codegen: NativeCodegen, private val linker: WindowsLinker) {
+class Compiler(
+    private val codegen: NativeCodegen,
+    private val linker: WindowsLinker,
+    interopDirectory: Path = InteropCache.defaultDirectory,
+) {
+    private val interop = InteropCache(interopDirectory)
+
     fun compile(
         klibs: List<Path>,
         entry: String,
@@ -22,12 +29,12 @@ class Compiler(private val codegen: NativeCodegen, private val linker: WindowsLi
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
-            val libraries = opened.map(::Library)
+            val libraries = opened.map { Library(it, it.ir ?: interop.component(it)) }
             val program = ProgramLowering(libraries, collectsAlways)
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
             val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })
-            linker.link(listOf(artifact), output, foreign.flatMap(Library::linkerOptions).distinct())
+            linker.link(listOf(artifact), output, foreign.flatMap(Library::linkerOptions))
         } finally {
             opened.forEach(Klib::close)
         }

@@ -13,6 +13,7 @@ val runtimePath = configurations.resolvable("runtimePath") { extendsFrom(runtime
 dependencies {
     api(project(":lower"))
     api(project(":link"))
+    api(project(":interop"))
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }
@@ -52,9 +53,14 @@ tasks.named<JavaExec>("run") {
 tasks.test {
     val programs = testPrograms.flatMap { it.outputDirectory }
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
+    val platform = kotlinNative.map { "$it/klib/platform/mingw_x64" }
     inputs.files(driverPath, runtimePath, programs)
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
-        listOf("-Dsora.test.programs=${programs.get().asFile}/programs.klib", "-Dsora.test.stdlib=${standardLibrary.get()}")
+        listOf(
+            "-Dsora.test.programs=${programs.get().asFile}/programs.klib",
+            "-Dsora.test.stdlib=${standardLibrary.get()}",
+            "-Dsora.test.platform=${platform.get()}",
+        )
     }
 }

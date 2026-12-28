@@ -61,7 +61,10 @@ std::string ForeignLinker::linkLibrary(const SoraBitcode& library) {
         if (!pointer || !pointer->hasInitializer()) continue;
         auto* target = llvm::dyn_cast<llvm::Function>(pointer->getInitializer()->stripPointerCasts());
         if (!target) continue;
-        if (!target->isDeclaration() && !target->getName().starts_with(kPrefix)) target->setName(kPrefix + symbol);
+        if (!target->isDeclaration() && !target->getName().starts_with(kPrefix)) {
+            target->setName(kPrefix + symbol);
+            target->setLinkage(llvm::GlobalValue::ExternalLinkage);
+        }
         module_.getOrInsertFunction(target->getName(), target->getFunctionType(), target->getAttributes());
         found.push_back({&binding, target->getName().str()});
     }

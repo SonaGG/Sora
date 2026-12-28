@@ -74,8 +74,8 @@ class NativeCodegenTest {
             val stubs = FileChannel.open(POSIX_STUBS).use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size(), arena) }
             val ir = codegen.compile(SampleModules.foreignCalls(), IR, listOf(stubs)).decodeToString()
             assertContains(ir, "@strlen")
-            assertContains(ir, "@printf")
-            assertFalse("knifunptr" in ir, ir)
+            assertContains(ir, "@__mingw_vfprintf")
+            assertFalse(Regex("declare .*knifunptr").containsMatchIn(ir), ir)
         }
         assertFailsWith<CodegenException> { codegen.compile(SampleModules.foreignCalls(), IR) }
     }

@@ -8,8 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.relativeTo
 
-internal class DirectoryStorage(private val root: Path) : KlibStorage {
-    private val arena = Arena.ofShared()
+internal class DirectoryStorage(private val root: Path, private val arena: Arena = Arena.ofShared()) : KlibStorage {
     private val segments = ConcurrentHashMap<String, MemorySegment>()
 
     override fun find(path: String): MemorySegment? =

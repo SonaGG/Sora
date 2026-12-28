@@ -145,7 +145,10 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
     bool external = record.blockStarts.empty() || record.flags & kExported;
     auto linkage = external ? llvm::GlobalValue::ExternalLinkage : llvm::GlobalValue::InternalLinkage;
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
-    if (!record.blockStarts.empty() && record.flags & kManaged) function->setGC(kGcName);
+    if (!record.blockStarts.empty()) {
+        function->addFnAttr(llvm::Attribute::NullPointerIsValid);
+        if (record.flags & kManaged) function->setGC(kGcName);
+    }
     if (record.flags & kNoSafepoint) function->addFnAttr(kLeafName);
     if (record.flags & kForeign) function->addFnAttr(kForeignName);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);

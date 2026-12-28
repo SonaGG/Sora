@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.fileSize
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -20,7 +21,8 @@ class CompilerTest {
     lateinit var directory: Path
 
     private val compiler = Compiler.fromSystemProperties()
-    private val klibs = listOf("sora.test.programs", "sora.test.stdlib").map { Path.of(System.getProperty(it)) }
+    private val klibs = listOf("sora.test.programs", "sora.test.stdlib").map { Path.of(System.getProperty(it)) } +
+        Path.of(System.getProperty("sora.test.platform")).listDirectoryEntries()
 
     @Test
     fun helloWorld() = check("hello", "Hello, world!")
@@ -105,6 +107,12 @@ class CompilerTest {
 
     @Test
     fun pointers() = checkRecorded("pointers")
+
+    @Test
+    fun posix() = checkRecorded("posix")
+
+    @Test
+    fun windows() = checkRecorded("windows")
 
     @Test
     fun uncaughtFailuresAreReported() {

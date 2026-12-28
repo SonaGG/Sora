@@ -7,9 +7,8 @@ import gg.sona.sora.klib.Klib
 import gg.sona.sora.klib.KlibIndex
 import java.lang.foreign.MemorySegment
 
-class Library(private val klib: Klib) {
+class Library(private val klib: Klib, val ir: IrComponent? = klib.ir) {
     val name: String = klib.manifest.uniqueName
-    val ir: IrComponent? = klib.ir
     internal val declarations = HashMap<Fingerprint, Declaration>()
     private val index by lazy { ir?.let(KlibIndex::build) }
     private val sources = HashMap<IrFile, SourceFile>()
