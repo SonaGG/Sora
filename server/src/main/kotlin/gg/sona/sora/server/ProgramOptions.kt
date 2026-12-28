@@ -11,6 +11,8 @@ class ProgramOptions(
     val tested: Set<Path>,
     val linkerOptions: List<String>,
     val usesPlatform: Boolean,
+    val checksAssertions: Boolean,
+    val debuggable: Boolean,
     val ignored: List<String>,
 ) {
     companion object {
@@ -21,6 +23,7 @@ class ProgramOptions(
         private val OUTPUTS = setOf("-output", "-o")
         private val ENTRIES = setOf("-entry", "-e")
         private val WITHOUT_PLATFORM = setOf("-no-default-libs", "-nodefaultlibs")
+        private val ASSERTIONS = setOf("-enable-assertions", "-ea")
         private const val LINKER_OPTION = "-linker-option"
         private const val LINKER_OPTIONS = "-linker-options"
         private val OTHER_VALUES = setOf(
@@ -65,6 +68,8 @@ class ProgramOptions(
                     }
                 },
                 usesPlatform = flags.none(WITHOUT_PLATFORM::contains),
+                checksAssertions = flags.any(ASSERTIONS::contains),
+                debuggable = "-g" in flags,
                 ignored = flags.filter { it.startsWith(BINARY) },
             )
         }

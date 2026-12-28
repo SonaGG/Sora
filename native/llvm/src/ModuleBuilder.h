@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "DebugBuilder.h"
 #include "FunctionRecord.h"
 #include "GlobalRecord.h"
 #include "llvm/IR/Module.h"
@@ -23,6 +24,7 @@ public:
     llvm::GlobalVariable* thread();
     llvm::Function* personality();
     llvm::MDNode* aliasTag(uint32_t group);
+    DebugBuilder* debug() { return debug_.get(); }
 
 private:
     void declareIntrinsics();
@@ -36,6 +38,7 @@ private:
     Reader& reader_;
     std::unique_ptr<llvm::Module> module_;
     llvm::Type* types_[static_cast<size_t>(Type::Count)];
+    std::unique_ptr<DebugBuilder> debug_;
     std::vector<FunctionRecord> records_;
     std::vector<llvm::Function*> functions_;
     std::vector<llvm::GlobalVariable*> globals_;

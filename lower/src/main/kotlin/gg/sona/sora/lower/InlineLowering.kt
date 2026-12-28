@@ -30,7 +30,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
             argument(callee, parameter, nodes[index], scope) ?: return Flow.NONE
         }
         val result = program.types.representation(scope, callee[Slot.TYPE])
-        val inner = LoweringContext(program, scope, context.emission)
+        val inner = LoweringContext(program, scope, context.emission, callee.name)
         inner.container = callee
         val body = FunctionLowering(inner, result)
         body.enterInline(callee, provided)

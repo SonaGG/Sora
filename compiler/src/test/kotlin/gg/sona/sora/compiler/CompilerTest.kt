@@ -164,6 +164,15 @@ class CompilerTest {
     }
 
     @Test
+    fun debugInformationNamesFunctionsAndLines() {
+        val executable = directory.resolve("inlining.exe")
+        compiler.compile(klibs, "inlining/main", executable, OptimizationLevel.RELEASE, debuggable = true)
+        assertContains(run(DWARF_DUMP, "--verify", executable.toString()).second, "No errors.")
+        val function = run(DWARF_DUMP, "--name=inlining/compare", executable.toString()).second
+        assertContains(function, Regex("""DW_AT_decl_file\s+\(".*Main\.kt"\)\s+DW_AT_decl_line\s+\(\d+\)"""))
+    }
+
+    @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
         println("hello world: $size bytes")
@@ -205,7 +214,7 @@ class CompilerTest {
 
     private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false): Path {
         val executable = directory.resolve("${entry.replace('/', '-')}-$level.exe")
-        compiler.compile(klibs, entry, executable, level, collectsAlways)
+        compiler.compile(klibs, entry, executable, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
         return executable
     }
 
@@ -217,5 +226,9 @@ class CompilerTest {
             fail("$executable timed out")
         }
         return process.exitValue() to log.readText()
+    }
+
+    private companion object {
+        val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

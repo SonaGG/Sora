@@ -18,7 +18,16 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         val platform = if (options.usesPlatform) platformLibraries else emptyList()
         val klibs = (options.klibs + platform).plusElement(standardLibrary).distinctBy(Path::toRealPath)
         options.output.parent?.let(Files::createDirectories)
-        compiler.compile(klibs, options.entry, options.output, options.level, tested = options.tested, linkerOptions = options.linkerOptions)
+        compiler.compile(
+            klibs,
+            options.entry,
+            options.output,
+            options.level,
+            tested = options.tested,
+            linkerOptions = options.linkerOptions,
+            checksAssertions = options.checksAssertions,
+            debuggable = options.debuggable,
+        )
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)

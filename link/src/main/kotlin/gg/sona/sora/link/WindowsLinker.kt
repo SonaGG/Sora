@@ -14,12 +14,18 @@ class WindowsLinker(
     private val runtimeDirectory: Path,
     private val sysroot: Path,
 ) {
-    fun link(objects: List<ByteArray>, output: Path, archives: List<MemorySegment> = emptyList(), options: List<String> = emptyList()) {
+    fun link(
+        objects: List<ByteArray>,
+        output: Path,
+        archives: List<MemorySegment> = emptyList(),
+        options: List<String> = emptyList(),
+        keepsSymbols: Boolean = false,
+    ) {
         val inputs = ArrayList<Path>()
         try {
             objects.forEach { inputs.add(temporary(".o", ByteBuffer.wrap(it))) }
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
-            codegen.link(arguments(output, inputs.plusElement(runtimeDirectory.resolve(RUNTIME)), options))
+            codegen.link(arguments(output, inputs.plusElement(runtimeDirectory.resolve(RUNTIME)), options, keepsSymbols))
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
@@ -31,10 +37,11 @@ class WindowsLinker(
         return file
     }
 
-    private fun arguments(output: Path, inputs: List<Path>, options: List<String>): List<String> = buildList {
+    private fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean): List<String> = buildList {
         addAll(listOf("ld.lld", "-m", "i386pep", "-o", output.toString()))
         addAll(listOf("--entry=sora_start", "--subsystem=console", "--image-base=0x10000000"))
-        addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--strip-all", "--no-insert-timestamp"))
+        addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp"))
+        if (!keepsSymbols) add("--strip-all")
         inputs.mapTo(this, Path::toString)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
         addAll(LinkerOptions.of(options))

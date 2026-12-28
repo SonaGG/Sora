@@ -5,7 +5,7 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
-internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission) {
+internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission, name: String = emission.target.name) {
     val tree = IrTree()
     var container: Declaration? = null
     private val declarations = LocalDeclarations(scope, tree)
@@ -14,6 +14,14 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     val flow = emission.flow
     val regions = emission.regions
     val source: SourceFile get() = scope.source
+    val trace = emission.target.sources?.let { SourceTrace(emission.target, it, program.module.symbols, source, name) }
+
+    inline fun <T> at(node: Int, action: () -> T): T {
+        if (trace == null) return action()
+        val outer = emission.target.location
+        trace.enter(tree[node, Slot.START_OFFSET])
+        return action().also { emission.target.location = outer }
+    }
 
     fun reference(symbol: Int) = SymbolReference(symbol)
 

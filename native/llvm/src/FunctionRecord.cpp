@@ -18,6 +18,12 @@ FunctionRecord FunctionRecord::read(Reader& reader) {
     record.third = reader.words(instructionCount);
     record.blockStarts = reader.words(blockCount);
     record.extra = reader.words(extraCount);
+    if (uint32_t scopeWords = reader.word()) {
+        uint32_t positionWords = reader.word();
+        record.scopes = reader.words(scopeWords);
+        record.positions = reader.words(positionWords);
+        record.locations = reader.words(instructionCount);
+    }
     return record;
 }
 

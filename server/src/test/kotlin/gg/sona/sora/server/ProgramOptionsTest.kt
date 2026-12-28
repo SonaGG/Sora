@@ -40,6 +40,13 @@ class ProgramOptionsTest {
     }
 
     @Test
+    fun readsDebugFlags() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-g", "-ea"))
+        assertTrue(options.debuggable)
+        assertTrue(options.checksAssertions)
+    }
+
+    @Test
     fun usesTheDefaultsOfTheStockCompiler() {
         val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
         assertEquals("/main", options.entry)
@@ -47,5 +54,7 @@ class ProgramOptionsTest {
         assertEquals(OptimizationLevel.DEBUG, options.level)
         assertEquals(listOf("-Xbinary=gc=noop"), options.ignored)
         assertTrue(options.usesPlatform)
+        assertFalse(options.debuggable)
+        assertFalse(options.checksAssertions)
     }
 }

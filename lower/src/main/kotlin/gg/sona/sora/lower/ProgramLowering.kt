@@ -7,12 +7,14 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
+import gg.sona.sora.mir.SourceTable
 
 class ProgramLowering(
     private val libraries: List<Library>,
     private val collectsAlways: Boolean = false,
     internal val checksCasts: Boolean = false,
     internal val checksAssertions: Boolean = false,
+    private val tracesSources: Boolean = false,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -146,14 +148,19 @@ class ProgramLowering(
     private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
         val target = module.functions[function]
         val body = MirFunction(target.name, target.returnType, target.parameterTypes, target.flags)
-        val emission = Emission(body, runtime)
+        val emission = emission(body)
         emission.completion = signature.parameters.lastIndex
         FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()
         if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.split(body, function)
     }
 
     private fun lowering(scope: Scope, function: Int, result: Representation) =
-        FunctionLowering(LoweringContext(this, scope, Emission(module.functions[function], runtime)), result)
+        FunctionLowering(LoweringContext(this, scope, emission(module.functions[function])), result)
+
+    private fun emission(target: MirFunction): Emission {
+        if (tracesSources) target.trace(SourceTable())
+        return Emission(target, runtime)
+    }
 
     private fun drain() {
         while (pending.isNotEmpty()) pending.removeFirst()()
