@@ -13,6 +13,9 @@ public:
     void begin();
     void add(Object* object);
     void addReferences(Object* object);
+    void addReferences(const CompressedReference* begin, const CompressedReference* end) {
+        for (auto* slot = begin; slot < end; ++slot) add(decompress<Object>(*slot));
+    }
     void start() { wake(); }
     bool finish();
     void cancel();

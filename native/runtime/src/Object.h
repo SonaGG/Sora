@@ -78,6 +78,7 @@ struct Object {
     CompressedReference* field(uint32_t offset) {
         return reinterpret_cast<CompressedReference*>(reinterpret_cast<uint8_t*>(this) + offset);
     }
+    CompressedReference* elementReferences() { return field(typeInfo()->instanceSize); }
     size_t size() { return size(typeInfo()); }
     size_t size(const TypeInfo* info) {
         size_t bytes = info->instanceSize;
@@ -90,7 +91,7 @@ struct Object {
         auto* info = typeInfo();
         for (uint32_t index = 0; index < info->referenceCount; ++index) visit(*field(info->referenceOffsets()[index]));
         if (!info->elementsAreReferences()) return;
-        auto* elements = field(info->instanceSize);
+        auto* elements = elementReferences();
         for (uint32_t index = 0; index < elementCount(); ++index) visit(elements[index]);
     }
 

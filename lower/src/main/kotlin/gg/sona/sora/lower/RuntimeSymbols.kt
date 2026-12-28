@@ -17,6 +17,10 @@ class RuntimeSymbols(private val module: MirModule) {
             FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.NO_SAFEPOINT.mask,
         ),
     )
+    val rememberElement by lazy {
+        val flags = FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.NO_SAFEPOINT.mask
+        module.add(MirFunction("sora_remember_element", MirType.VOID, listOf(MirType.REF, MirType.REF), flags))
+    }
     val setStress by lazy {
         module.add(MirFunction("sora_set_stress", MirType.VOID, listOf(MirType.I1), FunctionFlag.NO_SAFEPOINT.mask))
     }

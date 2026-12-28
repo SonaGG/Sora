@@ -19,6 +19,7 @@ void Heap::initialize() {
     nursery_.initialize(memory);
     old_.initialize(memory + Nursery::kReservation, kReservation - Nursery::kReservation);
     remembered_.initialize();
+    dirty_.initialize(old_);
     retained_.initialize();
     tracing_.initialize();
     marker_.initialize(old_);
@@ -37,7 +38,7 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
     size_t size = type->instanceSize + static_cast<size_t>(type->elementSize) * elementCount;
     size = (size + kObjectAlignment - 1) & ~(kObjectAlignment - 1);
     if (stress_) collect();
-    auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(allocateYoung(size)) : nullptr;
+    auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(allocateYoung(size)) : allocateLarge(size);
     if (!object) object = allocateOld(size);
     object->setTypeInfo(type);
     if (type->elementSize) object->elementCount() = elementCount;
@@ -46,9 +47,15 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
 
 Object* Heap::allocateOld(size_t size) {
     if (old_.usedBytes() + size > limit()) collect();
-    auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(old_.allocate(size)) : old_.allocateLarge(size);
+    auto* object = reinterpret_cast<Object*>(old_.allocate(size));
     remembered_.add(object);
     return object;
+}
+
+Object* Heap::allocateLarge(size_t size) {
+    size_t young = old_.youngLargeBytes();
+    if ((young && young + ChunkSpace::bytesOfLarge(size) > kYoungLargeLimit) || old_.usedBytes() + size > limit()) collect();
+    return old_.allocateLarge(size);
 }
 
 uint8_t* Heap::allocateYoung(size_t size) {
@@ -95,6 +102,14 @@ void Heap::remember(Object* object) {
     if (object->clearBits(Object::kUnlogged) & Object::kUnlogged) remembered_.add(object);
 }
 
+void Heap::remember(Object* array, const CompressedReference* begin, size_t count) {
+    if (!count) return;
+    auto isSliced = old_.isLarge(array) && dirty_.add(array, begin, begin + count, [this](auto* first, auto* last) {
+        if (sora_marking) marker_.addReferences(first, last);
+    });
+    if (!isSliced) remember(array);
+}
+
 void Heap::collect() {
     Pause pause;
     pause.requestTime = monotonicNanoseconds();
@@ -127,6 +142,9 @@ void Heap::visitRoots() {
     references_.visitStrong([&](Object* object) {
         record.retainedReferences += full_;
         return tracer.forward(object);
+    });
+    dirty_.take([&](Object* array, CompressedReference* begin, CompressedReference* end) {
+        if (!full_) tracer.scan(array, begin, end);
     });
     if (!full_) return visitRemembered();
     record.stackReferences = static_cast<int64_t>(tracer.visitedRoots() - visitedBefore);
@@ -171,6 +189,7 @@ void Heap::releasePins() {
 
 Object* Heap::survivor(Object* object) {
     if (!contains(object)) return object;
+    if (!full_ && old_.isYoungLarge(object)) return object->state & Object::kMarked ? object : nullptr;
     if (sweeping_) return isYoung(object) || old_.isLive(object) ? object : nullptr;
     if (isYoung(object) || (full_ && old_.isCondemned(object))) {
         if (object->isForwarded()) return object->forwardee();

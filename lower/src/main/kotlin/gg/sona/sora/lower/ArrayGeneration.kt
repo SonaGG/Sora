@@ -35,7 +35,7 @@ internal class ArrayGeneration(private val context: LoweringContext, private val
         val element = value(index)
         if (flow.isReachable) {
             val address = builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
-            heap.store(array, address, type.element, element, AliasGroup.elements(type.element.kind))
+            heap.storeElement(array, address, type, element)
             val next = builder.binary(MirOp.ADD, index, builder.const(MirType.I32, 1))
             flow.write(counter, next)
             val exit = flow.split(builder.compare(IntPredicate.SLT, next, size))

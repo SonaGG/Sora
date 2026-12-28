@@ -13,6 +13,7 @@ public:
 
     Object* forward(Object* object);
     [[gnu::noinline]] void scan(Object* object);
+    void scan(Object* array, CompressedReference* begin, CompressedReference* end);
     void run(uint32_t round);
     void abandonChunk();
     size_t visitedRoots() const { return visitedRoots_; }

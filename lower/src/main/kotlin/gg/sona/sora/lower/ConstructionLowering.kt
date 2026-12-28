@@ -79,7 +79,7 @@ internal class ConstructionLowering(
                 position = add(position, heap.arrayLength(value))
             } else {
                 val address = builder.index(builder.offset(array, type.dataOffset), position, type.element.size)
-                heap.store(array, address, type.element, value, AliasGroup.elements(type.element.kind))
+                heap.storeElement(array, address, type, value)
                 position = add(position, builder.const(MirType.I32, 1))
             }
         }
