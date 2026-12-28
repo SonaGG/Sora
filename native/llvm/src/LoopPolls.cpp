@@ -56,17 +56,17 @@ bool LoopPolls::analyze(llvm::Loop& loop) {
     if (!loop.isLoopInvariant(limit)) return false;
     auto* recurrence = llvm::dyn_cast<llvm::SCEVAddRecExpr>(evolution_.getSCEV(next));
     if (!recurrence || recurrence->getLoop() != &loop || !recurrence->isAffine()) return false;
-    auto* step = llvm::dyn_cast<llvm::SCEVConstant>(recurrence->getStepRecurrence(evolution_));
-    if (!step || step->getAPInt().isZero()) return false;
-    auto magnitude = step->getAPInt().abs();
-    if (magnitude.getActiveBits() + 13 >= magnitude.getBitWidth()) return false;
+    auto steps = evolution_.getSignedRange(recurrence->getStepRecurrence(evolution_));
+    bool isIncreasing = steps.getSignedMin().isStrictlyPositive();
+    if (!isIncreasing && !steps.getSignedMax().isNegative()) return false;
+    auto largest = isIncreasing ? steps.getSignedMax() : steps.getSignedMin().abs();
+    if (largest.getActiveBits() + 13 >= largest.getBitWidth()) return false;
     auto* phi = llvm::dyn_cast<llvm::BinaryOperator>(next);
     auto* previous = phi && phi->getOpcode() == llvm::Instruction::Add ? llvm::dyn_cast<llvm::PHINode>(phi->getOperand(0)) : nullptr;
-    auto* amount = phi ? llvm::dyn_cast<llvm::ConstantInt>(phi->getOperand(1)) : nullptr;
-    if (!previous || !amount || previous->getParent() != loop.getHeader()) return false;
-    if (!isOrdered(continues, step->getAPInt().isStrictlyPositive())) return false;
+    if (!previous || previous->getParent() != loop.getHeader() || !loop.isLoopInvariant(phi->getOperand(1))) return false;
+    if (!isOrdered(continues, isIncreasing)) return false;
     counted_.push_back({branch, test, next, limit, previous->getIncomingValueForBlock(preheader), loop.getHeader(), preheader, exit,
-                        step->getAPInt(), continues});
+                        phi->getOperand(1), isIncreasing, continues});
     return true;
 }
 
@@ -78,11 +78,11 @@ void LoopPolls::place() {
 void LoopPolls::divide(const CountedLatch& latch) {
     auto& context = latch.header->getContext();
     auto* type = latch.next->getType();
-    auto* step = llvm::ConstantInt::get(type, latch.step);
-    auto* chunk = llvm::ConstantInt::get(type, latch.step.abs() * kChunk);
     auto* block = latch.branch->getParent();
     llvm::IRBuilder<> before(latch.preheader->getTerminator());
-    auto* first = before.CreateAdd(latch.start, step);
+    auto* magnitude = latch.isIncreasing ? latch.step : before.CreateNeg(latch.step);
+    auto* chunk = before.CreateMul(magnitude, llvm::ConstantInt::get(type, kChunk));
+    auto* first = before.CreateAdd(latch.start, latch.step);
     auto* bound = llvm::PHINode::Create(type, 2, "", latch.header->begin());
     bound->addIncoming(first, latch.preheader);
     auto* check = llvm::BasicBlock::Create(context, "", block->getParent(), block->getNextNode());
@@ -99,9 +99,8 @@ void LoopPolls::divide(const CountedLatch& latch) {
     slow.CreateCondBr(slow.CreateICmp(latch.continues, latch.next, latch.limit), again, latch.exit);
 
     slow.SetInsertPoint(again);
-    bool isIncreasing = latch.step.isStrictlyPositive();
-    auto* distance = isIncreasing ? slow.CreateSub(latch.limit, latch.next) : slow.CreateSub(latch.next, latch.limit);
-    auto* reach = isIncreasing ? slow.CreateAdd(latch.next, chunk) : slow.CreateSub(latch.next, chunk);
+    auto* distance = latch.isIncreasing ? slow.CreateSub(latch.limit, latch.next) : slow.CreateSub(latch.next, latch.limit);
+    auto* reach = latch.isIncreasing ? slow.CreateAdd(latch.next, chunk) : slow.CreateSub(latch.next, chunk);
     auto* following = slow.CreateSelect(slow.CreateICmpUGT(distance, chunk), reach, latch.limit);
     auto* jump = slow.CreateBr(latch.header);
 
