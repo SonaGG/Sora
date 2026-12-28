@@ -85,6 +85,9 @@ class CompilerTest {
     fun values() = checkRecorded("values")
 
     @Test
+    fun inlining() = checkRecorded("inlining")
+
+    @Test
     fun uncaughtFailuresAreReported() {
         checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
         checkFailure("castsNull", "kotlin.NullPointerException")

@@ -52,17 +52,14 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         "lessOrEqual" -> compare(IntPredicate.SLE, FloatPredicate.OLE, arguments)
         "greater" -> compare(IntPredicate.SGT, FloatPredicate.OGT, arguments)
         "greaterOrEqual" -> compare(IntPredicate.SGE, FloatPredicate.OGE, arguments)
-        "ieee754equals" -> compare(IntPredicate.EQ, FloatPredicate.OEQ, arguments)
+        "ieee754equals" -> floatingEquality(arguments)
         "EQEQ" -> equality(arguments, byIdentity = false)
         "EQEQEQ" -> equality(arguments, byIdentity = true)
         else -> throw UnsupportedFeatureException("Built-in $name")
     }
 
     private fun compare(integer: IntPredicate, floating: FloatPredicate, arguments: List<Int>): Int {
-        val representation = function.representation(arguments[0])
-        if (!representation.isPrimitive || representation != function.representation(arguments[1])) {
-            throw UnsupportedFeatureException("Comparison of boxed numbers")
-        }
+        val representation = operandType(arguments)
         val left = function.lower(arguments[0], representation)
         val right = function.lower(arguments[1], representation)
         return when {
@@ -70,6 +67,28 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
             representation.isFloating -> builder.compare(floating, left, right)
             else -> builder.compare(integer, left, right)
         }
+    }
+
+    private fun operandType(arguments: List<Int>): Representation =
+        arguments.firstNotNullOfOrNull { program.types.primitive(context.scope, tree[it, Slot.TYPE]) }
+            ?: throw UnsupportedFeatureException("Comparison of boxed numbers")
+
+    private fun floatingEquality(arguments: List<Int>): Int {
+        if (arguments.all { function.representation(it).isPrimitive }) return compare(IntPredicate.EQ, FloatPredicate.OEQ, arguments)
+        val type = operandType(arguments)
+        val left = function.lower(arguments[0], Representation.REFERENCE)
+        val right = function.lower(arguments[1], Representation.REFERENCE)
+        if (!flow.isReachable) return Flow.NONE
+        val result = flow.join(Representation.BOOLEAN)
+        val isSame = builder.compare(IntPredicate.EQ, left, right)
+        val leftIsNull = builder.compare(IntPredicate.EQ, left, builder.nullRef())
+        val rightIsNull = builder.compare(IntPredicate.EQ, right, builder.nullRef())
+        val anyIsNull = flow.split(builder.binary(MirOp.OR, leftIsNull, rightIsNull))
+        flow.jump(result, isSame)
+        flow.enterFalse(anyIsNull)
+        val values = listOf(left, right).map { function.coerce(it, Representation.REFERENCE, type) }
+        flow.jump(result, builder.compare(FloatPredicate.OEQ, values[0], values[1]))
+        return flow.place(result)
     }
 
     private fun equality(arguments: List<Int>, byIdentity: Boolean): Int {

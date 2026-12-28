@@ -1,0 +1,47 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.klib.ClassKind
+import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.Slot
+
+internal class EntryLowering(context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
+    private val program = context.program
+    private val source = context.source
+    private val builder = context.builder
+    private val locals = function.locals
+
+    fun constructor(declaration: Declaration, signature: Signature, returnsSelf: Boolean) {
+        val owner = checkNotNull(declaration.owner)
+        locals.type = owner
+        val captures = program.capturesOf(declaration)
+        val first = if (returnsSelf) 0 else 1 + captures.size
+        parameters(declaration, signature, first)
+        if (returnsSelf) return
+        locals.enter(owner, builder.parameter(0), Representation.REFERENCE)
+        captures(captures, first = 1)
+        val shape = program.shapes.of(owner)
+        captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), builder.parameter(index + 1)) }
+        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
+        shape.outer?.let { members.store(locals.self, it, builder.parameter(first)) }
+    }
+
+    fun function(declaration: Declaration, signature: Signature) {
+        val captures = program.capturesOf(declaration)
+        captures(captures, first = 0)
+        parameters(declaration, signature, captures.size)
+        if (declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
+            locals.enter(checkNotNull(declaration.owner), builder.parameter(captures.size), signature.parameters[captures.size])
+        }
+        if (declaration.owner == null && !declaration.isLocal) program.storages.of(source).initializer?.let(members::ensure)
+    }
+
+    fun captures(captures: List<Capture>, first: Int) {
+        captures.forEachIndexed { index, capture -> function.bind(capture.symbol, builder.parameter(index + first), capture.representation) }
+    }
+
+    private fun parameters(declaration: Declaration, signature: Signature, first: Int) {
+        declaration.parameters.forEachIndexed { index, parameter ->
+            function.bind(declaration.tree[parameter, Slot.SYMBOL], builder.parameter(index + first), signature.parameters[index + first])
+        }
+    }
+}

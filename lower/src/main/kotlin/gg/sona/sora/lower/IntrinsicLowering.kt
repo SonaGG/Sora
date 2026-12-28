@@ -24,8 +24,8 @@ internal class IntrinsicLowering(context: LoweringContext) {
             "TIMES" -> arithmetic(operand, MirOp.MUL, MirOp.FMUL, left, right)
             "SIGNED_DIV" -> if (operand.isFloating) builder.binary(MirOp.FDIV, left, right) else divide(left, right, isRemainder = false)
             "SIGNED_REM" -> if (operand.isFloating) builder.binary(MirOp.FREM, left, right) else divide(left, right, isRemainder = true)
-            "INC" -> builder.binary(MirOp.ADD, left, builder.const(operand.type, 1))
-            "DEC" -> builder.binary(MirOp.SUB, left, builder.const(operand.type, 1))
+            "INC" -> step(operand, MirOp.ADD, MirOp.FADD, left)
+            "DEC" -> step(operand, MirOp.SUB, MirOp.FSUB, left)
             "UNARY_MINUS" -> if (operand.isFloating) builder.negate(left) else builder.binary(MirOp.SUB, zero(left), left)
             "AND" -> builder.binary(MirOp.AND, left, right)
             "OR" -> builder.binary(MirOp.OR, left, right)
@@ -66,6 +66,15 @@ internal class IntrinsicLowering(context: LoweringContext) {
 
     private fun arithmetic(operand: Representation, integer: MirOp, floating: MirOp, left: Int, right: Int): Int =
         builder.binary(if (operand.isFloating) floating else integer, left, right)
+
+    private fun step(operand: Representation, integer: MirOp, floating: MirOp, value: Int): Int {
+        val one = when (operand.type) {
+            MirType.F32 -> 1f.toRawBits().toLong()
+            MirType.F64 -> 1.0.toRawBits()
+            else -> 1
+        }
+        return arithmetic(operand, integer, floating, value, builder.const(operand.type, one))
+    }
 
     private fun divide(left: Int, right: Int, isRemainder: Boolean): Int {
         val type = builder.type(left)

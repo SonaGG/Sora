@@ -6,6 +6,7 @@ import gg.sona.sora.mir.FunctionFlag
 
 internal class ClosureTable(private val program: ProgramLowering) {
     private val closures = HashMap<Pair<Declaration, Declaration>, ClassInfo>()
+    private val conversions = HashMap<Declaration, ClassInfo>()
     private val instances = HashMap<ClassInfo, Int>()
 
     fun of(scope: Scope, tree: IrTree, node: Int, method: Declaration, type: Declaration, boundCount: Int): ClassInfo {
@@ -15,6 +16,15 @@ internal class ClosureTable(private val program: ProgramLowering) {
 
     fun instance(type: ClassInfo): Int = instances.getOrPut(type) {
         program.statics.instance("closure:${type.name}", type.typeInfo, checkNotNull(type.closure).shape)
+    }
+
+    fun conversion(type: Declaration): ClassInfo = conversions.getOrPut(type) {
+        val method = program.resolver.abstractFunction(type)
+        val signature = program.signature(method)
+        val name = "convert:${type.name}"
+        val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE))
+        val index = program.lowered(name, signature, method.scope, FunctionFlag.MANAGED.mask) { thunks.convert(method, shape.own.single(), signature) }
+        program.classes.closure(name, method, type, Closure(method, index, signature, shape, 0, emptyList(), listOf(method)))
     }
 
     private fun create(function: Declaration, method: Declaration, type: Declaration, boundCount: Int): ClassInfo {

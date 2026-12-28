@@ -36,6 +36,8 @@ internal class TypeMapper(private val resolver: Resolver) {
         return scope.typeArgument(symbol)?.let { className(it.scope, it.type) }
     }
 
+    fun primitive(scope: Scope, type: Int): Representation? = className(scope, type)?.let(primitives::get)
+
     fun isUnboxed(type: Declaration): Boolean = type.classFlags.isValue || type.name in NATIVE_POINTERS
 
     fun ofValueClass(type: Declaration, isNullable: Boolean = false): Representation {

@@ -1,0 +1,45 @@
+found 2
+missing
+String true true
+Int false false
+List false false
+enter block
+leave block
+value
+4
+10
+3
+later 1later 2
+[1, 2]
+HIGH, LOW1
+StringInt
+enter loop 0
+body 0
+leave loop 0
+enter loop 1
+leave loop 1
+enter loop 2
+body 2
+leave loop 2
+enter loop 3
+leave loop 3
+30
+enter outer
+enter inner
+leave inner
+leave outer
+24
+500000500000
+at 1000000
+at 500000
+at 0
+true false
+true false
+false false
+false false
+false true
+converted 4
+10
+{1=1, 2=2}
+[3, 2, 1]
+2.5

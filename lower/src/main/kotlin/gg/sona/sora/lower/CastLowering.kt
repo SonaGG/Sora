@@ -15,6 +15,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
     fun lower(node: Int): Int {
         val operator = TypeOperator.entries[tree[node, Slot.OPERATOR]]
         if (operator in IMPLICIT) return function.lower(tree[node, Slot.VALUE], function.representation(node))
+        if (operator == TypeOperator.SAM_CONVERSION) return function.references.convert(node)
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE
         val type = program.types.erased(context.scope, tree[node, Slot.OPERAND_TYPE])

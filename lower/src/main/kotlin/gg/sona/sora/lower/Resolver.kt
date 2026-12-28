@@ -55,12 +55,26 @@ internal class Resolver(private val libraries: List<Library>) {
         superclasses[type] = supertypes
     }
 
-    fun implementation(type: Declaration, base: Declaration): Declaration? {
+    fun implementation(type: Declaration, base: Declaration): Declaration? = overriding(type, base) ?: matching(type, base)
+
+    private fun matching(type: Declaration, base: Declaration): Declaration? {
+        val owner = base.owner ?: return null
+        if (type.classFlags.kind == ClassKind.INTERFACE || owner !in ancestors(type)) return null
+        val classes = generateSequence(type, ::superclass)
+        val candidates = classes.flatMap { it.functions }.filter { it.simpleName == base.simpleName && it.parameters.size == base.parameters.size }.toList()
+        if (candidates.isEmpty()) return null
+        val arguments = mangler.typeArguments(type)
+        fun signature(function: Declaration) = mangler.substitute(mangler.signature(function), arguments[function.owner].orEmpty())
+        val expected = signature(base)
+        return candidates.firstOrNull { signature(it) == expected }?.takeUnless { it.isAbstract }
+    }
+
+    private fun overriding(type: Declaration, base: Declaration): Declaration? {
         val own = type.functions.firstOrNull { overrides(it, base) }
         if (own != null && !own.isAbstract) return own
         val (interfaces, classes) = supertypes(type).partition { it.classFlags.kind == ClassKind.INTERFACE }
-        classes.firstNotNullOfOrNull { implementation(it, base) }?.let { return it }
-        val defaults = interfaces.mapNotNull { implementation(it, base) }.distinct()
+        classes.firstNotNullOfOrNull { overriding(it, base) }?.let { return it }
+        val defaults = interfaces.mapNotNull { overriding(it, base) }.distinct()
         return defaults.firstOrNull { candidate -> defaults.all { overrides(candidate, it) } }
     }
 
@@ -71,6 +85,11 @@ internal class Resolver(private val libraries: List<Library>) {
 
     fun withDefaults(function: Declaration, isMissing: BooleanArray): Declaration = findDefaults(function, isMissing)
         ?: throw UnsupportedFeatureException("Omitted argument in a call to ${function.name}")
+
+    fun abstractFunction(type: Declaration): Declaration {
+        val candidates = ancestors(type).flatMap { it.functions }.filter(Declaration::isAbstract)
+        return candidates.first { candidate -> candidates.none { it !== candidate && overrides(it, candidate) } && implementation(type, candidate) == null }
+    }
 
     fun overrides(function: Declaration, base: Declaration): Boolean =
         function === base || overridden(function).any { overrides(it, base) }
@@ -118,7 +137,7 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     private fun substitutedMember(owner: Declaration, member: MemberSignature): Declaration? {
-        val named = ancestors(owner).flatMap { it.functions }.filter { it.memberPath == member.member }
+        val named = (ancestors(owner) + classNamed("kotlin", "Any")).flatMap { it.functions }.filter { it.memberPath == member.member }
         val candidates = named.filter { member.parameterCount == null || it.regularParameterCount == member.parameterCount }
         val specific = candidates.filter { candidate -> candidates.none { it !== candidate && overrides(it, candidate) } }
         if (specific.size > 1 && specific.any { !it.isAbstract }) throw UnsupportedFeatureException("Choosing between inherited overloads of ${specific.first().name}")

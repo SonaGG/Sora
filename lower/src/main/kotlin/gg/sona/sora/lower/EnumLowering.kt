@@ -24,26 +24,29 @@ internal class EnumLowering(
     }
 
     fun lowerGenerated(type: Declaration, kind: SyntheticBodyKind) {
+        val name = if (kind == SyntheticBodyKind.ENUM_VALUEOF) builder.parameter(0) else Flow.NONE
+        function.returnValue(lower(type, kind, name))
+    }
+
+    fun lower(type: Declaration, kind: SyntheticBodyKind, name: Int): Int {
         val storage = storage(type)
         storage.initializer?.let(members::ensure)
-        when (kind) {
-            SyntheticBodyKind.ENUM_VALUES ->
-                function.returnValue(builder.call(program.runtime.copyArray, MirType.REF, builder.objectAddress(storage.values)))
-            SyntheticBodyKind.ENUM_ENTRIES -> function.returnValue(builder.objectAddress(storage.entries))
-            SyntheticBodyKind.ENUM_VALUEOF -> find(type, storage)
+        return when (kind) {
+            SyntheticBodyKind.ENUM_VALUES -> builder.call(program.runtime.copyArray, MirType.REF, builder.objectAddress(storage.values))
+            SyntheticBodyKind.ENUM_ENTRIES -> builder.objectAddress(storage.entries)
+            SyntheticBodyKind.ENUM_VALUEOF -> find(type, storage, name)
         }
     }
 
-    private fun find(type: Declaration, storage: EnumStorage) {
-        val name = builder.parameter(0)
+    private fun find(type: Declaration, storage: EnumStorage, name: Int): Int {
         val offset = builder.const(MirType.I32, program.storages.nameOffset(type).toLong())
         val entry = builder.call(program.runtime.findEntry, MirType.REF, builder.objectAddress(storage.values), name, offset)
         val isMissing = flow.split(builder.compare(IntPredicate.EQ, entry, builder.nullRef()))
         val prefix = builder.objectAddress(program.string("Invalid enum value name: "))
-        val message = function.concatenate(prefix, builder.parameter(0))
+        val message = function.concatenate(prefix, name)
         flow.fail(program.throwers.withMessage("IllegalArgumentException"), message)
         flow.enterFalse(isMissing)
-        function.returnValue(entry)
+        return entry
     }
 
     private fun storage(type: Declaration): EnumStorage = program.storages.ofEnum(type)

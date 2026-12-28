@@ -4,6 +4,7 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.klib.SyntheticBodyKind
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirType
 
@@ -28,6 +29,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee)
+        ENUM_OPERATIONS[intrinsic]?.let { return enumOperation(it, node) }
         val arguments = arguments(node, callee) ?: return Flow.NONE
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
@@ -36,6 +38,13 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             else -> direct(callee, arguments.signature, arguments.values)
         }
         return function.coerce(value, arguments.signature.result, function.representation(node))
+    }
+
+    private fun enumOperation(kind: SyntheticBodyKind, node: Int): Int {
+        val argument = tree.element(tree[node, Slot.TYPE_ARGUMENTS], 0)
+        val type = program.types.erased(context.scope, argument).declaration ?: throw UnsupportedFeatureException("Enum operation on a type parameter")
+        val name = if (kind == SyntheticBodyKind.ENUM_VALUEOF) function.lower(tree[node, Slot.ARGUMENTS], REFERENCE) else Flow.NONE
+        return if (flow.isReachable) function.enums.lower(type, kind, name) else Flow.NONE
     }
 
     fun construct(arguments: CallArguments, self: Int) {
@@ -142,6 +151,11 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     }
 
     private companion object {
+        val ENUM_OPERATIONS = mapOf(
+            "ENUM_VALUES" to SyntheticBodyKind.ENUM_VALUES,
+            "ENUM_ENTRIES" to SyntheticBodyKind.ENUM_ENTRIES,
+            "ENUM_VALUE_OF" to SyntheticBodyKind.ENUM_VALUEOF,
+        )
         const val BUILTIN_PACKAGE = "kotlin.internal.ir/"
         val ASSERTION_SWITCHES = setOf("kotlin/isAssertionThrowingErrorEnabled", "kotlin/isAssertionArgumentEvaluationEnabled")
         val REFERENCE = Representation.REFERENCE

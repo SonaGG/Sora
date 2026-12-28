@@ -17,6 +17,19 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         if (flow.isReachable) function.returnValue(function.coerce(value, actual.result, signature.result))
     }
 
+    fun convert(method: Declaration, slot: FieldSlot, signature: Signature) {
+        flow.start()
+        val parameters = signature.parameters.drop(1)
+        val name = if (method.function.isSuspend) "kotlin.coroutines/SuspendFunction" else "kotlin/Function"
+        val invoke = program.dispatch.selector(checkNotNull(program.resolver.functionNamed("$name${parameters.size}.invoke")))
+        val target = heap.loadReference(builder.parameter(0), slot.offset)
+        val arguments = parameters.mapIndexed { index, representation ->
+            function.coerce(builder.parameter(index + 1), representation, Representation.REFERENCE)
+        }
+        val value = calls.invoke(invoke.index, invoke.signature, intArrayOf(target, *arguments.toIntArray()))
+        function.returnValue(function.coerce(value, Representation.REFERENCE, signature.result))
+    }
+
     fun describe() {
         flow.start()
         val getter = program.dispatch.selector(program.known.throwableMessage)

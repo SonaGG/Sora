@@ -11,6 +11,7 @@ internal class ControlLowering(context: LoweringContext, private val function: F
     private val regions = context.regions
     private val attempts = TryLowering(context, function)
     private val iterations = ForLoopLowering(context, function, this)
+    var onReturn: ((Int) -> Boolean)? = null
     private val blocks = HashMap<Int, BlockTarget>()
     private val loops = HashMap<Int, LoopTargets>()
 
@@ -119,6 +120,7 @@ internal class ControlLowering(context: LoweringContext, private val function: F
 
     private fun leave(node: Int): Int {
         val block = blocks[tree[node, Slot.SYMBOL]]
+        if (block == null && regions.depth == 0 && onReturn?.invoke(tree[node, Slot.VALUE]) == true) return Flow.NONE
         if (block == null) {
             val value = function.lowerResult(tree[node, Slot.VALUE])
             regions.unwindTo(0)
@@ -140,6 +142,6 @@ internal class ControlLowering(context: LoweringContext, private val function: F
 
     private fun isExpression(node: Int): Boolean = tree.kind(node) != NodeKind.VARIABLE
 
-    private fun isTrue(node: Int): Boolean =
+    fun isTrue(node: Int): Boolean =
         tree.kind(node) == NodeKind.CONST && tree[node, Slot.CONST_KIND] == ConstKind.BOOLEAN.ordinal && tree[node, Slot.CONST_LOW] != 0
 }

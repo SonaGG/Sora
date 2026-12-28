@@ -4,6 +4,7 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.mir.IntPredicate
 
 internal class ReferenceLowering(
     private val context: LoweringContext,
@@ -51,6 +52,22 @@ internal class ReferenceLowering(
         val instance = heap.allocate(info.typeInfo, info.layout)
         calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance, *arguments.toIntArray()))
         return instance
+    }
+
+    fun convert(node: Int): Int {
+        val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
+        if (!flow.isReachable) return Flow.NONE
+        val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.OPERAND_TYPE]).declaration)
+        val info = program.closures.conversion(type)
+        val result = flow.join(Representation.REFERENCE)
+        val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
+        flow.jump(result, value)
+        flow.enterFalse(isNull)
+        val instance = heap.allocate(info.typeInfo, info.layout)
+        val slot = checkNotNull(info.closure).shape.own.single()
+        heap.initialize(builder.offset(instance, slot.offset), slot.representation, value, slot.aliasGroup)
+        flow.jump(result, instance)
+        return flow.place(result)
     }
 
     fun classReference(node: Int): Int {

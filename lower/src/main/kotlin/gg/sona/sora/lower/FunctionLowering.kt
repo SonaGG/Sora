@@ -1,6 +1,5 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
@@ -23,16 +22,19 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
     val references = ReferenceLowering(context, this, calls)
-    private val enums = EnumLowering(context, this, members)
+    val enums = EnumLowering(context, this, members)
     private val control = ControlLowering(context, this)
+    private val tailCalls = TailCallLowering(context, this, control)
     val thunks = ThunkLowering(context, this, calls)
     val initializers = InitializerLowering(context, this, calls, members)
-    private val locals = LocalTable(context, members)
+    val locals = LocalTable(context, members)
+    private val entry = EntryLowering(context, this, members)
     private var returnsSelf = false
 
     fun lowerBody(function: Declaration, signature: Signature) {
         flow.start()
-        if (function.kind == NodeKind.CONSTRUCTOR) enterConstructor(function, signature) else enterFunction(function, signature)
+        returnsSelf = function.kind == NodeKind.CONSTRUCTOR && program.types.isUnboxed(checkNotNull(function.owner))
+        if (function.kind == NodeKind.CONSTRUCTOR) entry.constructor(function, signature, returnsSelf) else entry.function(function, signature)
         lowerDeclared(function)
     }
 
@@ -63,7 +65,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val first = signature.parameters.size - isMissing.size
         val arguments = IntArray(signature.parameters.size)
         repeat(first) { arguments[it] = builder.parameter(it) }
-        bindCaptures(captures, first - captures.size)
+        entry.captures(captures, first - captures.size)
         val hasReceiver = target.kind != NodeKind.CONSTRUCTOR && target[Slot.DISPATCH_RECEIVER] != IrTree.NONE
         if (hasReceiver) locals.enter(checkNotNull(target.owner), builder.parameter(first), signature.parameters[first])
         var provided = first
@@ -200,50 +202,15 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         }
     }
 
-    private fun enterConstructor(function: Declaration, signature: Signature) {
-        val owner = checkNotNull(function.owner)
-        returnsSelf = program.types.isUnboxed(owner)
-        locals.type = owner
-        val captures = program.capturesOf(function)
-        val first = if (returnsSelf) 0 else 1 + captures.size
-        bindParameters(function, signature, first)
-        if (returnsSelf) return
-        locals.enter(owner, builder.parameter(0), Representation.REFERENCE)
-        bindCaptures(captures, first = 1)
-        val shape = program.shapes.of(owner)
-        captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), builder.parameter(index + 1)) }
-        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
-        shape.outer?.let { members.store(locals.self, it, builder.parameter(first)) }
-    }
-
-    private fun enterFunction(function: Declaration, signature: Signature) {
-        val captures = program.capturesOf(function)
-        bindCaptures(captures, first = 0)
-        bindParameters(function, signature, captures.size)
-        if (function[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
-            locals.enter(checkNotNull(function.owner), builder.parameter(captures.size), signature.parameters[captures.size])
-        }
-        if (function.owner == null && !function.isLocal) program.storages.of(source).initializer?.let(members::ensure)
-    }
-
     private fun lowerDeclared(function: Declaration) {
         val body = source.file.statementBody(function[Slot.BODY], function[Slot.START_OFFSET], IrDecoder(tree))
         if (tree.kind(body) == NodeKind.SYNTHETIC_BODY) {
             enums.lowerGenerated(checkNotNull(function.owner), SyntheticBodyKind.entries[tree[body, Slot.SYNTHETIC_KIND]])
             return
         }
+        if (function.kind == NodeKind.FUNCTION && function.function.isTailrec) return tailCalls.lower(function, body)
         tree.forEachChild(body, Slot.STATEMENTS, ::lowerStatement)
         finish()
-    }
-
-    private fun bindParameters(function: Declaration, signature: Signature, first: Int) {
-        function.parameters.forEachIndexed { index, parameter ->
-            bind(function.tree[parameter, Slot.SYMBOL], builder.parameter(index + first), signature.parameters[index + first])
-        }
-    }
-
-    private fun bindCaptures(captures: List<Capture>, first: Int) {
-        captures.forEachIndexed { index, capture -> bind(capture.symbol, builder.parameter(index + first), capture.representation) }
     }
 
     private fun constant(node: Int): Int = when (ConstKind.entries[tree[node, Slot.CONST_KIND]]) {
