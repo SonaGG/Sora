@@ -1,11 +1,5 @@
 package relocation
 
-class Leaf(val number: Int)
-
-class Branch(val first: Leaf, val second: Leaf, val third: Leaf) {
-    val sum: Int get() = first.number + second.number * 3 + third.number * 7
-}
-
 fun branch(number: Int): Branch = Branch(Leaf(number), Leaf(number + 1), Leaf(number + 2))
 
 fun main() {
