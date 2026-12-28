@@ -1,0 +1,51 @@
+#pragma once
+
+#include <cstdint>
+
+namespace flint {
+
+constexpr uint32_t kMagic = 0x464C4E54;
+constexpr uint32_t kFormatVersion = 1;
+
+enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, Count };
+
+enum class Op : uint8_t {
+    Param, Const, Null, GlobalAddress, FunctionAddress,
+    Add, Sub, Mul, SDiv, UDiv, SRem, URem, And, Or, Xor, Shl, AShr, LShr,
+    FAdd, FSub, FMul, FDiv, FRem, FNeg,
+    ICmp, FCmp,
+    Trunc, ZExt, SExt, SIToFP, FPToSI, FPExt, FPTrunc, BitCast,
+    Offset, Index, Load, Store, Decode, Encode, Select, Phi,
+    Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
+};
+
+enum FunctionFlag : uint32_t {
+    kExported = 1u << 0,
+    kManaged = 1u << 1,
+    kNoSafepoint = 1u << 2,
+    kCold = 1u << 3,
+    kNoInline = 1u << 4,
+    kAlwaysInline = 1u << 5,
+    kNoReturn = 1u << 6,
+    kPure = 1u << 7,
+};
+
+enum MemoryFlag : uint32_t {
+    kVolatile = 1u << 0,
+    kInvariant = 1u << 1,
+    kNonNull = 1u << 2,
+};
+
+enum GlobalFlag : uint32_t {
+    kConstantData = 1u << 0,
+    kExportedData = 1u << 1,
+};
+
+enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
+
+constexpr unsigned kManagedAddressSpace = 1;
+constexpr char kDecodeName[] = "flint.decode";
+constexpr char kEncodeName[] = "flint.encode";
+constexpr char kGcName[] = "flint";
+
+}

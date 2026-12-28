@@ -1,0 +1,40 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "FunctionRecord.h"
+#include "llvm/IR/Module.h"
+
+namespace flint {
+
+class ModuleBuilder {
+public:
+    ModuleBuilder(llvm::LLVMContext& context, Reader& reader);
+
+    std::unique_ptr<llvm::Module> build(const llvm::Triple& triple, const llvm::DataLayout& layout);
+
+    llvm::Type* type(Type type) const { return types_[static_cast<size_t>(type)]; }
+    llvm::Function* function(uint32_t index) const { return functions_[index]; }
+    llvm::GlobalVariable* global(uint32_t index) const { return globals_[index]; }
+    llvm::Function* decode() const { return decode_; }
+    llvm::Function* encode() const { return encode_; }
+
+private:
+    void declareIntrinsics();
+    void readGlobals(uint32_t count);
+    void declare(const FunctionRecord& record);
+    llvm::Function* declareConversion(const char* name, llvm::Type* result, llvm::Type* argument);
+
+    llvm::LLVMContext& context_;
+    Reader& reader_;
+    std::unique_ptr<llvm::Module> module_;
+    llvm::Type* types_[static_cast<size_t>(Type::Count)];
+    std::vector<FunctionRecord> records_;
+    std::vector<llvm::Function*> functions_;
+    std::vector<llvm::GlobalVariable*> globals_;
+    llvm::Function* decode_ = nullptr;
+    llvm::Function* encode_ = nullptr;
+};
+
+}

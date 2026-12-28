@@ -1,0 +1,69 @@
+#include "Pipeline.h"
+
+#include "Conversions.h"
+#include "SafepointVerifier.h"
+#include "llvm/IR/Verifier.h"
+#include "llvm/Passes/PassBuilder.h"
+#include "llvm/Support/raw_ostream.h"
+#include "llvm/Transforms/InstCombine/InstCombine.h"
+#include "llvm/Transforms/Scalar/EarlyCSE.h"
+#include "llvm/Transforms/Scalar/RewriteStatepointsForGC.h"
+
+namespace flint {
+
+namespace {
+
+llvm::OptimizationLevel levelOf(unsigned level) {
+    switch (level) {
+        case 0: return llvm::OptimizationLevel::O0;
+        case 1: return llvm::OptimizationLevel::O1;
+        case 3: return llvm::OptimizationLevel::O3;
+        case 4: return llvm::OptimizationLevel::Os;
+        default: return llvm::OptimizationLevel::O2;
+    }
+}
+
+std::string verify(llvm::Module& module) {
+    std::string message;
+    llvm::raw_string_ostream stream(message);
+    llvm::verifyModule(module, &stream);
+    return message;
+}
+
+}
+
+std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
+    if (auto message = verify(module); !message.empty()) return message;
+    llvm::LoopAnalysisManager loops;
+    llvm::FunctionAnalysisManager functions;
+    llvm::CGSCCAnalysisManager components;
+    llvm::ModuleAnalysisManager modules;
+    llvm::PipelineTuningOptions tuning;
+    tuning.MergeFunctions = level != 0;
+    llvm::PassBuilder builder(&machine, tuning);
+    builder.registerModuleAnalyses(modules);
+    builder.registerCGSCCAnalyses(components);
+    builder.registerFunctionAnalyses(functions);
+    builder.registerLoopAnalyses(loops);
+    builder.crossRegisterProxies(loops, functions, components, modules);
+
+    auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
+                             : builder.buildPerModuleDefaultPipeline(levelOf(level));
+    passes.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
+    passes.run(module, modules);
+    if (auto message = verifySafepoints(module); !message.empty()) return message;
+
+    llvm::ModulePassManager lowering;
+    lowering.addPass(llvm::RewriteStatepointsForGC());
+    lowering.addPass(ConversionLoweringPass(compressedShift));
+    if (level != 0) {
+        llvm::FunctionPassManager cleanup;
+        cleanup.addPass(llvm::EarlyCSEPass(true));
+        cleanup.addPass(llvm::InstCombinePass());
+        lowering.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
+    }
+    lowering.run(module, modules);
+    return verify(module);
+}
+
+}

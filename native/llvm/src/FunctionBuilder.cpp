@@ -1,0 +1,173 @@
+#include "FunctionBuilder.h"
+
+#include "llvm/IR/Intrinsics.h"
+
+namespace flint {
+
+namespace {
+
+constexpr llvm::CmpInst::Predicate kIntPredicates[] = {
+    llvm::CmpInst::ICMP_EQ,  llvm::CmpInst::ICMP_NE,  llvm::CmpInst::ICMP_SLT, llvm::CmpInst::ICMP_SLE, llvm::CmpInst::ICMP_SGT,
+    llvm::CmpInst::ICMP_SGE, llvm::CmpInst::ICMP_ULT, llvm::CmpInst::ICMP_ULE, llvm::CmpInst::ICMP_UGT, llvm::CmpInst::ICMP_UGE,
+};
+
+constexpr llvm::CmpInst::Predicate kFloatPredicates[] = {
+    llvm::CmpInst::FCMP_OEQ, llvm::CmpInst::FCMP_UNE, llvm::CmpInst::FCMP_OLT,
+    llvm::CmpInst::FCMP_OLE, llvm::CmpInst::FCMP_OGT, llvm::CmpInst::FCMP_OGE,
+};
+
+}
+
+FunctionBuilder::FunctionBuilder(ModuleBuilder& module, const FunctionRecord& record, llvm::Function& function)
+    : module_(module), record_(record), function_(function), builder_(function.getContext()), values_(record.heads.size()) {}
+
+void FunctionBuilder::build() {
+    for (size_t block = 0; block < record_.blockStarts.size(); ++block) {
+        blocks_.push_back(llvm::BasicBlock::Create(function_.getContext(), "", &function_));
+    }
+    for (uint32_t index = 0; index < record_.parameterTypes.size(); ++index) values_[index] = function_.getArg(index);
+    for (uint32_t block = 0; block < blocks_.size(); ++block) {
+        builder_.SetInsertPoint(blocks_[block]);
+        for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) values_[index] = emit(index);
+    }
+    connectPhis();
+}
+
+llvm::Value* FunctionBuilder::emit(uint32_t index) {
+    switch (record_.op(index)) {
+        case Op::Param: return function_.getArg(record_.first[index]);
+        case Op::Const: return emitConstant(index);
+        case Op::Null: return llvm::Constant::getNullValue(typeOf(index));
+        case Op::GlobalAddress: return module_.global(record_.first[index]);
+        case Op::FunctionAddress: return module_.function(record_.first[index]);
+        case Op::FNeg: return builder_.CreateFNeg(first(index));
+        case Op::ICmp: return builder_.CreateICmp(kIntPredicates[record_.detail(index)], first(index), second(index));
+        case Op::FCmp: return builder_.CreateFCmp(kFloatPredicates[record_.detail(index)], first(index), second(index));
+        case Op::Offset:
+            return builder_.CreateInBoundsPtrAdd(first(index), builder_.getInt64(static_cast<int32_t>(record_.second[index])));
+        case Op::Index: {
+            auto* element = llvm::ArrayType::get(builder_.getInt8Ty(), record_.third[index]);
+            return builder_.CreateInBoundsGEP(element, first(index), extendIndex(second(index)));
+        }
+        case Op::Load: return emitLoad(index);
+        case Op::Store: return emitStore(index);
+        case Op::Decode: return builder_.CreateCall(module_.decode(), first(index));
+        case Op::Encode: return builder_.CreateCall(module_.encode(), first(index));
+        case Op::Select: return builder_.CreateSelect(first(index), second(index), third(index));
+        case Op::Phi: phis_.push_back(index); return builder_.CreatePHI(typeOf(index), record_.second[index]);
+        case Op::Call:
+        case Op::CallIndirect: return emitCall(index);
+        case Op::Br: return builder_.CreateBr(blocks_[record_.first[index]]);
+        case Op::CondBr:
+            return builder_.CreateCondBr(first(index), blocks_[record_.second[index]], blocks_[record_.third[index]]);
+        case Op::Switch: return emitSwitch(index);
+        case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
+        case Op::Unreachable: return builder_.CreateUnreachable();
+        default: return record_.op(index) < Op::FNeg ? emitBinary(index) : emitConversion(index);
+    }
+}
+
+llvm::Value* FunctionBuilder::emitBinary(uint32_t index) {
+    auto* left = first(index);
+    auto* right = second(index);
+    switch (record_.op(index)) {
+        case Op::Add: return builder_.CreateAdd(left, right);
+        case Op::Sub: return builder_.CreateSub(left, right);
+        case Op::Mul: return builder_.CreateMul(left, right);
+        case Op::SDiv: return builder_.CreateSDiv(left, right);
+        case Op::UDiv: return builder_.CreateUDiv(left, right);
+        case Op::SRem: return builder_.CreateSRem(left, right);
+        case Op::URem: return builder_.CreateURem(left, right);
+        case Op::And: return builder_.CreateAnd(left, right);
+        case Op::Or: return builder_.CreateOr(left, right);
+        case Op::Xor: return builder_.CreateXor(left, right);
+        case Op::Shl: return builder_.CreateShl(left, right);
+        case Op::AShr: return builder_.CreateAShr(left, right);
+        case Op::LShr: return builder_.CreateLShr(left, right);
+        case Op::FAdd: return builder_.CreateFAdd(left, right);
+        case Op::FSub: return builder_.CreateFSub(left, right);
+        case Op::FMul: return builder_.CreateFMul(left, right);
+        case Op::FDiv: return builder_.CreateFDiv(left, right);
+        default: return builder_.CreateFRem(left, right);
+    }
+}
+
+llvm::Value* FunctionBuilder::emitConversion(uint32_t index) {
+    auto* value = first(index);
+    auto* target = typeOf(index);
+    switch (record_.op(index)) {
+        case Op::Trunc: return builder_.CreateTrunc(value, target);
+        case Op::ZExt: return builder_.CreateZExt(value, target);
+        case Op::SExt: return builder_.CreateSExt(value, target);
+        case Op::SIToFP: return builder_.CreateSIToFP(value, target);
+        case Op::FPToSI: return builder_.CreateIntrinsic(llvm::Intrinsic::fptosi_sat, {target, value->getType()}, {value});
+        case Op::FPExt: return builder_.CreateFPExt(value, target);
+        case Op::FPTrunc: return builder_.CreateFPTrunc(value, target);
+        default: return builder_.CreateBitCast(value, target);
+    }
+}
+
+llvm::Value* FunctionBuilder::emitConstant(uint32_t index) {
+    uint64_t bits = record_.first[index] | static_cast<uint64_t>(record_.second[index]) << 32;
+    auto* type = typeOf(index);
+    if (type->isDoubleTy()) return llvm::ConstantFP::get(type, llvm::APFloat(llvm::APFloat::IEEEdouble(), llvm::APInt(64, bits)));
+    if (type->isFloatTy()) {
+        return llvm::ConstantFP::get(type, llvm::APFloat(llvm::APFloat::IEEEsingle(), llvm::APInt(32, bits & UINT32_MAX)));
+    }
+    return llvm::ConstantInt::get(type, llvm::APInt(64, bits).trunc(type->getIntegerBitWidth()));
+}
+
+llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
+    uint32_t flags = record_.detail(index);
+    auto* load = builder_.CreateAlignedLoad(typeOf(index), first(index), llvm::Align(record_.second[index]), flags & kVolatile);
+    auto* empty = llvm::MDNode::get(function_.getContext(), {});
+    if (flags & kVolatile) load->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
+    if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
+    if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);
+    return load;
+}
+
+llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
+    bool isVolatile = record_.detail(index) & kVolatile;
+    auto* store = builder_.CreateAlignedStore(second(index), first(index), llvm::Align(record_.third[index]), isVolatile);
+    if (isVolatile) store->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
+    return store;
+}
+
+llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
+    llvm::SmallVector<llvm::Value*, 8> arguments;
+    for (uint32_t operand : record_.extra.slice(record_.second[index], record_.third[index])) arguments.push_back(values_[operand]);
+    if (record_.op(index) == Op::Call) return builder_.CreateCall(module_.function(record_.first[index]), arguments);
+    llvm::SmallVector<llvm::Type*, 8> types;
+    for (auto* argument : arguments) types.push_back(argument->getType());
+    return builder_.CreateCall(llvm::FunctionType::get(typeOf(index), types, false), first(index), arguments);
+}
+
+llvm::Value* FunctionBuilder::emitSwitch(uint32_t index) {
+    uint32_t start = record_.second[index];
+    uint32_t count = record_.third[index];
+    auto* value = first(index);
+    auto* type = llvm::cast<llvm::IntegerType>(value->getType());
+    auto* result = builder_.CreateSwitch(value, blocks_[record_.extra[start]], count);
+    for (uint32_t item = 0; item < count; ++item) {
+        auto* key = llvm::ConstantInt::getSigned(type, static_cast<int32_t>(record_.extra[start + 1 + item * 2]));
+        result->addCase(key, blocks_[record_.extra[start + 2 + item * 2]]);
+    }
+    return result;
+}
+
+llvm::Value* FunctionBuilder::extendIndex(llvm::Value* index) {
+    return index->getType()->isIntegerTy(64) ? index : builder_.CreateSExt(index, builder_.getInt64Ty());
+}
+
+void FunctionBuilder::connectPhis() {
+    for (uint32_t index : phis_) {
+        auto* phi = llvm::cast<llvm::PHINode>(values_[index]);
+        uint32_t start = record_.first[index];
+        for (uint32_t item = 0; item < record_.second[index]; ++item) {
+            phi->addIncoming(values_[record_.extra[start + item * 2 + 1]], blocks_[record_.extra[start + item * 2]]);
+        }
+    }
+}
+
+}

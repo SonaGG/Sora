@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.28)
+project(flint_llvm CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+
+list(APPEND CMAKE_PREFIX_PATH "${FLINT_LLVM_HOME}/lib/cmake/llvm")
+find_package(LLVM REQUIRED CONFIG)
+llvm_map_components_to_libnames(FLINT_LLVM_LIBS core passes bitwriter bitreader x86codegen x86asmparser aarch64codegen aarch64asmparser)
+
+file(GLOB FLINT_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+add_library(flint_llvm SHARED ${FLINT_SOURCES})
+target_include_directories(flint_llvm PRIVATE include)
+target_include_directories(flint_llvm SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
+target_compile_definitions(flint_llvm PRIVATE ${LLVM_DEFINITIONS} FLINT_BUILD _HAS_EXCEPTIONS=0)
+target_link_libraries(flint_llvm PRIVATE ${FLINT_LLVM_LIBS})
+set_target_properties(flint_llvm PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${FLINT_OUTPUT}" LIBRARY_OUTPUT_DIRECTORY "${FLINT_OUTPUT}")
+if(MSVC)
+    target_compile_options(flint_llvm PRIVATE /W4 /WX /GR- /external:W0 /Zc:preprocessor /wd4127 /wd4244 /wd4267 /wd4702)
+    target_link_options(flint_llvm PRIVATE /OPT:REF /OPT:ICF)
+endif()

@@ -1,0 +1,62 @@
+#include "Target.h"
+
+#include <mutex>
+#include <unordered_map>
+
+#include "llvm/MC/TargetRegistry.h"
+#include "llvm/Support/CommandLine.h"
+#include "llvm/Support/TargetSelect.h"
+
+namespace flint {
+
+namespace {
+
+llvm::CodeGenOptLevel codegenLevel(uint32_t level) {
+    if (level == 0) return llvm::CodeGenOptLevel::None;
+    return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
+}
+
+std::string cacheKey(const FlintOptions& options) {
+    std::string key = options.triple;
+    key.append("|").append(options.cpu).append("|").append(options.features);
+    return key.append("|").append(std::to_string(options.optimizationLevel));
+}
+
+}
+
+void initializeTargets() {
+    static std::once_flag initialized;
+    std::call_once(initialized, [] {
+        LLVMInitializeX86TargetInfo();
+        LLVMInitializeX86Target();
+        LLVMInitializeX86TargetMC();
+        LLVMInitializeX86AsmPrinter();
+        LLVMInitializeX86AsmParser();
+        LLVMInitializeAArch64TargetInfo();
+        LLVMInitializeAArch64Target();
+        LLVMInitializeAArch64TargetMC();
+        LLVMInitializeAArch64AsmPrinter();
+        LLVMInitializeAArch64AsmParser();
+        const char* arguments[] = {"flint", "-max-registers-for-gc-values=16", "-fixup-allow-gcptr-in-csr"};
+        llvm::cl::ParseCommandLineOptions(3, arguments);
+    });
+}
+
+llvm::TargetMachine* targetMachine(const FlintOptions& options, std::string& error) {
+    thread_local std::unordered_map<std::string, std::unique_ptr<llvm::TargetMachine>> machines;
+    auto& machine = machines[cacheKey(options)];
+    if (!machine) {
+        llvm::Triple triple(options.triple);
+        auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
+        if (!target) return nullptr;
+        llvm::TargetOptions settings;
+        settings.FunctionSections = true;
+        settings.DataSections = true;
+        settings.UniqueSectionNames = false;
+        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, llvm::Reloc::PIC_,
+                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel)));
+    }
+    return machine.get();
+}
+
+}
