@@ -95,8 +95,7 @@ llvm::Value* ReferenceWidening::widen(llvm::Value* value) {
     if (call && encode_ && call->getCalledFunction() == encode_) return wide = call->getArgOperand(0);
     if (llvm::isa<llvm::PoisonValue>(value)) return wide = llvm::PoisonValue::get(type);
     if (llvm::isa<llvm::UndefValue>(value)) return wide = llvm::UndefValue::get(type);
-    auto* constant = llvm::dyn_cast<llvm::ConstantInt>(value);
-    if (constant && constant->isZero()) return wide = llvm::ConstantPointerNull::get(type);
+    if (llvm::isa<llvm::ConstantPointerNull>(value)) return wide = llvm::ConstantPointerNull::get(type);
     return wide = llvm::CallInst::Create(decode_, value, "", insertionPointAfter(value, function_));
 }
 

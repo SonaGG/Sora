@@ -35,6 +35,7 @@ ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool de
     types_[static_cast<size_t>(Type::F64)] = llvm::Type::getDoubleTy(context);
     types_[static_cast<size_t>(Type::Ref)] = llvm::PointerType::get(context, kManagedAddressSpace);
     types_[static_cast<size_t>(Type::Ptr)] = llvm::PointerType::get(context, 0);
+    types_[static_cast<size_t>(Type::Narrow)] = llvm::PointerType::get(context, kNarrowAddressSpace);
     auto* integer = type(Type::I64);
     auto* floating = type(Type::F64);
     types_[static_cast<size_t>(Type::I64I64)] = llvm::StructType::get(integer, integer);
@@ -47,7 +48,7 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
     if (reader_.word() != kMagic || reader_.word() != kFormatVersion) return nullptr;
     module_ = std::make_unique<llvm::Module>(reader_.string(), context_);
     module_->setTargetTriple(triple);
-    module_->setDataLayout(layout.getStringRepresentation() + "-ni:1");
+    module_->setDataLayout(layout.getStringRepresentation() + "-ni:1:270");
     std::vector<llvm::StringRef> symbols(reader_.word());
     for (auto& symbol : symbols) symbol = reader_.string();
     if (!symbols.empty() && !reader_.failed()) debug_ = std::make_unique<DebugBuilder>(*module_, std::move(symbols), debuggable_);
@@ -77,8 +78,8 @@ std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, c
 }
 
 void ModuleBuilder::declareIntrinsics() {
-    decode_ = declareConversion(kDecodeName, type(Type::Ref), type(Type::I32));
-    encode_ = declareConversion(kEncodeName, type(Type::I32), type(Type::Ref));
+    decode_ = declareConversion(kDecodeName, type(Type::Ref), type(Type::Narrow));
+    encode_ = declareConversion(kEncodeName, type(Type::Narrow), type(Type::Ref));
 }
 
 llvm::Function* ModuleBuilder::declareConversion(const char* name, llvm::Type* result, llvm::Type* argument) {

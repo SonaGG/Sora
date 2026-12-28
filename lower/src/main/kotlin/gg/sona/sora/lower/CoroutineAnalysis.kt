@@ -101,7 +101,8 @@ internal class CoroutineAnalysis(val body: MirFunction, private val completion: 
         MirType.F64 -> Representation.DOUBLE
         MirType.REF -> Representation.REFERENCE
         MirType.PTR -> Representation.POINTER
-        MirType.VOID, MirType.I64_I64, MirType.I64_F64, MirType.F64_I64, MirType.F64_F64 -> error("$type is not kept across suspensions")
+        MirType.VOID, MirType.I64_I64, MirType.I64_F64, MirType.F64_I64, MirType.F64_F64, MirType.NARROW ->
+            error("$type is not kept across suspensions")
     }
 
     private companion object {

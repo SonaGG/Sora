@@ -85,7 +85,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
 
     fun load(address: Int, representation: Representation, aliasGroup: Int, isVolatile: Boolean = false): Int {
         val flags = AliasGroup.mask(aliasGroup) or volatility(isVolatile)
-        if (representation.isReference) return builder.decode(builder.load(MirType.I32, address, COMPRESSED_SIZE, flags))
+        if (representation.isReference) return builder.decode(builder.load(MirType.NARROW, address, COMPRESSED_SIZE, flags))
         val type = if (isVolatile && representation.type == MirType.I1) MirType.I8 else representation.type
         val value = builder.load(type, address, representation.size, flags)
         return if (type == representation.type) value else builder.convert(MirOp.TRUNC, value, MirType.I1)

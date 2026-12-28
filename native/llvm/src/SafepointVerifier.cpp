@@ -23,7 +23,7 @@ void collectSources(llvm::Function& function, llvm::Function* decode, Values& na
         auto* value = narrow[index];
         if (!forwards(value)) continue;
         for (auto& operand : llvm::cast<llvm::User>(value)->operands()) {
-            if (operand->getType()->isIntegerTy(32) && !llvm::isa<llvm::Constant>(operand)) narrow.insert(operand);
+            if (operand->getType() == value->getType() && !llvm::isa<llvm::Constant>(operand)) narrow.insert(operand);
         }
     }
 }

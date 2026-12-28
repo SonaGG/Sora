@@ -51,7 +51,7 @@ class MirBuilder(private val function: MirFunction) {
 
     fun decode(compressed: Int): Int = function.append(MirOp.DECODE, MirType.REF, 0, compressed, 0, 0)
 
-    fun encode(reference: Int): Int = function.append(MirOp.ENCODE, MirType.I32, 0, reference, 0, 0)
+    fun encode(reference: Int): Int = function.append(MirOp.ENCODE, MirType.NARROW, 0, reference, 0, 0)
 
     fun select(condition: Int, whenTrue: Int, whenFalse: Int): Int =
         function.append(MirOp.SELECT, function.type(whenTrue), 0, condition, whenTrue, whenFalse)
