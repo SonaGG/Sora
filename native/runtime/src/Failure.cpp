@@ -4,7 +4,7 @@
 
 extern "C" {
 
-[[noreturn]] void sora_throw(sora::String* name, sora::String* message) {
+[[noreturn]] void sora_fail(sora::String* name, sora::String* message) {
     {
         sora::OutputBuffer output(sora::writeError);
         output.append("Uncaught Kotlin exception: ");

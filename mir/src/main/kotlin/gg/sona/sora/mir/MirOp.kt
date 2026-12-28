@@ -53,4 +53,6 @@ enum class MirOp {
     THREAD,
     ADDRESS_BITS,
     TO_POINTER,
+    INVOKE,
+    INVOKE_INDIRECT,
 }

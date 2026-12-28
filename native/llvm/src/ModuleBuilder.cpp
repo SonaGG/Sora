@@ -70,6 +70,15 @@ llvm::GlobalVariable* ModuleBuilder::thread() {
     return thread_;
 }
 
+llvm::Function* ModuleBuilder::personality() {
+    if (!personality_) {
+        auto* signature = llvm::FunctionType::get(type(Type::I32), true);
+        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "__gxx_personality_v0";
+        personality_ = llvm::Function::Create(signature, llvm::GlobalValue::ExternalLinkage, name, *module_);
+    }
+    return personality_;
+}
+
 llvm::Type* ModuleBuilder::globalType(const GlobalRecord& record) {
     if (record.relocations.empty()) return llvm::ArrayType::get(type(Type::I8), record.bytes.size());
     llvm::SmallVector<llvm::Type*> fields;

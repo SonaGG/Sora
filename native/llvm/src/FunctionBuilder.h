@@ -21,8 +21,10 @@ private:
     llvm::Value* emitLoad(uint32_t index);
     llvm::Value* emitStore(uint32_t index);
     llvm::Value* emitCall(uint32_t index);
+    llvm::Value* emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments);
     llvm::Value* emitSwitch(uint32_t index);
     llvm::Value* extendIndex(llvm::Value* index);
+    llvm::BasicBlock* predecessor(uint32_t block, llvm::BasicBlock* target) const;
     void connectPhis();
 
     llvm::Value* first(uint32_t index) const { return values_[record_.first[index]]; }
@@ -36,7 +38,9 @@ private:
     llvm::IRBuilder<> builder_;
     std::vector<llvm::Value*> values_;
     std::vector<llvm::BasicBlock*> blocks_;
+    std::vector<llvm::BasicBlock*> landings_;
     std::vector<uint32_t> phis_;
+    uint32_t current_ = 0;
 };
 
 }

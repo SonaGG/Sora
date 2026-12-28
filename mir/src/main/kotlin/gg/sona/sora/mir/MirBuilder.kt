@@ -66,6 +66,16 @@ class MirBuilder(private val function: MirFunction) {
     fun callIndirect(target: Int, returnType: MirType, vararg arguments: Int): Int =
         function.append(MirOp.CALL_INDIRECT, returnType, 0, target, addAll(arguments), arguments.size)
 
+    fun invoke(callee: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.INVOKE, returnType, 0, callee, addWithTargets(arguments), arguments.size)
+
+    fun invokeIndirect(target: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.INVOKE_INDIRECT, returnType, 0, target, addWithTargets(arguments), arguments.size)
+
+    fun retargetInvoke(invoke: Int, isUnwind: Boolean, target: Int) {
+        function.extra[function.second[invoke] + function.third[invoke] + if (isUnwind) 1 else 0] = target
+    }
+
     fun branch(target: Int): Int = function.append(MirOp.BR, MirType.VOID, 0, target, 0, 0)
 
     fun branch(condition: Int, whenTrue: Int, whenFalse: Int): Int =
@@ -109,6 +119,12 @@ class MirBuilder(private val function: MirFunction) {
     fun ret(value: Int): Int = function.append(MirOp.RET, MirType.VOID, 0, value, 0, 0)
 
     fun unreachable(): Int = function.append(MirOp.UNREACHABLE, MirType.VOID, 0, 0, 0, 0)
+
+    private fun addWithTargets(arguments: IntArray): Int {
+        val start = addAll(arguments)
+        repeat(2) { function.extra.add(0) }
+        return start
+    }
 
     private fun addAll(values: IntArray): Int {
         val start = function.extra.size

@@ -21,6 +21,7 @@ public:
     llvm::Function* decode() const { return decode_; }
     llvm::Function* encode() const { return encode_; }
     llvm::GlobalVariable* thread();
+    llvm::Function* personality();
 
 private:
     void declareIntrinsics();
@@ -40,6 +41,7 @@ private:
     llvm::Function* decode_ = nullptr;
     llvm::Function* encode_ = nullptr;
     llvm::GlobalVariable* thread_ = nullptr;
+    llvm::Function* personality_ = nullptr;
 };
 
 }

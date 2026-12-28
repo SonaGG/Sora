@@ -37,6 +37,8 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         return result
     }
 
+    fun exception(): Int = builder.load(MirType.REF, builder.offset(builder.thread(), EXCEPTION_OFFSET), POINTER_SIZE)
+
     fun loadReference(holder: Int, offset: Int): Int =
         builder.decode(builder.load(MirType.I32, builder.offset(holder, offset), COMPRESSED_SIZE))
 
@@ -60,6 +62,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         const val POINTER_SIZE = 8
         const val COMPRESSED_SIZE = 4
         const val LIMIT_OFFSET = 8
+        const val EXCEPTION_OFFSET = 24
         const val STATE_OFFSET = 4
         const val UNLOGGED = 2L
     }

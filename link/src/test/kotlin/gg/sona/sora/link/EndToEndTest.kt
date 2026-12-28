@@ -55,6 +55,17 @@ class EndToEndTest {
     }
 
     @Test
+    fun exceptionsReachTheirHandler() {
+        for (level in OptimizationLevel.entries) {
+            for (stress in listOf(false, true)) {
+                val (sum, time) = run(ThrowProgram(iterations = 2000, depth = 10, stress).build(), "throw", level)
+                assertEquals(2000L * 1999, sum, "$level")
+                if (level == OptimizationLevel.RELEASE && !stress) println("throw through 10 frames: ${time / 2000} ns")
+            }
+        }
+    }
+
+    @Test
     fun treesMatchTheReferenceChecksum() {
         val output = run(TreesProgram(iterations = 20).build(), "trees", OptimizationLevel.RELEASE)
         val times = output.dropLast(1).chunked(2).map { (time, checksum) ->

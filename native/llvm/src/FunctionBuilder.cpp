@@ -25,8 +25,10 @@ void FunctionBuilder::build() {
     for (size_t block = 0; block < record_.blockStarts.size(); ++block) {
         blocks_.push_back(llvm::BasicBlock::Create(function_.getContext(), "", &function_));
     }
+    landings_.resize(blocks_.size());
     for (uint32_t index = 0; index < record_.parameterTypes.size(); ++index) values_[index] = function_.getArg(index);
     for (uint32_t block = 0; block < blocks_.size(); ++block) {
+        current_ = block;
         builder_.SetInsertPoint(blocks_[block]);
         for (uint32_t index = record_.blockStarts[block]; index < record_.blockEnd(block); ++index) values_[index] = emit(index);
     }
@@ -56,7 +58,9 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Select: return builder_.CreateSelect(first(index), second(index), third(index));
         case Op::Phi: phis_.push_back(index); return builder_.CreatePHI(typeOf(index), record_.second[index]);
         case Op::Call:
-        case Op::CallIndirect: return emitCall(index);
+        case Op::CallIndirect:
+        case Op::Invoke:
+        case Op::InvokeIndirect: return emitCall(index);
         case Op::Br: return builder_.CreateBr(blocks_[record_.first[index]]);
         case Op::CondBr:
             return builder_.CreateCondBr(first(index), blocks_[record_.second[index]], blocks_[record_.third[index]]);
@@ -141,10 +145,31 @@ llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
 llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
     llvm::SmallVector<llvm::Value*, 8> arguments;
     for (uint32_t operand : record_.extra.slice(record_.second[index], record_.third[index])) arguments.push_back(values_[operand]);
-    if (record_.op(index) == Op::Call) return builder_.CreateCall(module_.function(record_.first[index]), arguments);
-    llvm::SmallVector<llvm::Type*, 8> types;
-    for (auto* argument : arguments) types.push_back(argument->getType());
-    return builder_.CreateCall(llvm::FunctionType::get(typeOf(index), types, false), first(index), arguments);
+    auto op = record_.op(index);
+    llvm::FunctionCallee callee;
+    if (op == Op::Call || op == Op::Invoke) {
+        callee = module_.function(record_.first[index]);
+    } else {
+        llvm::SmallVector<llvm::Type*, 8> types;
+        for (auto* argument : arguments) types.push_back(argument->getType());
+        callee = {llvm::FunctionType::get(typeOf(index), types, false), first(index)};
+    }
+    if (op == Op::Call || op == Op::CallIndirect) return builder_.CreateCall(callee, arguments);
+    return emitInvoke(index, callee, arguments);
+}
+
+llvm::Value* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {
+    uint32_t targets = record_.second[index] + record_.third[index];
+    auto* origin = builder_.GetInsertBlock();
+    auto* landing = llvm::BasicBlock::Create(function_.getContext(), "", &function_);
+    auto* result = builder_.CreateInvoke(callee, blocks_[record_.extra[targets]], landing, arguments);
+    builder_.SetInsertPoint(landing);
+    builder_.CreateLandingPad(llvm::Type::getTokenTy(function_.getContext()), 0)->setCleanup(true);
+    builder_.CreateBr(blocks_[record_.extra[targets + 1]]);
+    builder_.SetInsertPoint(origin);
+    if (!function_.hasPersonalityFn()) function_.setPersonalityFn(module_.personality());
+    landings_[current_] = landing;
+    return result;
 }
 
 llvm::Value* FunctionBuilder::emitSwitch(uint32_t index) {
@@ -164,12 +189,17 @@ llvm::Value* FunctionBuilder::extendIndex(llvm::Value* index) {
     return index->getType()->isIntegerTy(64) ? index : builder_.CreateSExt(index, builder_.getInt64Ty());
 }
 
+llvm::BasicBlock* FunctionBuilder::predecessor(uint32_t block, llvm::BasicBlock* target) const {
+    auto* landing = landings_[block];
+    return landing && landing->getSingleSuccessor() == target ? landing : blocks_[block];
+}
+
 void FunctionBuilder::connectPhis() {
     for (uint32_t index : phis_) {
         auto* phi = llvm::cast<llvm::PHINode>(values_[index]);
         uint32_t start = record_.first[index];
         for (uint32_t item = 0; item < record_.second[index]; ++item) {
-            phi->addIncoming(values_[record_.extra[start + item * 2 + 1]], blocks_[record_.extra[start + item * 2]]);
+            phi->addIncoming(values_[record_.extra[start + item * 2 + 1]], predecessor(record_.extra[start + item * 2], phi->getParent()));
         }
     }
 }
