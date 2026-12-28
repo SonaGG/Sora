@@ -16,6 +16,7 @@ internal class Throwers(private val program: ProgramLowering) {
         throwers.getOrPut("$exception(message)") { create("throw:$exception", exception, takesMessage = true, 0) }
 
     fun export(symbol: String) {
+        require(symbol.startsWith(SYMBOL_PREFIX)) { "Unknown runtime requirement $symbol" }
         val name = symbol.removePrefix(SYMBOL_PREFIX).split('_').joinToString("") { it.replaceFirstChar(Char::uppercase) }
         if (symbol !in throwers) throwers[symbol] = create(symbol, name, takesMessage = false, FunctionFlag.EXPORTED.mask)
     }
