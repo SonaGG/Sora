@@ -100,6 +100,9 @@ class CompilerTest {
     fun barriers() = checkRecorded("barriers")
 
     @Test
+    fun recursion() = checkRecorded("recursion")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

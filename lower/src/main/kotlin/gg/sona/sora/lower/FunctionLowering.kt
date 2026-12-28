@@ -23,7 +23,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val references = ReferenceLowering(context, this, calls)
     val enums = EnumLowering(context, this, members)
     private val control = ControlLowering(context, this)
-    private val tailCalls = TailCallLowering(context, this, control)
+    private val tailCalls = TailCallLowering(context, this, calls, control)
     val thunks = ThunkLowering(context, this, calls)
     val initializers = InitializerLowering(context, this, calls, members)
     val locals = LocalTable(context, members)
@@ -68,8 +68,10 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val arguments = IntArray(signature.parameters.size)
         repeat(first) { arguments[it] = builder.parameter(it) }
         entry.captures(captures, first - captures.size)
-        val hasReceiver = target.kind != NodeKind.CONSTRUCTOR && target[Slot.DISPATCH_RECEIVER] != IrTree.NONE
-        if (hasReceiver) locals.enter(checkNotNull(target.owner), builder.parameter(first), signature.parameters[first])
+        if (target[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
+            val owner = if (target.kind == NodeKind.CONSTRUCTOR) target.owner?.owner else target.owner
+            locals.enter(checkNotNull(owner), builder.parameter(first), signature.parameters[first])
+        }
         var provided = first
         target.parameters.forEachIndexed { index, parameter ->
             val representation = signature.parameters[index + first]

@@ -150,7 +150,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         return invoke(program.function(callee), signature, arguments)
     }
 
-    private fun omittedVararg(callee: Declaration, parameter: Int): ArrayType? {
+    fun omittedVararg(callee: Declaration, parameter: Int): ArrayType? {
         val isPlainVararg = callee.tree[parameter, Slot.VARARG_ELEMENT_TYPE] != IrTree.NONE && callee.tree[parameter, Slot.INITIALIZER] == IrTree.NONE
         return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.scope, callee.tree[parameter, Slot.TYPE])) else null
     }
