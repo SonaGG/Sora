@@ -11,7 +11,7 @@ import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class TreesProgram(private val iterations: Long) {
+class TreesProgram(private val iterations: Long) {
     private val module = MirModule("trees")
     private val runtime = RuntimeSymbols(module)
     private val layout = ObjectLayout("Tree", 16, listOf(8, 12))

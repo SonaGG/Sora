@@ -4,7 +4,7 @@ import statistics
 import sys
 
 PROGRAMS = ["sieve", "nbody", "matmul", "trees", "shapes"]
-TOOLS = ["c2", "cpp", "rust", "native"]
+TOOLS = ["c2", "cpp", "rust", "native", "sora"]
 
 
 def samples(directory, program, tool):
@@ -28,6 +28,9 @@ def main():
     for program in PROGRAMS:
         cells, checksums = [], set()
         for tool in TOOLS:
+            if not (directory / f"{program}.{tool}.samples").exists():
+                cells.append("not yet")
+                continue
             values, seen = samples(directory, program, tool)
             checksums |= seen
             cells.append("{:.2f} ({:.2f}-{:.2f})".format(*interval(values)))

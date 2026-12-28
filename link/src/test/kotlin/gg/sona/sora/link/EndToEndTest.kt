@@ -45,6 +45,16 @@ class EndToEndTest {
     }
 
     @Test
+    fun oldObjectsKeepYoungReferencesAlive() {
+        for (level in OptimizationLevel.entries) {
+            val (sum, young, full) = run(BarrierProgram(iterations = 500).build(), "barrier", level)
+            assertEquals(500L * 499, sum, "$level")
+            assertEquals(1502, young, "$level")
+            assertEquals(375, full, "$level")
+        }
+    }
+
+    @Test
     fun treesMatchTheReferenceChecksum() {
         val output = run(TreesProgram(iterations = 20).build(), "trees", OptimizationLevel.RELEASE)
         val times = output.dropLast(1).chunked(2).map { (time, checksum) ->

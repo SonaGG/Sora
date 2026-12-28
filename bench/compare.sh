@@ -17,6 +17,8 @@ results="$(mktemp -d "$out/run-XXXXXX")"
 rustc -C opt-level=3 -C target-cpu=x86-64-v2 -C codegen-units=1 -o "$out/rust.exe" "$root/bench/programs/rust/main.rs"
 (cd "$out" && "$konan/bin/kotlinc-native" "$root/bench/programs/src/main/kotlin" -opt -nowarn -e gg.sona.sora.programs.main -o native)
 
+"$root/gradlew" -p "$root" :bench:buildTrees "-Piterations=$iterations" --console=plain -q
+
 for round in $(seq "$rounds"); do
     for program in sieve nbody matmul trees shapes; do
         "$java" -Xmx2g -jar "$root/bench/programs/build/libs/programs.jar" "$program" $((iterations * 3)) \
@@ -25,5 +27,6 @@ for round in $(seq "$rounds"); do
             "$out/$tool.exe" "$program" "$iterations" | tail -n 4 >> "$results/$program.$tool.samples"
         done
     done
+    "$out/sora.exe" | head -n $((iterations * 2)) | tr -d '\r' | paste -d " " - - | tail -n 4 >> "$results/trees.sora.samples"
 done
 python "$root/bench/report.py" "$results"
