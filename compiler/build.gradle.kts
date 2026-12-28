@@ -1,3 +1,4 @@
+import gg.sona.sora.gradle.TestInteropTask
 import gg.sona.sora.gradle.TestProgramsTask
 
 plugins {
@@ -21,8 +22,16 @@ dependencies {
 val konan = providers.systemProperty("user.home").map { "$it/.konan" }
 val kotlinNative = konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21" }
 
+val testInterop = tasks.register<TestInteropTask>("testInterop") {
+    sources.set(layout.projectDirectory.dir("src/test/interop"))
+    kotlinNativeHome.set(kotlinNative)
+    dependencies.set(konan.map { "$it/dependencies" })
+    outputDirectory.set(layout.buildDirectory.dir("test-interop"))
+}
+
 val testPrograms = tasks.register<TestProgramsTask>("testPrograms") {
     sources.from(fileTree("src/test/programs"))
+    libraries.from(testInterop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
     kotlinNativeHome.set(kotlinNative)
     outputDirectory.set(layout.buildDirectory.dir("test-programs"))
 }
@@ -52,13 +61,15 @@ tasks.named<JavaExec>("run") {
 
 tasks.test {
     val programs = testPrograms.flatMap { it.outputDirectory }
+    val interop = testInterop.flatMap { it.outputDirectory }
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
     val platform = kotlinNative.map { "$it/klib/platform/mingw_x64" }
-    inputs.files(driverPath, runtimePath, programs)
+    inputs.files(driverPath, runtimePath, programs, interop)
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
         listOf(
             "-Dsora.test.programs=${programs.get().asFile}/programs.klib",
+            "-Dsora.test.interop=${interop.get().asFile}/shapes.klib",
             "-Dsora.test.stdlib=${standardLibrary.get()}",
             "-Dsora.test.platform=${platform.get()}",
         )

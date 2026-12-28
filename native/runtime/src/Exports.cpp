@@ -2,6 +2,20 @@
 #include "Platform.h"
 #include "StaticObjects.h"
 
+namespace {
+
+using Constructor = void (*)();
+
+extern "C" const Constructor __CTOR_LIST__[];
+
+void constructForeignObjects() {
+    auto* last = __CTOR_LIST__ + 1;
+    while (*last) ++last;
+    while (--last > __CTOR_LIST__) (*last)();
+}
+
+}
+
 extern "C" {
 
 void sora_main();
@@ -32,6 +46,7 @@ void sora_print_long(int64_t value) {
 [[noreturn]] void sora_start() {
     sora::compressStaticReferences();
     sora::heap.initialize();
+    constructForeignObjects();
     sora_main();
     sora::exitProcess(0);
 }

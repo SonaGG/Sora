@@ -14,11 +14,12 @@ internal class ForeignFrame(context: LoweringContext) {
     private var scope = Flow.NONE
 
     fun open(usesStack: Boolean, usesScope: Boolean) {
-        if (usesScope) scope = createScope()
-        if (usesStack) mark = builder.call(program.runtime.foreignMark, MirType.PTR)
+        scope = if (usesScope) createScope() else Flow.NONE
+        mark = if (usesStack) builder.call(program.runtime.foreignMark, MirType.PTR) else Flow.NONE
     }
 
     fun close() {
+        if (!flow.isReachable) return
         if (mark != Flow.NONE) builder.call(program.runtime.foreignRelease, MirType.VOID, mark)
         if (scope != Flow.NONE) flow.call(program.function(clear), MirType.VOID, scope)
     }

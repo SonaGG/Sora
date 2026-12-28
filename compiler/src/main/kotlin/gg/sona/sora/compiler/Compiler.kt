@@ -34,7 +34,7 @@ class Compiler(
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
             val artifact = codegen.compile(module, CompileOptions(Target.WINDOWS_X64, level), foreign.flatMap { it.stubs(TARGET) })
-            linker.link(listOf(artifact), output, foreign.flatMap(Library::linkerOptions))
+            linker.link(listOf(artifact), output, foreign.flatMap { it.included(TARGET) }, foreign.flatMap(Library::linkerOptions))
         } finally {
             opened.forEach(Klib::close)
         }

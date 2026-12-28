@@ -16,8 +16,6 @@ internal object ForeignValues {
     fun stored(representation: Representation): Representation =
         if (representation.kind == ValueKind.BOOLEAN) Representation.BYTE else representation
 
-    fun stored(signature: Signature) = Signature(signature.parameters.map(::stored), stored(signature.result))
-
     fun export(builder: MirBuilder, value: Int, representation: Representation): Int =
         if (representation.kind == ValueKind.BOOLEAN) builder.convert(MirOp.ZEXT, value, MirType.I8) else value
 

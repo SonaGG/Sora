@@ -10,6 +10,7 @@ internal class ForeignLowering(private val context: LoweringContext, private val
     private val tree = context.tree
     private val builder = context.builder
     private val flow = context.flow
+    private val conversions = ForeignConversions(context, function)
 
     fun lower(name: String, node: Int): Int? {
         LAYOUT_PROPERTIES[name]?.let { return layoutProperty(it, node) }
@@ -49,16 +50,16 @@ internal class ForeignLowering(private val context: LoweringContext, private val
     private fun invokePointer(node: Int): Int {
         val nodes = context.children(node, Slot.ARGUMENTS)
         val pointer = function.lower(nodes[0], function.representation(nodes[0]))
-        val arguments = IntArray(nodes.size - 1)
-        for (index in arguments.indices) {
-            val representation = ForeignValues.checked(program.types.representation(context.scope, typeArgument(node, index)))
-            val value = function.lower(nodes[index + 1], representation)
+        val types = program.foreignTypes
+        val arguments = List(nodes.size - 1) { index ->
+            val type = types.of(context.scope, typeArgument(node, index))
+            val value = function.lower(nodes[index + 1], type.managed)
             if (!flow.isReachable) return Flow.NONE
-            arguments[index] = ForeignValues.export(builder, value, representation)
+            ForeignArgument(type, value, type.managed)
         }
-        val result = ForeignValues.checked(program.types.representation(context.scope, typeArgument(node, arguments.size)))
-        val value = flow.callIndirect(pointer, ForeignValues.stored(result).type, *arguments)
-        return function.coerce(ForeignValues.import(builder, value, result), result, function.representation(node))
+        val result = types.of(context.scope, typeArgument(node, arguments.size))
+        val value = conversions.call(arguments, result) { type, values -> flow.callIndirect(pointer, type, *values) }
+        return function.coerce(value, result.managed, function.representation(node))
     }
 
     private fun callback(node: Int): Int {

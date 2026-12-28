@@ -18,6 +18,12 @@ class Library(private val klib: Klib, val ir: IrComponent? = klib.ir) {
     fun stubs(target: String): List<MemorySegment> =
         klib.targets.filter { it.name == target }.flatMap { it.native }.filter { it.name.endsWith(".bc") }.map { it.content }
 
+    fun included(target: String): List<MemorySegment> =
+        klib.targets.filter { it.name == target }.flatMap { it.included }.map {
+            if (it.name.endsWith(".bc")) throw UnsupportedFeatureException("Included bitcode ${it.name} in $name")
+            it.content
+        }
+
     internal fun source(file: IrFile): SourceFile = sources.getOrPut(file) { SourceFile(this, file) }
 
     internal fun load(topLevel: Fingerprint): Boolean {

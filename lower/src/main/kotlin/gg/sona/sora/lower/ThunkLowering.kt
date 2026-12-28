@@ -2,7 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.MirType
 
-internal class ThunkLowering(context: LoweringContext, private val function: FunctionLowering, private val calls: CallLowering) {
+internal class ThunkLowering(private val context: LoweringContext, private val function: FunctionLowering, private val calls: CallLowering) {
     private val program = context.program
     private val builder = context.builder
     private val heap = context.heap
@@ -53,14 +53,12 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         if (onFailure != null) reportFailure(onFailure)
     }
 
-    fun callback(target: Declaration, signature: Signature) {
+    fun callback(target: Declaration, signature: Signature, types: ForeignSignature) {
         flow.start()
         val onFailure = flow.join()
         flow.handler = onFailure
-        val arguments = IntArray(signature.parameters.size) { ForeignValues.import(builder, builder.parameter(it), signature.parameters[it]) }
-        val value = calls.invoke(program.function(target), signature, arguments)
+        ForeignConversions(context, function).callback(target, signature, types)
         flow.handler = null
-        if (flow.isReachable) function.returnValue(ForeignValues.export(builder, value, signature.result))
         reportFailure(onFailure)
     }
 

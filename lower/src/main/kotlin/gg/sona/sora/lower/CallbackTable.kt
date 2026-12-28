@@ -6,10 +6,9 @@ internal class CallbackTable(private val program: ProgramLowering) {
     private val callbacks = HashMap<Declaration, Int>()
 
     fun of(target: Declaration): Int = callbacks.getOrPut(target) {
-        val signature = program.signature(target)
-        (signature.parameters + signature.result).forEach(ForeignValues::checked)
+        val types = program.foreignTypes.of(target)
         val name = "callback:${callbacks.size}:${target.name}"
-        program.lowered(name, ForeignValues.stored(signature), target.scope, FLAGS) { thunks.callback(target, signature) }
+        program.lowered(name, types.carried, target.scope, FLAGS) { thunks.callback(target, program.signature(target), types) }
     }
 
     private companion object {

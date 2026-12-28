@@ -152,7 +152,7 @@ class SignatureHasher {
     private fun mixIdentity(hasHash: Boolean, hash: Long, flags: Int) {
         state.byte(if (hasHash) HASHED else UNHASHED)
         state.long(hash)
-        state.long(flags.toLong())
+        state.long((flags and INTEROP_FLAG.inv()).toLong())
     }
 
     private fun mixName(file: IrFile, block: Int, limit: Int = Int.MAX_VALUE) {
@@ -207,5 +207,6 @@ class SignatureHasher {
         const val SEPARATOR = '/'.code
         const val DOT = '.'.code
         const val INHERITED_FLAGS = 0b0101
+        const val INTEROP_FLAG = 0b0100
     }
 }

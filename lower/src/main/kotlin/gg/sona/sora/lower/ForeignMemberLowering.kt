@@ -4,10 +4,10 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class ForeignMemberLowering(private val context: LoweringContext, private val function: FunctionLowering) {
+internal class ForeignMemberLowering(context: LoweringContext, private val function: FunctionLowering) {
     private val program = context.program
     private val builder = context.builder
-    private val flow = context.flow
+    private val conversions = ForeignConversions(context, function)
 
     fun lower(accessor: Declaration, member: ForeignMember, arguments: IntArray): Int {
         val base = arguments[0]
@@ -38,8 +38,7 @@ internal class ForeignMemberLowering(private val context: LoweringContext, priva
 
     private fun export(value: Int, type: ForeignType): Int {
         if (type.kind != ForeignKind.ENUMERATION) return ForeignValues.export(builder, value, type.representation)
-        val getter = program.foreignTypes.value(checkNotNull(type.declaration))
-        return flow.call(program.function(getter), type.representation.type, value)
+        return conversions.enumerationValue(type, value)
     }
 
     private fun readBits(base: Int, member: ForeignMember, type: ForeignType): Int {

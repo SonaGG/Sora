@@ -21,7 +21,7 @@ class CompilerTest {
     lateinit var directory: Path
 
     private val compiler = Compiler.fromSystemProperties()
-    private val klibs = listOf("sora.test.programs", "sora.test.stdlib").map { Path.of(System.getProperty(it)) } +
+    private val klibs = listOf("sora.test.programs", "sora.test.interop", "sora.test.stdlib").map { Path.of(System.getProperty(it)) } +
         Path.of(System.getProperty("sora.test.platform")).listDirectoryEntries()
 
     @Test
@@ -110,6 +110,9 @@ class CompilerTest {
 
     @Test
     fun posix() = checkRecorded("posix")
+
+    @Test
+    fun interop() = checkRecorded("interop")
 
     @Test
     fun windows() = checkRecorded("windows")

@@ -25,6 +25,10 @@ abstract class TestProgramsTask @Inject constructor(
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val libraries: ConfigurableFileCollection
+
     @get:Input
     abstract val kotlinNativeHome: Property<String>
 
@@ -41,6 +45,7 @@ abstract class TestProgramsTask @Inject constructor(
             args("-cp", "${kotlinNativeHome.get()}/konan/lib/kotlin-native-compiler-embeddable.jar")
             args("org.jetbrains.kotlin.cli.utilities.MainKt", "konanc")
             args(sources.files.map { it.path }.sorted())
+            libraries.files.forEach { args("-l", it.path) }
             args("-p", "library", "-nowarn", "-o", output.resolve("programs").path)
         }
     }

@@ -15,6 +15,15 @@ internal class ForeignTypeTable(private val program: ProgramLowering) {
         }
     }
 
+    fun of(function: Declaration): ForeignSignature {
+        val parameters = function.parameters.map { of(function.scope, function.tree[it, Slot.TYPE]) }
+        val signature = ForeignSignature(parameters, of(function.scope, function[Slot.TYPE]))
+        if ((parameters + signature.result).any { it.kind == ForeignKind.REFERENCE }) {
+            throw UnsupportedFeatureException("Kotlin object in a C function type")
+        }
+        return signature
+    }
+
     fun ofParameter(function: Declaration, parameter: Int): ForeignType = when {
         Annotations.has(function, parameter, TEXT) -> ForeignType(ForeignKind.TEXT, Representation.POINTER)
         Annotations.has(function, parameter, WIDE_TEXT) -> ForeignType(ForeignKind.WIDE_TEXT, Representation.POINTER)

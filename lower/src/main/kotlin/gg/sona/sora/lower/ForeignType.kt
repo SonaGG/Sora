@@ -8,14 +8,21 @@ internal class ForeignType(
     val declaration: Declaration? = null,
     val layout: ForeignLayout? = null,
 ) {
+    val managed: Representation get() = if (kind == ForeignKind.VALUE) representation else Representation.REFERENCE
+
     val isIndirect: Boolean get() = layout != null && layout.size !in REGISTER_SIZES
 
-    val stored: MirType
+    val carrier: Representation
         get() = when {
-            layout == null -> ForeignValues.stored(representation).type
-            isIndirect -> MirType.PTR
-            else -> register(layout.size)
+            layout == null -> ForeignValues.stored(representation)
+            isIndirect -> Representation.POINTER
+            layout.size == 1L -> Representation.BYTE
+            layout.size == 2L -> Representation.SHORT
+            layout.size == 4L -> Representation.INT
+            else -> Representation.LONG
         }
+
+    val stored: MirType get() = carrier.type
 
     companion object {
         private val REGISTER_SIZES = setOf(1L, 2L, 4L, 8L)
