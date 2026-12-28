@@ -1,10 +1,17 @@
 #include "Heap.h"
 #include "Platform.h"
 #include "StaticObjects.h"
+#include "World.h"
 
 extern "C" {
 
 void sora_main();
+
+sora::Object* sora_allocate(sora::TypeInfo* type, uint32_t elementCount) { return sora::heap.allocate(type, elementCount); }
+
+void sora_poll() { sora::world.poll(); }
+
+void sora_return() { sora::world.enter(); }
 
 void sora_set_stress(bool enabled) { sora::heap.setStress(enabled); }
 
@@ -30,6 +37,7 @@ void sora_print_long(int64_t value) {
 [[noreturn]] void sora_start() {
     sora::compressStaticReferences();
     sora::heap.initialize();
+    sora::world.attach();
     sora::constructForeignObjects();
     sora_main();
     sora::exitProcess(0);

@@ -5,6 +5,7 @@
 #include "StackWalker.h"
 #include "StaticObjects.h"
 #include "Thread.h"
+#include "World.h"
 
 namespace sora {
 
@@ -13,70 +14,28 @@ Heap heap;
 void Heap::initialize() {
     if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
     auto* memory = static_cast<uint8_t*>(reserveLow(kReservation, kAddressLimit));
-    if (!memory || !commit(memory, kNurserySize)) fail("cannot reserve the heap");
-    nursery_ = memory;
-    old_.initialize(memory + kNurserySize, kReservation - kNurserySize);
+    if (!memory || !commit(memory, Nursery::kSize)) fail("cannot reserve the heap");
+    base_ = memory;
+    nursery_.initialize(memory);
+    old_.initialize(memory + Nursery::kSize, kReservation - Nursery::kSize);
     remembered_.initialize();
     retained_.initialize();
     pending_.initialize();
     pins_.initialize();
-    holes_.initialize();
     references_.initialize();
     fullThreshold_ = kMinimumFullThreshold;
-    resetNursery();
 }
 
 void Heap::setStress(bool enabled) {
     stress_ = enabled;
-    if (enabled) sora_thread.limit = sora_thread.top;
-}
-
-void Heap::resetNursery() {
-    if (stress_) poisonRegion();
-    selectRegion(nursery_);
-}
-
-void Heap::selectRegion(uint8_t* start) {
-    region_ = start;
-    for (auto isMoved = true; isMoved;) {
-        isMoved = false;
-        regionEnd_ = nursery_ + kNurserySize;
-        for (size_t index = 0; index < holes_.size(); ++index) {
-            auto hole = holes_[index];
-            if (hole.begin < region_) continue;
-            if (hole.begin == region_) {
-                region_ = hole.end;
-                isMoved = true;
-            } else if (hole.begin < regionEnd_) {
-                regionEnd_ = hole.begin;
-            }
-        }
-    }
-    cursor_ = region_;
-    sora_thread.top = sora_thread.limit = region_;
-}
-
-bool Heap::skipHole() {
-    if (regionEnd_ == nursery_ + kNurserySize) return false;
-    selectRegion(regionEnd_);
-    return true;
-}
-
-void Heap::poisonRegion() {
-    auto* end = cursor_;
-    selectRegion(nursery_);
-    while (region_ < end) {
-        auto* limit = regionEnd_ < end ? regionEnd_ : end;
-        __builtin_memset(region_, kPoison, static_cast<size_t>(limit - region_));
-        if (!skipHole()) return;
-    }
+    if (enabled) sora_thread.limit = sora_thread.bufferEnd = sora_thread.top;
 }
 
 Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
     size_t size = type->instanceSize + static_cast<size_t>(type->elementSize) * elementCount;
     size = (size + kObjectAlignment - 1) & ~(kObjectAlignment - 1);
     if (stress_) collect();
-    auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(allocateYoung(size, false)) : nullptr;
+    auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(allocateYoung(size)) : nullptr;
     if (!object) object = allocateOld(size);
     object->setTypeInfo(type);
     if (type->elementSize) object->elementCount() = elementCount;
@@ -85,81 +44,90 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
 
 Object* Heap::allocateOld(size_t size) {
     if (old_.usedBytes() + size > fullThreshold_) collect();
+    oldMutex_.lock();
     auto* object = size < kLargeObjectSize ? reinterpret_cast<Object*>(old_.allocate(size)) : old_.allocateLarge(size);
-    object->state = Object::kUnlogged;
-    remember(object);
+    oldMutex_.unlock();
+    remembered_.add(object);
     return object;
 }
 
-uint8_t* Heap::allocateYoung(size_t size, bool isFresh) {
+uint8_t* Heap::allocateYoung(size_t size) {
     auto& thread = sora_thread;
-    if (size > static_cast<size_t>(cursor_ - thread.top)) {
-        size_t missing = size - static_cast<size_t>(cursor_ - thread.top);
-        size_t growth = missing > kLocalBufferSize ? missing : kLocalBufferSize;
-        if (growth > static_cast<size_t>(regionEnd_ - cursor_)) growth = missing;
-        if (growth > static_cast<size_t>(regionEnd_ - cursor_)) {
-            if (skipHole()) return allocateYoung(size, isFresh);
-            if (isFresh) return nullptr;
-            collect();
-            return allocateYoung(size, true);
-        }
-        __builtin_memset(cursor_, 0, growth);
-        cursor_ += growth;
+    for (int attempt = 0; size > static_cast<size_t>(thread.bufferEnd - thread.top);) {
+        if (__atomic_load_n(&sora_stop_requested, __ATOMIC_RELAXED)) world.poll();
+        else if (nursery_.refill(size)) break;
+        else if (++attempt == kAttempts) return nullptr;
+        else collect();
     }
     auto* result = thread.top;
     thread.top += size;
-    thread.limit = stress_ ? thread.top : cursor_;
+    if (stress_) thread.bufferEnd = thread.top;
+    thread.limit = thread.bufferEnd;
     return result;
 }
 
 Object* Heap::pin(Object* object) {
     if (!contains(object)) return object;
+    pinMutex_.lock();
     if (isYoung(object) && !(object->state & Object::kPinned)) {
         if (pinnedNurseryBytes_ + object->size() > kPinnedNurseryLimit) {
+            pinMutex_.unlock();
             RootScope scope(&object, 1);
             collect();
-        } else {
-            pinnedNurseryBytes_ += object->size();
+            return pin(object);
         }
+        pinnedNurseryBytes_ += object->size();
     }
     pins_.add(object);
+    pinMutex_.unlock();
     return object;
 }
 
 void Heap::unpin(Object* object) {
     if (!contains(object)) return;
+    MutexGuard guard(pinMutex_);
     pins_.remove(object);
     if (isYoung(object) && !(object->state & Object::kPinned)) pinnedNurseryBytes_ -= object->size();
 }
 
 void Heap::remember(Object* object) {
-    object->state &= ~Object::kUnlogged;
-    remembered_.push(object);
+    if (object->clearBits(Object::kUnlogged) & Object::kUnlogged) remembered_.add(object);
 }
 
 void Heap::collect() {
+    if (!world.stop()) return;
+    collectStopped();
+    world.resume();
+}
+
+void Heap::visitRoots() {
+    world.visitThreads([this](Thread& thread) {
+        walkStack(stackMaps_, thread, visitRoot, this);
+        for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
+    });
+}
+
+void Heap::collectStopped() {
     full_ = old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 4 == 3);
     if (full_) {
         pins_.visit([this](Object* object) { old_.retain(object); });
         old_.beginFullCollection();
     }
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
-    walkStack(stackMaps_, visitRoot, this);
-    for (auto* scope = sora_thread.roots; scope; scope = scope->previous) scope->visit(visitRoot, this);
+    visitRoots();
     references_.visitStrong([this](Object* object) { return forward(object); });
     if (full_) {
         scanStatics();
     } else {
-        for (size_t index = 0; index < remembered_.size(); ++index) scan(remembered_[index]);
+        remembered_.visit([this](Object* object) { scan(object); });
     }
     trace();
     references_.updateWeak([this](Object* object) { return survivor(object); });
     releasePins();
     remembered_.clear();
-    auto remembered = remembered_;
-    remembered_ = retained_;
-    retained_ = remembered;
-    resetNursery();
+    world.visitThreads([](Thread& thread) { thread.resetBuffers(); });
+    while (auto* object = retained_.pop()) remembered_.add(object);
+    nursery_.clear(stress_);
     ++youngCollections_;
     if (!full_) return;
     old_.finishFullCollection();
@@ -178,13 +146,14 @@ void Heap::scanStatics() {
 uint32_t Heap::identityHash(Object* object) {
     if (!object) return 0;
     if (!contains(object)) return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(object) >> kReferenceShift) * 0x9E3779B1u;
-    uint32_t hash = object->state >> Object::kHashShift;
-    while (!hash) {
-        hashSeed_ += 0x9E3779B9u;
-        hash = ((hashSeed_ ^ hashSeed_ >> 15) * 0x85EBCA6Bu) >> Object::kHashShift;
-        object->state |= hash << Object::kHashShift;
+    uint32_t state = __atomic_load_n(&object->state, __ATOMIC_RELAXED);
+    while (!(state >> Object::kHashShift)) {
+        auto seed = __atomic_add_fetch(&hashSeed_, 0x9E3779B9u, __ATOMIC_RELAXED);
+        auto hash = (seed ^ seed >> 15) * 0x85EBCA6Bu >> Object::kHashShift;
+        auto hashed = state | hash << Object::kHashShift;
+        if (__atomic_compare_exchange_n(&object->state, &state, hashed, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) state = hashed;
     }
-    return hash;
+    return state >> Object::kHashShift;
 }
 
 void Heap::visitRoot(void* context, uintptr_t* slot) {
@@ -201,7 +170,7 @@ void Heap::trace() {
 
 void Heap::releasePins() {
     pinnedNurseryBytes_ = 0;
-    holes_.clear();
+    nursery_.clearHoles();
     pins_.retain([this](Object* object) {
         if (!isYoung(object)) return true;
         if (!(object->state & Object::kMarked)) return false;
@@ -209,7 +178,7 @@ void Heap::releasePins() {
         auto size = object->size();
         pinnedNurseryBytes_ += size;
         auto* begin = reinterpret_cast<uint8_t*>(object);
-        holes_.push({begin, begin + size});
+        nursery_.addHole(begin, begin + size);
         return true;
     });
 }

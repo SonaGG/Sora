@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Mutex.h"
 #include "ReservedList.h"
 
 namespace sora {
@@ -34,6 +35,7 @@ public:
     }
 
 private:
+    Mutex mutex_;
     ReservedList<ReferenceSlot> slots_;
     ReferenceSlot* free_;
 };

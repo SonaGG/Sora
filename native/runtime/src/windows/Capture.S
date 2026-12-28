@@ -1,10 +1,10 @@
 .intel_syntax noprefix
 .text
 
-.globl sora_allocate
+.globl sora_capture
 .p2align 4
-.seh_proc sora_allocate
-sora_allocate:
+.seh_proc sora_capture
+sora_capture:
     push rbx
     .seh_pushreg rbx
     push rbp
@@ -24,7 +24,7 @@ sora_allocate:
     sub rsp, 40
     .seh_stackalloc 40
     .seh_endprologue
-    call sora_allocate_slow
+    call rcx
     add rsp, 40
     pop r15
     pop r14
@@ -36,24 +36,3 @@ sora_allocate:
     pop rbx
     ret
 .seh_endproc
-
-.globl ___chkstk_ms
-.p2align 4
-___chkstk_ms:
-    push rcx
-    push rax
-    cmp rax, 4096
-    lea rcx, [rsp + 24]
-    jb 2f
-1:
-    sub rcx, 4096
-    test [rcx], rcx
-    sub rax, 4096
-    cmp rax, 4096
-    ja 1b
-2:
-    sub rcx, rax
-    test [rcx], rcx
-    pop rax
-    pop rcx
-    ret

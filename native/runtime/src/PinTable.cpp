@@ -7,14 +7,14 @@ void PinTable::add(Object* object) {
         ++find(object).count;
         return;
     }
-    object->state |= Object::kPinned;
+    object->setBits(Object::kPinned);
     pins_.push({object, 1});
 }
 
 void PinTable::remove(Object* object) {
     auto& pin = find(object);
     if (--pin.count) return;
-    object->state &= ~Object::kPinned;
+    object->clearBits(Object::kPinned);
     pin = pins_.pop();
 }
 

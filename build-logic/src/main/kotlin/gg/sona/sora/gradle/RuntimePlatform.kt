@@ -45,7 +45,7 @@ enum class RuntimePlatform(
             "-z", "nostart-stop-gc", "--icf=safe",
         ),
         libraryDirectories = listOf("lib64", "usr/lib"),
-        libraries = listOf("--as-needed", "-lc", "-lm"),
+        libraries = listOf("--as-needed", "-lpthread", "-lc", "-lm"),
         isLinux = true,
     ),
     ;

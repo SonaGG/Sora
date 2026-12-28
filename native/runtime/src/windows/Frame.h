@@ -4,15 +4,26 @@
 
 #include "Platform.h"
 
+extern "C" void sora_capture(void (*visitor)(void* registers, void* context), void* context);
+
 namespace sora {
 
 class Frame {
 public:
     template <typename Visit>
     static void capture(Visit visit) {
-        Frame frame{};
-        RtlCaptureContext(&frame.context_);
-        visit(frame);
+        sora_capture(
+            [](void*, void* context) {
+                Frame frame;
+                RtlCaptureContext(&frame.context_);
+                (*static_cast<Visit*>(context))(frame);
+            },
+            &visit);
+    }
+
+    Frame(uintptr_t instructionPointer, uintptr_t stackPointer) : Frame() {
+        context_.Rip = instructionPointer;
+        context_.Rsp = stackPointer;
     }
 
     uintptr_t instructionPointer() const { return context_.Rip; }
@@ -39,6 +50,8 @@ public:
     }
 
 private:
+    Frame() : context_{}, saved_{} {}
+
     static constexpr uint8_t kNativeRegister[] = {0, 2, 1, 3, 6, 7, 5, 4, 8, 9, 10, 11, 12, 13, 14, 15};
 
     CONTEXT context_;

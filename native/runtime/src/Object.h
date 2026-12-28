@@ -59,6 +59,9 @@ struct Object {
         state = kForwarded;
     }
 
+    uint32_t setBits(uint32_t bits) { return __atomic_fetch_or(&state, bits, __ATOMIC_ACQ_REL); }
+    uint32_t clearBits(uint32_t bits) { return __atomic_fetch_and(&state, ~bits, __ATOMIC_ACQ_REL); }
+
     uint32_t& elementCount() { return *reinterpret_cast<uint32_t*>(this + 1); }
     CompressedReference* field(uint32_t offset) {
         return reinterpret_cast<CompressedReference*>(reinterpret_cast<uint8_t*>(this) + offset);
