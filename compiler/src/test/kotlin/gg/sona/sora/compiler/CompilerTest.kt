@@ -104,6 +104,9 @@ class CompilerTest {
     fun coroutines() = checkRecorded("coroutines")
 
     @Test
+    fun pointers() = checkRecorded("pointers")
+
+    @Test
     fun uncaughtFailuresAreReported() {
         checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
         checkFailure("castsNull", "kotlin.NullPointerException")

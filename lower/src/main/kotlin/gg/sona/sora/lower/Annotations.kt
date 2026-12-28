@@ -14,6 +14,15 @@ internal object Annotations {
         return false
     }
 
+    fun numbers(declaration: Declaration, annotation: String): List<Long>? {
+        val tree = declaration.tree
+        tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
+            if (declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])) != "$annotation.<init>") return@forEachChild
+            return buildList { tree.forEachChild(node, Slot.ARGUMENTS) { add(tree.long(it, Slot.CONST_LOW)) } }
+        }
+        return null
+    }
+
     fun argument(declaration: Declaration, annotation: String): String? {
         val tree = declaration.tree
         tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->

@@ -53,11 +53,8 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     fun nameOffset(type: Declaration): Int = enumSlot(program.shapes.of(type), "kotlin/Enum.name").offset
 
-    fun companion(type: Declaration): Declaration? =
-        type.members.firstOrNull { it.kind == NodeKind.CLASS && it.classFlags.kind == ClassKind.COMPANION_OBJECT }
-
     fun initializerOfCompanion(type: Declaration): LazyInitializer? {
-        val companion = companion(type) ?: return null
+        val companion = type.companion ?: return null
         return if (isConstant(companion, program.shapes.of(companion))) null else ofObject(companion).initializer
     }
 
@@ -74,7 +71,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private fun enumSlot(shape: ClassShape, property: String): FieldSlot = shape.all.first { it.declaration?.parent?.name == property }
 
     private fun isConstantEntry(type: Declaration, entry: Declaration): Boolean {
-        if (companion(type) != null) return false
+        if (type.companion != null) return false
         val instanceType = entry.members.firstOrNull() ?: type
         val hasInitializers = listOf(type, instanceType).any { owner ->
             owner.members.any { it.kind == NodeKind.ANONYMOUS_INITIALIZER } || program.shapes.of(owner).own.any(::needsCode)

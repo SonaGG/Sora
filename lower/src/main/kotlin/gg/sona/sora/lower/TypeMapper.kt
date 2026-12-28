@@ -10,6 +10,7 @@ import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
 
 internal class TypeMapper(private val resolver: Resolver) {
+    private val pointed = HashMap<Declaration, Boolean>()
     private val primitives = ValueKind.entries.filter { it.className != null }.associate { "kotlin/${it.className}" to Representation(it) }
 
     fun representation(scope: Scope, type: Int): Representation {
@@ -38,12 +39,18 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun primitive(scope: Scope, type: Int): Representation? = className(scope, type)?.let(primitives::get)
 
-    fun isUnboxed(type: Declaration): Boolean = type.classFlags.isValue || type.name in NATIVE_POINTERS
+    fun isUnboxed(type: Declaration): Boolean =
+        type.classFlags.isValue || type.name in NATIVE_POINTERS || type.name == ForeignTypes.POINTER || isPointed(type)
+
+    fun isPointed(type: Declaration): Boolean = pointed.getOrPut(type) {
+        type.name == ForeignTypes.POINTED || type.name != ANY && resolver.supertypes(type).any(::isPointed)
+    }
 
     fun ofValueClass(type: Declaration, isNullable: Boolean = false): Representation {
         if (type.name in NATIVE_POINTERS) {
             return if (isNullable && type.name == NATIVE_POINTER) Representation.REFERENCE else Representation(ValueKind.POINTER, type, isNullable)
         }
+        if (isPointed(type)) return Representation(ValueKind.POINTER, resolver.classNamed("kotlinx.cinterop", "NativePointed"), isNullable)
         val (scope, underlying) = underlyingType(type)
         val kind = stored(scope, underlying).kind
         if (!isNullable) return Representation(kind, type)
@@ -90,7 +97,7 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return Representation.REFERENCE
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
-        if (symbol.kind != SymbolKind.CLASS) return ofArgument(scope.typeArgument(symbol), isNullable)
+        if (symbol.kind != SymbolKind.CLASS) return ofArgument(ofParameter(scope, symbol), isNullable)
         val name = scope.source.name(symbol)
         val primitive = primitives[name]
         if (primitive != null) return if (isNullable) Representation.REFERENCE else primitive
@@ -100,9 +107,15 @@ internal class TypeMapper(private val resolver: Resolver) {
         return if (isUnboxed(declaration)) ofValueClass(declaration, isNullable) else Representation.REFERENCE
     }
 
-    private fun ofArgument(argument: TypeArgument?, isNullable: Boolean): Representation {
-        val representation = argument?.let { representation(it.scope, it.type) } ?: return Representation.REFERENCE
+    private fun ofParameter(scope: Scope, parameter: SymbolReference): Representation? {
+        scope.typeArgument(parameter)?.let { return representation(it.scope, it.type) }
+        val bound = scope.source.bound(parameter) ?: return null
+        return representation(scope, bound)
+    }
+
+    private fun ofArgument(representation: Representation?, isNullable: Boolean): Representation {
         return when {
+            representation == null -> Representation.REFERENCE
             representation == Representation.NOTHING -> Representation.REFERENCE
             !isNullable || representation == Representation.REFERENCE -> representation
             representation.valueClass != null -> ofValueClass(representation.valueClass, isNullable = true)
@@ -111,6 +124,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     private companion object {
+        const val ANY = "kotlin/Any"
         const val NATIVE_POINTER = "kotlin.native.internal/NativePtr"
         const val VECTOR = "kotlinx.cinterop/Vector128"
         val NATIVE_POINTERS = setOf(NATIVE_POINTER, "kotlin.native.internal/NonNullNativePtr")

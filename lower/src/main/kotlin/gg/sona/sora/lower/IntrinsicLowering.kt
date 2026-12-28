@@ -48,6 +48,8 @@ internal class IntrinsicLowering(context: LoweringContext) {
             "FLOAT_TRUNCATE" -> builder.convert(MirOp.FPTRUNC, left, result.type)
             "UNSIGNED_TO_FLOAT" -> builder.convert(MirOp.UITOFP, left, result.type)
             "INTEROP_BITS_TO_FLOAT", "INTEROP_BITS_TO_DOUBLE" -> builder.convert(MirOp.BITCAST, left, result.type)
+            "INTEROP_READ_PRIMITIVE" -> builder.load(result.type, right, result.size)
+            "INTEROP_WRITE_PRIMITIVE" -> Flow.NONE.also { builder.store(right, arguments.last(), signature.parameters.last().size) }
             "INTEROP_NATIVE_PTR_PLUS_LONG" -> builder.index(left, right, 1)
             "INTEROP_NATIVE_PTR_TO_LONG" -> builder.addressBits(left)
             else -> throw UnsupportedFeatureException("Intrinsic $kind")

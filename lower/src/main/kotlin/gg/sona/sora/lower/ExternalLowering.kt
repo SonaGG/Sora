@@ -13,6 +13,7 @@ internal class ExternalLowering(
     private val flow: Flow,
 ) {
     fun lower(name: String, arguments: IntArray): Int {
+        ELEMENT_ADDRESSES[name]?.let { return builder.toPointer(builder.addressBits(elementAddress(it, arguments[0], arguments[1]))) }
         val [type, operation] = ARRAY_OPERATIONS[name] ?: return lowerOther(name, arguments)
         val array = arguments[0]
         if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
@@ -74,12 +75,14 @@ internal class ExternalLowering(
         private val ARRAY_OPERATIONS = ArrayType.entries.flatMap { type ->
             ArrayOperation.entries.map { "Kotlin_${type.name}_${it.name}" to (type to it) }
         }.toMap()
+        private val ELEMENT_ADDRESSES = ArrayType.entries.filter { it.element.isPrimitive }
+            .associateBy { "Kotlin_Arrays_get${it.name}AddressOfElement" }
         private val OTHERS = setOf(
             "Kotlin_Double_isNaN", "Kotlin_Float_isNaN", "Kotlin_String_getStringLength", "Kotlin_String_get", "Kotlin_Any_getTypeInfo",
             "Kotlin_emptyArray", "Kotlin_getStackTraceStrings", "Kotlin_getCurrentStackTrace", "Kotlin_Double_toInt", "Kotlin_Float_toInt",
             "Kotlin_Double_toLong", "Kotlin_Float_toLong", "Kotlin_native_int_bits_to_float", "Kotlin_native_long_bits_to_double",
         )
 
-        fun isInline(name: String): Boolean = name in ARRAY_OPERATIONS || name in OTHERS
+        fun isInline(name: String): Boolean = name in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS
     }
 }

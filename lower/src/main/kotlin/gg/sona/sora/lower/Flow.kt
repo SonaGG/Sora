@@ -99,7 +99,15 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
 
     fun call(callee: Int, returnType: MirType, vararg arguments: Int): Int {
         val target = handler ?: return builder.call(callee, returnType, *arguments)
-        val invoke = builder.invoke(callee, returnType, *arguments)
+        return unwinding(target, builder.invoke(callee, returnType, *arguments))
+    }
+
+    fun callIndirect(callee: Int, returnType: MirType, vararg arguments: Int): Int {
+        val target = handler ?: return builder.callIndirect(callee, returnType, *arguments)
+        return unwinding(target, builder.invokeIndirect(callee, returnType, *arguments))
+    }
+
+    private fun unwinding(target: Join, invoke: Int): Int {
         target.edges.add(Edge(invoke, heap.block, variables.copyOf(count), NONE, isUnwind = true))
         start()
         builder.retargetInvoke(invoke, isUnwind = false, heap.block)

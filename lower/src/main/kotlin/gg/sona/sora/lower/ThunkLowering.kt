@@ -50,7 +50,21 @@ internal class ThunkLowering(context: LoweringContext, private val function: Fun
         calls.invoke(program.function(main), signature, arguments)
         flow.handler = null
         function.returnValue(Flow.NONE)
-        if (onFailure == null) return
+        if (onFailure != null) reportFailure(onFailure)
+    }
+
+    fun callback(target: Declaration, signature: Signature) {
+        flow.start()
+        val onFailure = flow.join()
+        flow.handler = onFailure
+        val arguments = IntArray(signature.parameters.size) { ForeignValues.import(builder, builder.parameter(it), signature.parameters[it]) }
+        val value = calls.invoke(program.function(target), signature, arguments)
+        flow.handler = null
+        if (flow.isReachable) function.returnValue(ForeignValues.export(builder, value, signature.result))
+        reportFailure(onFailure)
+    }
+
+    private fun reportFailure(onFailure: Join) {
         flow.place(onFailure)
         val toString = program.dispatch.selector(program.known.toString)
         val text = calls.invoke(toString.index, toString.signature, intArrayOf(heap.exception()))

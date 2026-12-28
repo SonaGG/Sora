@@ -148,6 +148,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, result)
 
+    fun instanceOf(type: Declaration): Int = members.instanceOf(type)
+
     fun enumEntry(node: Int): Int = enums.address(node)
 
     fun concatenate(left: Int, right: Int): Int = calls.concatenate(left, right)

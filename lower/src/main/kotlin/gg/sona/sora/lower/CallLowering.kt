@@ -18,12 +18,14 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val externals = ExternalLowering(program, builder, context.heap, flow)
     private val inlining = function.inlining
     private val suspending = SuspendLowering(context, function, this)
+    private val foreign = ForeignLowering(context, function)
     private val atomics = AtomicLowering(context, function, externals)
 
     fun lower(node: Int): Int {
         val name = context.source.name(context.symbol(node))
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
+        if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
         if (name in ASSERTION_SWITCHES) return builder.const(MirType.I1, 0)
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)

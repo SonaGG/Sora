@@ -13,6 +13,7 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val names = arrayOfNulls<String>(file.signatureCount)
     private val topLevel = arrayOfNulls<Declaration>(file.declarationCount)
     private val forLoopOrigins = HashMap<Int, Boolean>()
+    private val bounds = HashMap<Int, Int>()
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
     internal val scope = Scope(this)
@@ -35,6 +36,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
 
     fun string(index: Int): String = file.string(index)
 
+    internal fun bound(typeParameter: SymbolReference): Int? = bounds[typeParameter.code]
+
     internal fun isForLoop(origin: Int): Boolean = origin != IrTree.NONE && forLoopOrigins.getOrPut(origin) { string(origin) == "FOR_LOOP" }
 
     private fun decode(position: Int): Declaration {
@@ -48,6 +51,10 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private fun register(declaration: Declaration) {
         hasher.hash(file, declaration.symbol.signature)
         library.declarations.putIfAbsent(hasher.fingerprint(), declaration)
+        declaration.typeParameters.forEach { parameter ->
+            val supertypes = declaration.tree[parameter, Slot.SUPER_TYPES]
+            if (declaration.tree.count(supertypes) > 0) bounds[declaration.tree[parameter, Slot.SYMBOL]] = declaration.tree.element(supertypes, 0)
+        }
         declaration.members.forEach(::register)
     }
 }

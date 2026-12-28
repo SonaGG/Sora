@@ -18,6 +18,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
     internal val classes = ClassTable(this)
     internal val coroutines = CoroutineTable(this)
     internal val closures = ClosureTable(this)
+    internal val callbacks = CallbackTable(this)
     internal val arrays = ArrayTable(this)
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
@@ -175,6 +176,7 @@ class ProgramLowering(private val libraries: List<Library>, private val collects
             "kotlin/Any.toString" to DEFAULT_TO_STRING,
             "kotlin/Double.toString" to "sora_double_to_string",
             "kotlin/Float.toString" to "sora_float_to_string",
+            "kotlinx.cinterop/Pinned.unpin" to "sora_unpin",
         )
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"

@@ -1,6 +1,7 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ClassFlags
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.FieldFlags
 import gg.sona.sora.klib.FunctionFlags
@@ -81,7 +82,9 @@ class Declaration internal constructor(
             return count
         }
 
-    val typeParameters: List<Int> by lazy { buildList { tree.forEachChild(node, Slot.TYPE_PARAMETERS, ::add) } }
+    val typeParameters: List<Int> by lazy {
+        if (kind in GENERIC) buildList { tree.forEachChild(node, Slot.TYPE_PARAMETERS, ::add) } else emptyList()
+    }
 
     val isReified: Boolean
         get() = kind == NodeKind.FUNCTION && typeParameters.any { TypeParameterFlags(tree[it, Slot.FLAGS]).isReified }
@@ -95,6 +98,8 @@ class Declaration internal constructor(
             else -> emptyList()
         }
     }
+
+    val companion: Declaration? get() = members.firstOrNull { it.kind == NodeKind.CLASS && it.classFlags.kind == ClassKind.COMPANION_OBJECT }
 
     val fields: List<Declaration> by lazy {
         members.flatMap { if (it.kind == NodeKind.PROPERTY) it.members else listOf(it) }
@@ -121,4 +126,8 @@ class Declaration internal constructor(
     override fun toString(): String = name
 
     private fun child(node: Int) = Declaration(scope, tree, node, this, syntheticName = syntheticName)
+
+    private companion object {
+        val GENERIC = setOf(NodeKind.CLASS, NodeKind.FUNCTION, NodeKind.CONSTRUCTOR)
+    }
 }
