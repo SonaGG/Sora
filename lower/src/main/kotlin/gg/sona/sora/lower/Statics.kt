@@ -19,7 +19,7 @@ internal class Statics(private val program: ProgramLowering) {
         }
         for ((slot, value) in values) if (!slot.representation.isReference) store(bytes, slot, value.bits)
         val targets = values.filterKeys { it.representation.isReference }.map { (slot, value) -> slot.offset to value.bits.toInt() }
-        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), shape.own.isEmpty() && targets.isEmpty())
+        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), shape.all.isEmpty() && targets.isEmpty())
     }
 
     fun array(name: String, elements: List<Int>): Int {
