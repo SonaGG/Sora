@@ -9,6 +9,8 @@ internal enum class AtomicOperation(private val key: String) {
     GET_AND_ADD("GET_AND_ADD"),
     ;
 
+    val exchanges: Boolean get() = this == COMPARE_AND_SET || this == COMPARE_AND_EXCHANGE || this == GET_AND_SET
+
     companion object {
         private val fields = entries.associateBy { "${it.key}_FIELD" }
         private val elements = entries.associateBy { "${it.key}_ARRAY_ELEMENT" }

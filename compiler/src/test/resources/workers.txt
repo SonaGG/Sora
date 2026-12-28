@@ -1,8 +1,8 @@
-[51150, 51150, 51150, 51150]
-[31000]
+[5100, 5100, 5100, 5100]
+[3100]
 1
 worker 1
-14000
+10800
 true
 Worker is already terminated
 true null 7

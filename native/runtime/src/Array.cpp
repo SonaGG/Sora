@@ -7,7 +7,7 @@ namespace sora {
 
 namespace {
 
-void beforeBulkStore(Array* array) {
+void beforeStore(Array* array) {
     if (array->state & Object::kUnlogged) heap.remember(array);
 }
 
@@ -48,8 +48,8 @@ uint8_t* checkedAddress(Array* array, int32_t index) {
 }
 
 void Array::store(uint32_t index, Object* value) {
+    beforeStore(this);
     elements<CompressedReference>()[index] = compress(value);
-    beforeBulkStore(this);
 }
 
 }
@@ -75,12 +75,12 @@ void Kotlin_ByteArray_copyImpl(sora::Array* source, int32_t from, sora::Array* t
 [[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_DoubleArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
 
 void Kotlin_Array_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count) {
-    sora::beforeBulkStore(target);
+    sora::beforeStore(target);
     Kotlin_ByteArray_copyImpl(source, from, target, to, count);
 }
 
 void Kotlin_Array_fillImpl(sora::Array* array, int32_t from, int32_t to, sora::Object* value) {
-    sora::beforeBulkStore(array);
+    sora::beforeStore(array);
     sora::fillWith<uint32_t>(array, from, to, sora::compress(value));
 }
 

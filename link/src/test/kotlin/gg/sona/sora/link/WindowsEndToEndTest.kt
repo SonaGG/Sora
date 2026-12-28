@@ -1,3 +1,3 @@
 package gg.sona.sora.link
 
-class WindowsEndToEndTest : EndToEndTest(ProgramHost.WINDOWS, largestExecutable = 18 * 1024)
+class WindowsEndToEndTest : EndToEndTest(ProgramHost.WINDOWS, largestExecutable = 31 * 1024)

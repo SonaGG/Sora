@@ -151,6 +151,7 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
     auto* empty = llvm::MDNode::get(function_.getContext(), {});
     if (flags & kVolatile) load->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
     if (flags & kAcquire && !function_.getParent()->getTargetTriple().isX86()) load->setAtomic(llvm::AtomicOrdering::Acquire);
+    if (flags & kRelaxed) load->setAtomic(llvm::AtomicOrdering::Monotonic);
     if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
     if (flags >> kAliasShift) load->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(flags >> kAliasShift));
     if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);

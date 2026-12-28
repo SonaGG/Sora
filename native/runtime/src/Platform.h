@@ -48,5 +48,6 @@ String* programName();
 String* processorLimit();
 int processorCount();
 uint64_t threadIdentifier();
+int64_t peakResidentBytes();
 
 }

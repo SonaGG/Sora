@@ -78,6 +78,5 @@ void Kotlin_native_internal_GC_setTargetHeapBytes(int64_t value) { sora::heap.se
 
 bool Kotlin_native_runtime_GC_MainThreadFinalizerProcessor_isAvailable() { return false; }
 
-void Kotlin_Internal_GC_GCInfoBuilder_Fill(sora::Object*, int32_t) {}
 
 }

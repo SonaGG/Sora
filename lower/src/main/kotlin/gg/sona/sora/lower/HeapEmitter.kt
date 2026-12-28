@@ -92,12 +92,13 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     }
 
     fun store(holder: Int, address: Int, representation: Representation, value: Int, aliasGroup: Int, isVolatile: Boolean = false) {
-        initialize(address, representation, value, aliasGroup, isVolatile)
         if (representation.isReference) remember(holder)
+        initialize(address, representation, value, aliasGroup, isVolatile)
     }
 
     fun remember(holder: Int) {
-        val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.STATE))
+        val flags = AliasGroup.mask(AliasGroup.STATE) or MemoryFlag.RELAXED.mask
+        val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE, flags)
         val unlogged = builder.binary(MirOp.AND, state, builder.const(MirType.I32, UNLOGGED))
         val logging = builder.nextBlock
         builder.branch(builder.compare(IntPredicate.EQ, unlogged, builder.const(MirType.I32, 0)), logging + 1, logging)
