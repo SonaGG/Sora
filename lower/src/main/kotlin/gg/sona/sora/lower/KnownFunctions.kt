@@ -16,6 +16,13 @@ internal class KnownFunctions(private val resolver: Resolver) {
         resolver.classNamed("kotlin", "String").functions.first { it.name == "kotlin/String.plusImpl" }
     }
 
+    fun contentToString(array: String): Declaration = resolver.topLevelFunction("kotlin.collections", "contentToString${ofArray(array)}")
+
+    fun contentHashCode(array: String): Declaration = resolver.topLevelFunction("kotlin.collections", "contentHashCode${ofArray(array)}")
+
+    private fun ofArray(array: String): String =
+        if (array == ArrayType.Array.className) "@kotlin.Array<out|0:0>?(){0§<kotlin.Any?>}" else "@${array.replace('/', '.')}?(){}"
+
     fun toString(representation: Representation): Declaration? = toStrings.getOrPut(representation) {
         val owner = representation.valueClass ?: resolver.classNamed("kotlin", checkNotNull(representation.kind.className))
         resolver.implementation(owner, toString)?.takeIf { it !== toString }

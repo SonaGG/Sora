@@ -1,0 +1,6 @@
+Tables(numbers=[1, 2], names=[a, b], flags=UByteArray(storage=[-56, 1]), nothing=null)
+Tables(numbers=[1, 2], names=null, flags=UByteArray(storage=[-56, 1]), nothing=null)
+true
+33495686
+6
+21

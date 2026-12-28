@@ -91,6 +91,9 @@ class CompilerTest {
     fun locals() = checkRecorded("locals")
 
     @Test
+    fun arrayMembers() = checkRecorded("arraymembers")
+
+    @Test
     fun inlining() = checkRecorded("inlining")
 
     @Test

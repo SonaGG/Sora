@@ -46,12 +46,14 @@ internal class ConstructionLowering(
         val values = IntArray(nodes.size) { index ->
             val element = nodes[index]
             val isSpread = tree.kind(element) == NodeKind.SPREAD
-            val value = if (isSpread) function.lower(tree[element, Slot.VALUE], Representation.REFERENCE) else function.lower(element, type.element)
+            val value = if (isSpread) elements(tree[element, Slot.VALUE]) else function.lower(element, type.element)
             if (!flow.isReachable) return Flow.NONE
             value
         }
         return if (nodes.any { tree.kind(it) == NodeKind.SPREAD }) spread(type, nodes, values) else fill(type, values)
     }
+
+    private fun elements(node: Int): Int = function.lower(node, function.representation(node))
 
     private fun createArray(type: ArrayType, arguments: CallArguments): Int {
         if (arguments.values.size != 1) throw UnsupportedFeatureException("Array constructor with an initializer")

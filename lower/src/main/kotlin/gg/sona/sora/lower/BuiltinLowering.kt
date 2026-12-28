@@ -23,8 +23,18 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
             "noWhenBranchMatchedException" -> fail("NoWhenBranchMatchedException")
             "THROW_CCE" -> fail("ClassCastException")
             "THROW_ISE" -> fail("IllegalStateException")
+            "dataClassArrayMemberToString" -> arrayMember(arguments.single(), result, program.known::contentToString)
+            "dataClassArrayMemberHashCode" -> arrayMember(arguments.single(), result, program.known::contentHashCode)
             else -> function.coerce(comparison(name, arguments), Representation.BOOLEAN, result)
         }
+    }
+
+    private fun arrayMember(argument: Int, result: Representation, operation: (String) -> Declaration): Int {
+        val callee = operation(checkNotNull(program.types.className(context.scope, tree[argument, Slot.TYPE])) { "Unknown array type" })
+        val signature = program.signature(callee)
+        val value = function.lower(argument, signature.parameters.single())
+        if (!flow.isReachable) return Flow.NONE
+        return function.coerce(flow.call(program.function(callee), signature.result.type, value), signature.result, result)
     }
 
     private fun fail(exception: String): Int {
