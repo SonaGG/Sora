@@ -68,7 +68,7 @@ def build(programs):
     build_vulkan()
     build_library()
     for program in programs:
-        stock("konanc", "-nowarn", "-opt", "-l", "vulkan.klib", "-l", "games", "-e", f"{PACKAGE}.{program}.main", "-o", f"stock-{program}")
+        stock("konanc", "-nowarn", "-opt", "-l", "vulkan.klib", "-l", "games.klib", "-e", f"{PACKAGE}.{program}.main", "-o", f"stock-{program}")
         sora(OUTPUT / f"sora-{program}.exe", f"{PACKAGE}.{program}/main", ["games.klib", "vulkan.klib"])
 
 
