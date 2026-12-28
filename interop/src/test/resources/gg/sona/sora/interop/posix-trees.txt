@@ -1,0 +1,189 @@
+CLASS platform.posix/ACTION|null[100] 'ACTION' 8086 IR_EXTERNAL_DECLARATION_STUB <: kotlin/Enum<invariant platform.posix/ACTION> <: kotlinx.cinterop/CEnum @-1
+  VALUE_PARAMETER $0 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION @-1
+  CONSTRUCTOR platform.posix/ACTION.<init>|3392249605978625161[100] '<init>' 8002 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION @-1
+    VALUE_PARAMETER $1 'value' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/UInt @-1
+    BLOCK_BODY @-2
+      ENUM_CONSTRUCTOR_CALL kotlin/Enum.<init>|-2457917570611619111[0]: kotlin/Unit @-2
+        MISSING @-2
+        MISSING @-2
+      INSTANCE_INITIALIZER_CALL platform.posix/ACTION|null[100]: kotlin/Unit @-2
+  PROPERTY platform.posix/ACTION.value|1987073854177347439[100] 'value' 216 IR_EXTERNAL_DECLARATION_STUB @-1
+    FIELD platform.posix/ACTION.value.field 'value' 12 PROPERTY_BACKING_FIELD: kotlin/UInt @-2
+      GET_VALUE $1: kotlin/UInt @-2
+    FUNCTION platform.posix/ACTION.value.<get-value>|3260093555963109437[100] '<get-value>' 16 IR_EXTERNAL_DECLARATION_STUB: kotlin/UInt @-1
+      VALUE_PARAMETER $2 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION @-1
+      BLOCK_BODY @-2
+        RETURN platform.posix/ACTION.value.<get-value>|3260093555963109437[100]: kotlin/Nothing @-2
+          GET_FIELD platform.posix/ACTION.value.field: kotlin/UInt @-2
+            GET_VALUE $2: platform.posix/ACTION @-2
+  ENUM_ENTRY platform.posix/ACTION.FIND|null[100] 'FIND' 1 IR_EXTERNAL_DECLARATION_STUB @-1
+    ANNOTATION kotlinx.cinterop.internal/ConstantValue.UInt.<init>|3392249605978625161[0] @-1
+      CONST INT 0: kotlin/UInt @-1
+    ENUM_CONSTRUCTOR_CALL platform.posix/ACTION.<init>|3392249605978625161[100]: kotlin/Unit @-2
+      CONST INT 0: kotlin/UInt @-2
+  ENUM_ENTRY platform.posix/ACTION.ENTER|null[100] 'ENTER' 1 IR_EXTERNAL_DECLARATION_STUB @-1
+    ANNOTATION kotlinx.cinterop.internal/ConstantValue.UInt.<init>|3392249605978625161[0] @-1
+      CONST INT 1: kotlin/UInt @-1
+    ENUM_CONSTRUCTOR_CALL platform.posix/ACTION.<init>|3392249605978625161[100]: kotlin/Unit @-2
+      CONST INT 1: kotlin/UInt @-2
+  CLASS platform.posix/ACTION.Var|null[100] 'Var' 6 IR_EXTERNAL_DECLARATION_STUB <: kotlinx.cinterop/CEnumVar @-1
+    VALUE_PARAMETER $3 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Var @-1
+    CONSTRUCTOR platform.posix/ACTION.Var.<init>|-4957092806283426321[100] '<init>' 8006 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION.Var @-1
+      VALUE_PARAMETER $4 'rawPtr' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin.native.internal/NativePtr @-1
+      BLOCK_BODY @-2
+        DELEGATING_CONSTRUCTOR_CALL kotlinx.cinterop/CEnumVar.<init>|-4957092806283426321[0]: kotlin/Unit @-2
+          GET_VALUE $4: kotlin.native.internal/NativePtr @-2
+        INSTANCE_INITIALIZER_CALL platform.posix/ACTION.Var|null[100]: kotlin/Unit @-2
+    PROPERTY platform.posix/ACTION.Var.value|1987073854177347439[100] 'value' 706 IR_EXTERNAL_DECLARATION_STUB @-1
+      FUNCTION platform.posix/ACTION.Var.value.<get-value>|3260093555963109437[100] '<get-value>' 1006 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION @-1
+        VALUE_PARAMETER $5 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Var @-1
+      FUNCTION platform.posix/ACTION.Var.value.<set-value>|-7846526413991855483[100] '<set-value>' 1006 IR_EXTERNAL_DECLARATION_STUB: kotlin/Unit @-1
+        VALUE_PARAMETER $6 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Var @-1
+        VALUE_PARAMETER $7 'value' 0 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION @-1
+    CLASS platform.posix/ACTION.Var.Companion|null[100] 'Companion' 187 IR_EXTERNAL_DECLARATION_STUB <: kotlinx.cinterop/CPrimitiveVar.Type @-1
+      ANNOTATION kotlinx.cinterop.internal/CEnumVarTypeSize.<init>|-5182794243525578284[0] @-1
+        CONST INT 4: kotlin/Int @-1
+      ANNOTATION kotlin/Deprecated.<init>|5811760367707941525[0] @-1
+        CONST "Use sizeOf<T>() or alignOf<T>() instead.": kotlin/String @-1
+        CONSTRUCTOR_CALL kotlin/ReplaceWith.<init>|3004747395474106658[0]: kotlin/ReplaceWith @-1
+          CONST "": kotlin/String @-1
+          VARARG: kotlin/Array<invariant kotlin/Any> @-1
+        GET_ENUM_VALUE kotlin/DeprecationLevel.WARNING|null[0]: kotlin/DeprecationLevel @-1
+      VALUE_PARAMETER $8 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Var.Companion @-1
+      CONSTRUCTOR platform.posix/ACTION.Var.Companion.<init>|-5645683436151566731[100] '<init>' 8002 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION.Var.Companion @-1
+        BLOCK_BODY @-2
+          DELEGATING_CONSTRUCTOR_CALL kotlinx.cinterop/CPrimitiveVar.Type.<init>|-5182794243525578284[0]: kotlin/Unit @-2
+            CONST INT 4: kotlin/Int @-2
+          INSTANCE_INITIALIZER_CALL platform.posix/ACTION.Var.Companion|null[100]: kotlin/Unit @-2
+  CLASS platform.posix/ACTION.Companion|null[100] 'Companion' 186 IR_EXTERNAL_DECLARATION_STUB <: kotlin/Any @-1
+    VALUE_PARAMETER $9 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Companion @-1
+    CONSTRUCTOR platform.posix/ACTION.Companion.<init>|-5645683436151566731[100] '<init>' 8002 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION.Companion @-1
+      BLOCK_BODY @-2
+        DELEGATING_CONSTRUCTOR_CALL kotlin/Any.<init>|-5645683436151566731[0]: kotlin/Unit @-2
+        INSTANCE_INITIALIZER_CALL platform.posix/ACTION.Companion|null[100]: kotlin/Unit @-2
+    FUNCTION platform.posix/ACTION.Companion.byValue|-3867614648536135187[100] 'byValue' 7 IR_EXTERNAL_DECLARATION_STUB: platform.posix/ACTION @-1
+      ANNOTATION kotlin/Deprecated.<init>|5811760367707941525[0] @-1
+        CONST "Will be removed.": kotlin/String @-1
+        CONSTRUCTOR_CALL kotlin/ReplaceWith.<init>|3004747395474106658[0]: kotlin/ReplaceWith @-1
+          CONST "": kotlin/String @-1
+          VARARG: kotlin/Array<invariant kotlin/Any> @-1
+        GET_ENUM_VALUE kotlin/DeprecationLevel.WARNING|null[0]: kotlin/DeprecationLevel @-1
+      VALUE_PARAMETER $10 '<this>' 0 INSTANCE_RECEIVER: platform.posix/ACTION.Companion @-1
+      VALUE_PARAMETER $11 'value' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/UInt @-1
+      BLOCK_BODY @-2
+        VARIABLE $12 'entries' 0 IR_TEMPORARY_VARIABLE: kotlin/Array<invariant platform.posix/ACTION> @-2
+          CALL platform.posix/ACTION.values|-8715569000920726747[100]: kotlin/Array<invariant platform.posix/ACTION> @-2
+        VARIABLE $13 'index' 2 IR_TEMPORARY_VARIABLE: kotlin/Int @-2
+          CONST INT 0: kotlin/Int @-2
+        WHILE: kotlin/Unit @-2
+          CALL kotlin.internal.ir/less|-3203204525372558437[0]: kotlin/Boolean @-2
+            GET_VALUE $13: kotlin/Int @-2
+            CALL kotlin/Array.size.<get-size>|-8255337774232345969[0]: kotlin/Int @-2
+              GET_VALUE $12: kotlin/Array<invariant platform.posix/ACTION> @-2
+          BLOCK: kotlin/Unit @-2
+            VARIABLE $14 'entry' 0 IR_TEMPORARY_VARIABLE: platform.posix/ACTION @-2
+              CALL kotlin/Array.get|-1406503945102116889[0]: platform.posix/ACTION @-2
+                GET_VALUE $12: kotlin/Array<invariant platform.posix/ACTION> @-2
+                GET_VALUE $13: kotlin/Int @-2
+            WHEN: kotlin/Unit @-2
+              BRANCH @-2
+                CALL kotlin.internal.ir/EQEQ|-3643276313225307517[0]: kotlin/Boolean @-2
+                  CALL platform.posix/ACTION.value.<get-value>|3260093555963109437[100]: kotlin/UInt @-2
+                    GET_VALUE $14: platform.posix/ACTION @-2
+                  GET_VALUE $11: kotlin/UInt @-2
+                RETURN platform.posix/ACTION.Companion.byValue|-3867614648536135187[100]: kotlin/Nothing @-2
+                  GET_VALUE $14: platform.posix/ACTION @-2
+            SET_VALUE $13: kotlin/Unit @-2
+              CALL kotlin/Int.plus|4955128566171430399[0]: kotlin/Int @-2
+                GET_VALUE $13: kotlin/Int @-2
+                CONST INT 1: kotlin/Int @-2
+        CALL kotlin.native.internal/ThrowNullPointerException|-5511721408560040213[0]: kotlin/Nothing @-2
+  FUNCTION platform.posix/ACTION.values|-8715569000920726747[100] 'values' 6 ENUM_CLASS_SPECIAL_MEMBER: kotlin/Array<invariant platform.posix/ACTION> @-1
+    SYNTHETIC_BODY ENUM_VALUES @-2
+  FUNCTION platform.posix/ACTION.valueOf|-4683474617854611729[100] 'valueOf' 6 ENUM_CLASS_SPECIAL_MEMBER: platform.posix/ACTION @-1
+    VALUE_PARAMETER $15 'value' 0 DEFINED: kotlin/String @-1
+    SYNTHETIC_BODY ENUM_VALUEOF @-2
+  PROPERTY platform.posix/ACTION.entries|-5134227801081826149[100] 'entries' 206 ENUM_CLASS_SPECIAL_MEMBER @-1
+    FUNCTION platform.posix/ACTION.entries.<get-entries>|-6068527377476727729[100] '<get-entries>' 6 ENUM_CLASS_SPECIAL_MEMBER: kotlin.enums/EnumEntries<invariant platform.posix/ACTION> @-1
+      SYNTHETIC_BODY ENUM_ENTRIES @-2
+
+PROPERTY platform.posix/EINTR|9068242208008523049[100] 'EINTR' a06 IR_EXTERNAL_DECLARATION_STUB @-1
+  FIELD platform.posix/EINTR.field 'EINTR' 56 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+    CONST INT 4: kotlin/Int @-1
+  FUNCTION platform.posix/EINTR.<get-EINTR>|-9199902620880983177[100] '<get-EINTR>' 6 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+    BLOCK_BODY @-2
+      RETURN platform.posix/EINTR.<get-EINTR>|-9199902620880983177[100]: kotlin/Nothing @-2
+        GET_FIELD platform.posix/EINTR.field: kotlin/Int @-2
+
+FUNCTION platform.posix/getenv|7428900573535711850[100] 'getenv' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlinx.cinterop/CPointer<invariant kotlinx.cinterop/ByteVarOf<invariant kotlin/Byte>>? @-1
+  ANNOTATION kotlinx.cinterop.internal/CCall.<init>|1280618353163213788[0] @-1
+    CONST "knifunptr_platform_posix_getenv_1": kotlin/String @-1
+  ANNOTATION kotlin.internal/LowPriorityInOverloadResolution.<init>|-5645683436151566731[0] @-1
+  ANNOTATION kotlinx.cinterop/ExperimentalForeignApi.<init>|-5645683436151566731[0] @-1
+  VALUE_PARAMETER $0 '_VarName' 0 IR_EXTERNAL_DECLARATION_STUB: kotlinx.cinterop/CValuesRef<invariant kotlinx.cinterop/ByteVarOf<invariant kotlin/Byte>>? @-1
+
+FUNCTION platform.posix/open|-4142513670084638509[100] 'open' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+  ANNOTATION kotlinx.cinterop.internal/CCall.<init>|1280618353163213788[0] @-1
+    CONST "knifunptr_platform_posix_open_1": kotlin/String @-1
+  ANNOTATION kotlin.internal/LowPriorityInOverloadResolution.<init>|-5645683436151566731[0] @-1
+  ANNOTATION kotlinx.cinterop/ExperimentalForeignApi.<init>|-5645683436151566731[0] @-1
+  VALUE_PARAMETER $0 '_Filename' 0 IR_EXTERNAL_DECLARATION_STUB: kotlinx.cinterop/CValuesRef<invariant kotlinx.cinterop/ByteVarOf<invariant kotlin/Byte>>? @-1
+  VALUE_PARAMETER $1 '_OpenFlag' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+  VALUE_PARAMETER $2 'variadicArguments' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/Array<invariant kotlin/Any?> @-1
+
+PROPERTY platform.posix/opterr|-2746603698538940907[100] 'opterr' 706 IR_EXTERNAL_DECLARATION_STUB @-1
+  FUNCTION platform.posix/opterr.<get-opterr>|1781523112317849119[100] '<get-opterr>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+    ANNOTATION kotlinx.cinterop.internal/CCall.<init>|1280618353163213788[0] @-1
+      CONST "knifunptr_platform_posix_opterr_getter_0": kotlin/String @-1
+  FUNCTION platform.posix/opterr.<set-opterr>|7633137120029766932[100] '<set-opterr>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Unit @-1
+    ANNOTATION kotlinx.cinterop.internal/CCall.<init>|1280618353163213788[0] @-1
+      CONST "knifunptr_platform_posix_opterr_setter_0": kotlin/String @-1
+    VALUE_PARAMETER $0 'value' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+
+CLASS platform.posix/timeval|null[100] 'timeval' 7 IR_EXTERNAL_DECLARATION_STUB <: kotlinx.cinterop/CStructVar @-1
+  ANNOTATION kotlinx.cinterop.internal/CStruct.<init>|1280618353163213788[0] @-1
+    CONST "struct  { long tv_sec; long tv_usec; }": kotlin/String @-1
+  VALUE_PARAMETER $0 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval @-1
+  CONSTRUCTOR platform.posix/timeval.<init>|-4957092806283426321[100] '<init>' 8006 IR_EXTERNAL_DECLARATION_STUB: platform.posix/timeval @-1
+    VALUE_PARAMETER $1 'rawPtr' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin.native.internal/NativePtr @-1
+    BLOCK_BODY @-2
+      DELEGATING_CONSTRUCTOR_CALL kotlinx.cinterop/CStructVar.<init>|-4957092806283426321[0]: kotlin/Unit @-2
+        GET_VALUE $1: kotlin.native.internal/NativePtr @-2
+      INSTANCE_INITIALIZER_CALL platform.posix/timeval|null[100]: kotlin/Unit @-2
+  PROPERTY platform.posix/timeval.tv_sec|4108606996654517631[100] 'tv_sec' 706 IR_EXTERNAL_DECLARATION_STUB @-1
+    FUNCTION platform.posix/timeval.tv_sec.<get-tv_sec>|-5207960808356484078[100] '<get-tv_sec>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+      ANNOTATION kotlinx.cinterop.internal/CStruct.MemberAt.<init>|5217973964116651322[0] @-1
+        CONST LONG 0: kotlin/Long @-1
+      VALUE_PARAMETER $2 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval @-1
+    FUNCTION platform.posix/timeval.tv_sec.<set-tv_sec>|-7165818123737562776[100] '<set-tv_sec>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Unit @-1
+      ANNOTATION kotlinx.cinterop.internal/CStruct.MemberAt.<init>|5217973964116651322[0] @-1
+        CONST LONG 0: kotlin/Long @-1
+      VALUE_PARAMETER $3 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval @-1
+      VALUE_PARAMETER $4 'value' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+  PROPERTY platform.posix/timeval.tv_usec|-3899947672007409940[100] 'tv_usec' 706 IR_EXTERNAL_DECLARATION_STUB @-1
+    FUNCTION platform.posix/timeval.tv_usec.<get-tv_usec>|5743719390036127309[100] '<get-tv_usec>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+      ANNOTATION kotlinx.cinterop.internal/CStruct.MemberAt.<init>|5217973964116651322[0] @-1
+        CONST LONG 4: kotlin/Long @-1
+      VALUE_PARAMETER $5 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval @-1
+    FUNCTION platform.posix/timeval.tv_usec.<set-tv_usec>|-826909083955049708[100] '<set-tv_usec>' 1007 IR_EXTERNAL_DECLARATION_STUB: kotlin/Unit @-1
+      ANNOTATION kotlinx.cinterop.internal/CStruct.MemberAt.<init>|5217973964116651322[0] @-1
+        CONST LONG 4: kotlin/Long @-1
+      VALUE_PARAMETER $6 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval @-1
+      VALUE_PARAMETER $7 'value' 0 IR_EXTERNAL_DECLARATION_STUB: kotlin/Int @-1
+  CLASS platform.posix/timeval.Companion|null[100] 'Companion' 187 IR_EXTERNAL_DECLARATION_STUB <: kotlinx.cinterop/CStructVar.Type @-1
+    ANNOTATION kotlinx.cinterop.internal/CStruct.VarType.<init>|184718590291641803[0] @-1
+      CONST LONG 8: kotlin/Long @-1
+      CONST INT 4: kotlin/Int @-1
+    ANNOTATION kotlin/Deprecated.<init>|5811760367707941525[0] @-1
+      CONST "Use sizeOf<T>() or alignOf<T>() instead.": kotlin/String @-1
+      CONSTRUCTOR_CALL kotlin/ReplaceWith.<init>|3004747395474106658[0]: kotlin/ReplaceWith @-1
+        CONST "": kotlin/String @-1
+        VARARG: kotlin/Array<invariant kotlin/Any> @-1
+      GET_ENUM_VALUE kotlin/DeprecationLevel.WARNING|null[0]: kotlin/DeprecationLevel @-1
+    VALUE_PARAMETER $8 '<this>' 0 INSTANCE_RECEIVER: platform.posix/timeval.Companion @-1
+    CONSTRUCTOR platform.posix/timeval.Companion.<init>|-5645683436151566731[100] '<init>' 8002 IR_EXTERNAL_DECLARATION_STUB: platform.posix/timeval.Companion @-1
+      BLOCK_BODY @-2
+        DELEGATING_CONSTRUCTOR_CALL kotlinx.cinterop/CStructVar.Type.<init>|184718590291641803[0]: kotlin/Unit @-2
+          CONST LONG 8: kotlin/Long @-2
+          CONST INT 4: kotlin/Int @-2
+        INSTANCE_INITIALIZER_CALL platform.posix/timeval.Companion|null[100]: kotlin/Unit @-2

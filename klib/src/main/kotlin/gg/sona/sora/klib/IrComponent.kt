@@ -1,5 +1,8 @@
 package gg.sona.sora.klib
 
+import java.lang.foreign.Arena
+import java.nio.file.Path
+
 class IrComponent internal constructor(private val storage: KlibStorage, private val directory: String) {
     internal val files by lazy {
         val segment = required("files.knf")
@@ -37,10 +40,15 @@ class IrComponent internal constructor(private val storage: KlibStorage, private
         return table
     }
 
-    private companion object {
-        val TABLES = listOf(
+    companion object {
+        private val TABLES = listOf(
             "files.knf", "irDeclarations.knd", "bodies.knb", "types.knt",
             "signatures.knt", "strings.knt", "debugInfo.knd", "fileEntries.knf",
         )
+
+        fun open(directory: Path): IrComponent {
+            val path = directory.toAbsolutePath()
+            return IrComponent(DirectoryStorage(path.parent, Arena.ofAuto()), path.fileName.toString())
+        }
     }
 }
