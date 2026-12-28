@@ -104,6 +104,8 @@ class MirBuilder(private val function: MirFunction) {
 
     fun toPointer(address: Int): Int = function.append(MirOp.TO_POINTER, MirType.PTR, 0, address, 0, 0)
 
+    fun toReference(address: Int): Int = function.append(MirOp.TO_POINTER, MirType.REF, 0, address, 0, 0)
+
     fun objectAddress(global: Int): Int = function.append(MirOp.GLOBAL_ADDRESS, MirType.REF, 0, global, 0, 0)
 
     fun retarget(branch: Int, target: Int) {
