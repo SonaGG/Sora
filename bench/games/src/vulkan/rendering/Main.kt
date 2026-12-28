@@ -17,6 +17,7 @@ private const val WIDTH = 1280
 private const val HEIGHT = 720
 private const val POPULATION = 10_000
 private const val FRAMES_PER_STEP = 4
+private const val CHECK_INTERVAL = 64
 
 fun main(arguments: Array<String>) {
     val shaders = arguments[0]
@@ -58,9 +59,7 @@ private fun render(loop: FrameLoop, renderer: Renderer, world: World, checksum: 
         prepare()
         if (frame % FRAMES_PER_STEP == 0) world.step()
         renderer.await(frame)
-    }) { frame ->
-        renderer.draw(world, frame, (frame % FRAMES_PER_STEP).toFloat() / FRAMES_PER_STEP)
-        if (frame % 64 == 63) renderer.addTo(checksum, frame)
-    }
+        if (frame % CHECK_INTERVAL == 0) renderer.addTo(checksum, frame)
+    }) { frame -> renderer.draw(world, frame, (frame % FRAMES_PER_STEP).toFloat() / FRAMES_PER_STEP) }
     checksum.add(renderer.draws)
 }

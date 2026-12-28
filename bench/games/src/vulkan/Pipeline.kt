@@ -136,7 +136,7 @@ class Pipeline(private val device: Device, shaders: String, private val format: 
             VK_FORMAT_R32G32_SFLOAT to 0u,
             VK_FORMAT_R32G32_SFLOAT to 8u,
             VK_FORMAT_R32_SFLOAT to 16u,
-            VK_FORMAT_R8G8B8A8_UNORM to 20u,
+            VK_FORMAT_B8G8R8A8_UNORM to 20u,
         )
     }
 }
