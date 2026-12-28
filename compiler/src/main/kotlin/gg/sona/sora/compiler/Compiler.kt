@@ -30,13 +30,14 @@ class Compiler(
         linkerOptions: List<String> = emptyList(),
         checksAssertions: Boolean = false,
         debuggable: Boolean = false,
+        checksCasts: Boolean = level == OptimizationLevel.DEBUG,
     ) {
         val linker = linkers(target)
         val opened = ArrayList<Klib>()
         try {
             klibs.mapTo(opened, Klib::open)
             val libraries = opened.map { Library(it, it.ir ?: interop.component(it)) }
-            val program = ProgramLowering(libraries, collectsAlways, level == OptimizationLevel.DEBUG, checksAssertions, abi(target))
+            val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target))
             val module = program.lower(entry, libraries.filterIndexed { index, _ -> klibs[index] in tested })
             val foreign = program.foreignLibraries
             val name = target.klibName

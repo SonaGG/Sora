@@ -12,12 +12,14 @@ internal class ThreadStorages(private val program: ProgramLowering) {
     fun ofFields(name: String, scope: Scope, fields: List<Declaration>): StaticStorage {
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
         val typeInfo = program.module.add(shape.layout.typeInfo())
-        return create(name, scope, shape, typeInfo) { instance -> initializers.fields(instance, shape, fields) }
+        return create(name, scope, shape, typeInfo, { program.storages.of(fields.first().source).initializer }) { instance ->
+            initializers.fields(instance, shape, fields)
+        }
     }
 
     fun ofObject(type: Declaration): StaticStorage {
         val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR }
-        return create(type.name, type.scope, program.shapes.of(type), program.classes.of(type).typeInfo) { instance ->
+        return create(type.name, type.scope, program.shapes.of(type), program.classes.of(type).typeInfo, { null }) { instance ->
             initializers.construct(instance, constructor)
         }
     }
@@ -28,10 +30,13 @@ internal class ThreadStorages(private val program: ProgramLowering) {
         program.module.add(MirGlobal(COUNT, bytes, Int.SIZE_BYTES, isConstant = true, isExported = true))
     }
 
-    private fun create(name: String, scope: Scope, shape: ClassShape, typeInfo: Int, initialize: FunctionLowering.(Int) -> Unit): StaticStorage {
-        val index = count++
+    private fun create(name: String, scope: Scope, shape: ClassShape, typeInfo: Int, shared: () -> LazyInitializer?, initialize: FunctionLowering.(Int) -> Unit): StaticStorage {
+        val index = count
+        count += 2
         val signature = Signature(emptyList(), Representation.REFERENCE)
-        val creator = program.lowered("create:$name", signature, scope, COLD) { threads.create(index, typeInfo, shape.layout) { initialize(it) } }
+        val creator = program.lowered("create:$name", signature, scope, COLD) {
+            threads.create(index, typeInfo, shape.layout, shared()) { initialize(it) }
+        }
         val accessor = program.lowered("local:$name", signature, scope) { threads.access(index, creator) }
         return StaticStorage(NO_GLOBAL, shape, null, accessor)
     }

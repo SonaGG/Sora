@@ -9,6 +9,7 @@ class PreparedTest(
     val optIns: List<String>,
     val needsIsolation: Boolean,
     val checksAssertions: Boolean,
+    val requiresCastChecks: Boolean,
 ) {
     val packages: Set<String> by lazy { modules.flatMap(TestModule::files).mapTo(HashSet()) { SourceHeader(it.text).packageName } }
 
@@ -18,7 +19,7 @@ class PreparedTest(
         val renamer = PackageRenamer(base, packages)
         val renamed = modules.map { module -> module.copy(files = module.files.map { it.copy(text = renamer.rename(it.text)) }) }
         val entry = if (entryPackage.isEmpty()) base else "$base.$entryPackage"
-        return PreparedTest(id, renamed, mainModule, entry, arguments, optIns, needsIsolation, checksAssertions)
+        return PreparedTest(id, renamed, mainModule, entry, arguments, optIns, needsIsolation, checksAssertions, requiresCastChecks)
     }
 
     companion object {

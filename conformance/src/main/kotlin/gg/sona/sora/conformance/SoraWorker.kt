@@ -22,7 +22,16 @@ object SoraWorker {
     }
 
     private fun compile(compiler: Compiler, request: List<String>, level: OptimizationLevel): List<String> = try {
-        compiler.compile(request.drop(3).map(Path::of), request[1], Path.of(request[0]), Target.WINDOWS_X64, level, checksAssertions = request[2].toBoolean())
+        val (output, entry, checksAssertions, requiresCastChecks) = request
+        compiler.compile(
+            klibs = request.drop(4).map(Path::of),
+            entry = entry,
+            output = Path.of(output),
+            target = Target.WINDOWS_X64,
+            level = level,
+            checksAssertions = checksAssertions.toBoolean(),
+            checksCasts = level == OptimizationLevel.DEBUG || requiresCastChecks.toBoolean(),
+        )
         emptyList<String>() + COMPILED
     } catch (failure: Throwable) {
         listOf(failure.javaClass.simpleName, failure.message.orEmpty(), location(failure))

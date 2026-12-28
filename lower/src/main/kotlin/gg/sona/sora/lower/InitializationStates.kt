@@ -4,6 +4,7 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class InitializationStates(private val program: ProgramLowering) {
@@ -19,10 +20,33 @@ internal class InitializationStates(private val program: ProgramLowering) {
         val state = builder.call(program.runtime.beginInitialization, MirType.I32, builder.parameter(0))
         builder.branch(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, FAILED)), 1, 2)
         builder.startBlock()
-        builder.call(thrower, MirType.VOID, builder.nullRef())
+        builder.call(reject, MirType.VOID)
         builder.unreachable()
         builder.startBlock()
         builder.ret(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, PENDING)))
+        function
+    }
+
+    val reject: Int by lazy {
+        val function = declare("rejectInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask, emptyList())
+        val builder = MirBuilder(program.module.functions[function])
+        builder.startBlock()
+        builder.call(thrower, MirType.VOID, builder.nullRef())
+        builder.unreachable()
+        function
+    }
+
+    val failThread: Int by lazy {
+        val function = declare("failThreadInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask, listOf(MirType.I32))
+        val builder = MirBuilder(program.module.functions[function])
+        val setter = program.external(ThreadStorageLowering.SET, ThreadStorageLowering.SETTER)
+        builder.startBlock()
+        val exception = HeapEmitter(builder, program.runtime).exception()
+        val index = builder.parameter(0)
+        builder.call(setter, MirType.VOID, index, builder.nullRef())
+        builder.call(setter, MirType.VOID, builder.binary(MirOp.ADD, index, builder.const(MirType.I32, 1)), exception)
+        builder.call(thrower, MirType.VOID, exception)
+        builder.unreachable()
         function
     }
 
@@ -39,13 +63,15 @@ internal class InitializationStates(private val program: ProgramLowering) {
 
     fun complete(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), DONE)
 
+    fun invalidate(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), FAILED)
+
     private fun end(builder: MirBuilder, flag: Int, state: Long) {
         builder.call(program.runtime.endInitialization, MirType.VOID, flag, builder.const(MirType.I32, state))
     }
 
-    private fun declare(name: String, result: MirType, flags: Int): Int {
+    private fun declare(name: String, result: MirType, flags: Int, parameters: List<MirType> = listOf(MirType.PTR)): Int {
         val coldness = FunctionFlag.MANAGED.mask or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
-        return program.module.add(MirFunction(name, result, listOf(MirType.PTR), coldness or flags))
+        return program.module.add(MirFunction(name, result, parameters, coldness or flags))
     }
 
     private companion object {

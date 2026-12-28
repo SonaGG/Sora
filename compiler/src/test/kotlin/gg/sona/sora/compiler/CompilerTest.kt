@@ -82,6 +82,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun constants() = checkRecorded("constants")
 
     @Test
+    fun iterations() = checkRecorded("iterations")
+
+    @Test
     fun inheritance() = checkRecorded("inheritance")
 
     @Test

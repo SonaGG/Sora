@@ -3,3 +3,11 @@
 3005 31 item 2900 6001 session 6 71
 5 [first] 1 written
 15 2 item 0 21 session 5 42
+true There was an error during file or class initialization, local
+true There was an error during file or class initialization, null
+true There was an error during file or class initialization, null
+true There was an error during file or class initialization, null
+true There was an error during file or class initialization, null
+true There was an error during file or class initialization, null
+true There was an error during file or class initialization, session
+true There was an error during file or class initialization, null
