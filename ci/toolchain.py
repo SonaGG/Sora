@@ -118,6 +118,13 @@ def extract(archive, target, decide):
     partial.rename(target)
 
 
+def mark_extracted(dependencies, name):
+    marker = dependencies / ".extracted"
+    names = marker.read_text().split() if marker.exists() else []
+    if name not in names:
+        marker.write_text("\n".join([*names, name]) + "\n")
+
+
 def install(url, target, decide):
     if target.exists():
         return
@@ -135,9 +142,9 @@ def main(host, konan):
         install(url, dependencies / name, keep_llvm)
     platform, extension = KOTLIN[host]
     install(f"{MAVEN}-{platform}.{extension}", konan / f"kotlin-native-prebuilt-{platform}-2.4.21", keep_kotlin)
-    for name in (LINUX_X64, LINUX_ARM64):
+    for name in (LINUX_X64, LINUX_ARM64, MINGW):
         install(f"{JETBRAINS}/{name}.tar.gz", dependencies / name, keep_all)
-    install(f"{JETBRAINS}/{MINGW}.tar.gz", dependencies / MINGW, keep_all)
+        mark_extracted(dependencies, name)
 
 
 if __name__ == "__main__":
