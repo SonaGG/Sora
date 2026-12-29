@@ -1,0 +1,9 @@
+missing
+lateinit property name has not been initialized
+set
+lateinit property text has not been initialized
+text
+1
+5
+[1, 3]
+12

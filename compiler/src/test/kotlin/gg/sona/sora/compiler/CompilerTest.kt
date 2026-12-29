@@ -27,6 +27,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
     private val klibs = listOf(
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
+        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "older.klib"),
         Path.of(System.getProperty("sora.test.interop"), host.target.klibName, "shapes.klib"),
         Path.of(System.getProperty("sora.test.stdlib")),
     ) + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
@@ -177,6 +178,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @Test
     fun traces() = checkRecorded("traces")
+
+    @Test
+    fun older() = checkRecorded("older")
 
     @Test
     fun coroutines() = checkRecorded("coroutines")

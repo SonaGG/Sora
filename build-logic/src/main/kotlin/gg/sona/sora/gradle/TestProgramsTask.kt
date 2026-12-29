@@ -9,6 +9,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -36,11 +37,22 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Input
     abstract val target: Property<String>
 
+    @get:Input
+    abstract val libraryName: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val olderFormat: Property<String>
+
     @get:Internal
     abstract val sourceRoot: DirectoryProperty
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
+
+    init {
+        libraryName.convention("programs")
+    }
 
     @TaskAction
     fun compile() {
@@ -54,7 +66,20 @@ abstract class TestProgramsTask @Inject constructor(
             args(sources.files.map { it.path }.sorted())
             libraries.files.forEach { args("-l", it.path) }
             if (sourceRoot.isPresent) args("-Xklib-relative-path-base=${sourceRoot.get().asFile.path}")
-            args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve("programs").path)
+            if (olderFormat.isPresent) args(olderFormatArguments(olderFormat.get()))
+            args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve(libraryName.get()).path)
         }
+    }
+
+    private fun olderFormatArguments(version: String): List<String> {
+        val standardLibrary = temporaryDir.resolve("stdlib")
+        files.sync {
+            from("${kotlinNativeHome.get()}/klib/common/stdlib")
+            into(standardLibrary)
+        }
+        val manifest = standardLibrary.resolve("default/manifest")
+        manifest.writeText(manifest.readText().replace(Regex("(?m)^abi_version=.*$"), "abi_version=$version.0"))
+        val versions = listOf("-language-version", version, "-api-version", version)
+        return listOf("-nostdlib", "-l", standardLibrary.path, "-XXLanguage:+ExportKlibToOlderAbiVersion") + versions
     }
 }

@@ -47,6 +47,15 @@ for (platform in RuntimePlatform.entries) {
         outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
     }
 
+    val olderPrograms = tasks.register<TestProgramsTask>("testOlderPrograms$suffix") {
+        sources.from(fileTree("src/test/older"))
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        libraryName.set("older")
+        olderFormat.set("2.3")
+        outputDirectory.set(layout.buildDirectory.dir("older-programs/${platform.directory}"))
+    }
+
     for (edit in listOf("original", "body", "text", "addition")) {
         val name = edit.replaceFirstChar(Char::uppercase)
         val root = layout.buildDirectory.dir("edit-sources/${platform.directory}/$edit")
@@ -68,7 +77,7 @@ for (platform in RuntimePlatform.entries) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interop) } }
-    testPrograms.configure { into(platform.klibName) { from(programs) } }
+    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {
