@@ -2,7 +2,7 @@ package subclasses
 
 import platform.darwin.NSObject
 
-open class Greeter(val name: String) : NSObject() {
+class Greeter(val name: String) : NSObject() {
     private val greeting = "Hello, $name"
 
     override fun description(): String = greeting

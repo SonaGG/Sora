@@ -15,7 +15,7 @@ fun greeters() {
     println(greeters)
     println((greeters as NSArray).componentsJoinedByString("; "))
     println(Greeter("Ada") == greeters[0])
-    println((greeters as NSArray).containsObject(Greeter("Bob")))
+    println((greeters as NSArray).containsObject(greeters[1]))
     println(greeters[1].hashCode())
     val described: NSObject = greeters[1]
     println(described.description)
