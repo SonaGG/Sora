@@ -1,6 +1,7 @@
 #include "Cleaners.h"
 
 #include "Heap.h"
+#include "JobPool.h"
 #include "KotlinCalls.h"
 #include "Outside.h"
 #include "Threading.h"
@@ -65,6 +66,7 @@ void Cleaners::run(void* argument) {
             outside([&] { waitWhileEqual(&cleaners.signal_, signal, kForever); });
             continue;
         }
+        JobPool pool;
         if (auto* failure = sora_run_cleaner(action)) Kotlin_processUnhandledException(failure);
         if (!__atomic_sub_fetch(&cleaners.pending_, 1, __ATOMIC_RELEASE)) wakeAll(&cleaners.pending_);
     }

@@ -1,5 +1,6 @@
 #include "WorkerRegistry.h"
 
+#include "JobPool.h"
 #include "KotlinCalls.h"
 #include "Outside.h"
 #include "Threading.h"
@@ -181,6 +182,7 @@ void WorkerRegistry::terminate(Worker& worker, Future* future) {
 }
 
 void WorkerRegistry::execute(Worker& worker, Job& job) {
+    JobPool pool;
     if (job.kind == Job::kDelayed) {
         auto* failure = sora_run_operation(job.argument);
         if (failure && worker.reportsFailures) Kotlin_processUnhandledException(failure);
