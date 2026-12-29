@@ -28,6 +28,10 @@ object Main {
         val (report, duration) = measureTimedValue { measure(home, kotlinHome, tests, options) }
         write(home.resolve("build/report"), report)
         println("Finished in $duration")
+        if (report.passRate < options.minimum) {
+            System.err.println("Fewer than ${options.minimum}% of the tests passed")
+            exitProcess(1)
+        }
         exitProcess(0)
     }
 
