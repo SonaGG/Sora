@@ -18,6 +18,8 @@ jobs:
     name: Code rules
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      hosts: ${{ steps.hosts.outputs.hosts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,20 +33,19 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - run: ./gradlew codeRules
       - run: python3 ci/test_version.py
+      - id: hosts
+        run: echo "hosts=$(jq -c . ci/hosts.json)" >> "$GITHUB_OUTPUT"
 
   test:
-    name: ${{ matrix.host }}
+    name: ${{ matrix.host }}${{ !matrix.required && ' (allowed to fail)' || '' }}
     needs: rules
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ !matrix.required }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - host: linux-x64
-            runner: ubuntu-24.04
-          - host: windows-x64
-            runner: windows-2025
+        include: ${{ fromJSON(needs.rules.outputs.hosts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,3 +85,24 @@ jobs:
             conformance/build/report
             **/hs_err_pid*.log
           retention-days: 7
+
+  release:
+    name: Release
+    needs: test
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/release.yml
+    with:
+      dry-run: ${{ github.ref != 'refs/heads/main' }}
+    secrets:
+      MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+      MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
