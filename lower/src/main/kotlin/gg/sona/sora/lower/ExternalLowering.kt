@@ -15,6 +15,7 @@ internal class ExternalLowering(
     fun lower(name: String, arguments: IntArray): Int {
         ELEMENT_ADDRESSES[name]?.let { return builder.toPointer(builder.addressBits(elementAddress(it, arguments[0], arguments[1]))) }
         ByteAccess.of(name)?.let { return bytes(it, arguments) }
+        if (name in COPIES) return copy(name, arguments)
         val [type, operation] = ARRAY_OPERATIONS[name.removeSuffix(UNCHECKED)] ?: return lowerOther(name, arguments)
         val array = arguments[0]
         if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
@@ -41,6 +42,19 @@ internal class ExternalLowering(
         if (!access.isStore) return builder.load(access.element.type, address, 1, flags)
         builder.store(address, arguments[2], 1, flags)
         return Flow.NONE
+    }
+
+    private fun copy(name: String, arguments: IntArray): Int {
+        val [source, from, target, to, count] = arguments
+        val copied = flow.join()
+        val isEmpty = flow.split(builder.compare(IntPredicate.EQ, count, builder.const(MirType.I32, 0)))
+        check(builder.compare(IntPredicate.ULE, from, heap.arrayLength(source)), "ArrayIndexOutOfBoundsException")
+        check(builder.compare(IntPredicate.ULE, to, heap.arrayLength(target)), "ArrayIndexOutOfBoundsException")
+        flow.jump(copied)
+        flow.enterFalse(isEmpty)
+        flow.call(program.external(name, COPY), MirType.VOID, *arguments)
+        flow.jump(copied)
+        return flow.place(copied)
     }
 
     private fun widen(value: Int): Int = builder.convert(MirOp.ZEXT, value, MirType.I64)
@@ -76,8 +90,10 @@ internal class ExternalLowering(
         return flow.place(result)
     }
 
-    private fun checkIndex(index: Int, length: Int, exception: String) {
-        val isInside = flow.split(builder.compare(IntPredicate.ULT, index, length))
+    private fun checkIndex(index: Int, length: Int, exception: String) = check(builder.compare(IntPredicate.ULT, index, length), exception)
+
+    private fun check(condition: Int, exception: String) {
+        val isInside = flow.split(condition)
         val inside = flow.join()
         flow.jump(inside)
         flow.enterFalse(isInside)
@@ -94,6 +110,11 @@ internal class ExternalLowering(
         }.toMap()
         private val ELEMENT_ADDRESSES = ArrayType.entries.filter { it.element.isPrimitive }
             .associateBy { "Kotlin_Arrays_get${it.name}AddressOfElement" }
+        private val COPIES = ArrayType.entries.mapTo(HashSet()) { "Kotlin_${it.name}_copyImpl" }
+        private val COPY = Signature(
+            listOf(Representation.REFERENCE, Representation.INT, Representation.REFERENCE, Representation.INT, Representation.INT),
+            Representation.UNIT,
+        )
         private val OTHERS = setOf(
             "Kotlin_Double_isNaN", "Kotlin_Float_isNaN", "Kotlin_String_getStringLength", "Kotlin_String_get", "Kotlin_Any_getTypeInfo",
             "Kotlin_emptyArray", "Kotlin_Double_toInt", "Kotlin_Float_toInt",
@@ -102,6 +123,6 @@ internal class ExternalLowering(
         )
 
         fun isInline(name: String): Boolean =
-            name.removeSuffix(UNCHECKED) in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS || ByteAccess.of(name) != null
+            name.removeSuffix(UNCHECKED) in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in COPIES || name in OTHERS || ByteAccess.of(name) != null
     }
 }
