@@ -48,11 +48,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     )
 
     @Test
-    fun numbers() = check(
-        "numbers", "832040", "111", "56", "negative", "zero", "large even", "other", "5", "-2147483648",
-        "-9223372036854775808", "-2147483648", "0", "-3", "-1", "2", "15", "-4", "1099511627776", "44", "x", "true",
-        "sum: 5, long: 4000000000, flag: false",
-    )
+    fun numbers() = checkRecorded("numbers")
 
     @Test
     fun stringsSurviveCollections() {
@@ -187,6 +183,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @Test
     fun pointers() = checkRecorded("pointers")
+
+    @Test
+    fun replacement() = checkRecorded("replacement")
 
     @Test
     fun transitions() = checkRecorded("transitions")

@@ -102,6 +102,14 @@ class NativeCodegenTest {
         assertContains(ir, Regex("""@"type:second.*" = """))
     }
 
+    @Test
+    fun replacesObjectsThatStayLocal() {
+        val local = ir(SampleModules.objects(escapes = false))
+        assertFalse("sora_allocate" in local)
+        assertContains(local, "ret i64 %1")
+        assertContains(ir(SampleModules.objects(escapes = true)), "sora_allocate")
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 

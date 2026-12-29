@@ -6,7 +6,7 @@ import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class TypeFlow(private val module: MirModule, private val allocate: Int, selectors: Collection<Selector>) {
+internal class TypeFlow(private val module: MirModule, private val allocators: Set<Int>, selectors: Collection<Selector>) {
     private val functions = module.functions
     private val open = addressed()
     private val states = Array(functions.size) { FunctionTypes(functions[it].parameterTypes.size, it in open) }
@@ -86,7 +86,7 @@ internal class TypeFlow(private val module: MirModule, private val allocate: Int
         val callee = function.first[instruction]
         val isReference = function.type(instruction) == MirType.REF
         val arguments = IntArray(function.third[instruction]) { function.extra[function.second[instruction] + it] }
-        if (callee == allocate) {
+        if (callee in allocators) {
             val type = arguments[0].takeIf { function.op(it) == MirOp.GLOBAL_ADDRESS } ?: return TypeSet.UNKNOWN
             return TypeSet.of(function.first[type])
         }

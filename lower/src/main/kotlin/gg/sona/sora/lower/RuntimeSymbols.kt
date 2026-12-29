@@ -9,6 +9,7 @@ class RuntimeSymbols(private val module: MirModule) {
     val allocate = module.add(
         MirFunction("sora_allocate", MirType.REF, listOf(MirType.PTR, MirType.I32), FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask),
     )
+    val create = module.add(MirFunction("sora.new", MirType.REF, listOf(MirType.PTR, MirType.I64), 0))
     val remember = module.add(
         MirFunction(
             "sora_remember",

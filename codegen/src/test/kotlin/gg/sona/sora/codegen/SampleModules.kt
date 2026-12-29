@@ -64,6 +64,23 @@ internal object SampleModules {
         return module
     }
 
+    fun objects(escapes: Boolean): MirModule {
+        val module = MirModule("sample")
+        val create = module.add(MirFunction("sora.new", MirType.REF, listOf(MirType.PTR, MirType.I64), 0))
+        val keep = module.add(MirFunction("keep", MirType.VOID, listOf(MirType.REF), 0))
+        val run = MirFunction("run", MirType.I64, listOf(MirType.PTR, MirType.I64), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        builder.startBlock()
+        val instance = builder.call(create, MirType.REF, builder.parameter(0), builder.const(MirType.I64, 24))
+        val field = builder.offset(instance, 8)
+        builder.store(field, builder.parameter(1), 8)
+        if (escapes) builder.call(keep, MirType.VOID, instance)
+        val untouched = builder.load(MirType.I64, builder.offset(instance, 16), 8)
+        builder.ret(builder.binary(MirOp.ADD, builder.load(MirType.I64, field, 8), untouched))
+        return module
+    }
+
     private fun foreign(name: String, result: MirType, parameters: List<MirType>): MirFunction =
         MirFunction("knifunptr_platform_posix_$name#0", result, parameters, FunctionFlag.FOREIGN.mask)
 

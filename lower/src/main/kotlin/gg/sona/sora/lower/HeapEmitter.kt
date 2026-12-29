@@ -29,19 +29,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun allocate(typeInfo: Int, layout: ObjectLayout): Int {
         if (isCold) return builder.call(runtime.allocate, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I32, 0))
         val size = layout.instanceSize + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
-        val type = builder.globalAddress(typeInfo)
-        val fast = builder.nextBlock
-        val top = reserve(typeInfo, fast, fast + 1) { builder.binary(MirOp.ADD, it, builder.const(MirType.I64, size.toLong())) }
-        storeType(top, type)
-        builder.branch(fast + 2)
-        startBlock()
-        val slow = builder.call(runtime.allocate, MirType.REF, type, builder.const(MirType.I32, 0))
-        builder.branch(fast + 2)
-        startBlock()
-        val result = builder.phi(MirType.REF, 2)
-        builder.setIncoming(result, 0, fast, top)
-        builder.setIncoming(result, 1, fast + 1, slow)
-        return result
+        return builder.call(runtime.create, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I64, size.toLong()))
     }
 
     fun allocateArray(typeInfo: Int, layout: ObjectLayout, count: Int, failure: Int) {

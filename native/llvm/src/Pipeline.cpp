@@ -1,5 +1,6 @@
 #include "Pipeline.h"
 
+#include "Allocations.h"
 #include "Conversions.h"
 #include "FailureOutlining.h"
 #include "FrameTables.h"
@@ -79,6 +80,14 @@ void separateSafepoints(llvm::Module& module) {
     }
 }
 
+void replaceObjects(llvm::FunctionPassManager& passes, llvm::OptimizationLevel) { passes.addPass(ScalarReplacementPass()); }
+
+void placeAllocations(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {
+    if (level == llvm::OptimizationLevel::O0) return;
+    passes.addPass(llvm::createModuleToFunctionPassAdaptor(ScalarReplacementPass()));
+    passes.addPass(AllocationExpansionPass());
+}
+
 std::string verify(llvm::Module& module) {
     std::string message;
     llvm::raw_string_ostream stream(message);
@@ -91,7 +100,10 @@ std::string verify(llvm::Module& module) {
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
-    if (level != 0) {
+    if (level == 0) {
+        expandAllocations(module);
+    } else {
+        describeAllocations(module);
         outlineFailures(module);
         creditCheapCalls(module);
         limitAbsorption(module);
@@ -109,6 +121,8 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerLoopAnalyses(loops);
     builder.crossRegisterProxies(loops, functions, components, modules);
 
+    builder.registerScalarOptimizerLateEPCallback(replaceObjects);
+    builder.registerOptimizerEarlyEPCallback(placeAllocations);
     builder.registerOptimizerEarlyEPCallback(unrollRecursion);
     builder.registerVectorizerStartEPCallback(addRangeChecks);
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)

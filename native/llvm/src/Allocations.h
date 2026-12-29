@@ -1,0 +1,25 @@
+#pragma once
+
+#include "llvm/IR/InstrTypes.h"
+#include "llvm/IR/Module.h"
+#include "llvm/IR/PassManager.h"
+
+namespace sora {
+
+void describeAllocations(llvm::Module& module);
+void expandAllocations(llvm::Module& module);
+
+class AllocationExpansionPass : public llvm::PassInfoMixin<AllocationExpansionPass> {
+public:
+    llvm::PreservedAnalyses run(llvm::Module& module, llvm::ModuleAnalysisManager&) {
+        expandAllocations(module);
+        return llvm::PreservedAnalyses::none();
+    }
+};
+
+class ScalarReplacementPass : public llvm::PassInfoMixin<ScalarReplacementPass> {
+public:
+    llvm::PreservedAnalyses run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses);
+};
+
+}

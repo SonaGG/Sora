@@ -52,7 +52,7 @@ class TreesProgram(private val iterations: Long) {
         val heap = HeapEmitter(builder, runtime)
         heap.startBlock()
         val leafCheck = builder.compare(IntPredicate.EQ, builder.parameter(0), builder.const(MirType.I32, 0))
-        builder.branch(leafCheck, 1, 5)
+        builder.branch(leafCheck, 1, 2)
         heap.startBlock()
         val leaf = heap.allocate(treeType, layout)
         builder.ret(leaf)

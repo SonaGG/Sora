@@ -56,8 +56,9 @@ abstract class EndToEndTest(private val host: ProgramHost, private val largestEx
         for (level in OptimizationLevel.entries) {
             val (sum, young, full) = run(BarrierProgram(iterations = 500).build(), "barrier", level)
             assertEquals(500L * 499, sum, "$level")
-            assertEquals(1502, young, "$level")
-            assertTrue(full in 187..375, "$level: $full")
+            val allocations = if (level == OptimizationLevel.DEBUG) 1502L else 1002L
+            assertEquals(allocations, young, "$level")
+            assertTrue(full in allocations / 8..allocations / 4, "$level: $full")
         }
     }
 

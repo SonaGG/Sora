@@ -14,4 +14,5 @@ fun main() {
     println(first.memoryUsageAfter.getValue("heap").totalObjectsSizeBytes > 0)
     GC.collect()
     println(checkNotNull(GC.lastGCInfo).epoch > first.epoch)
+    check(held.last() == "item 999")
 }

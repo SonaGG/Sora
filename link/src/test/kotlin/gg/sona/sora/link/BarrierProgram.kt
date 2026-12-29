@@ -47,7 +47,7 @@ internal class BarrierProgram(private val iterations: Long) {
         val zero = builder.const(MirType.I64, 0)
         val elements = builder.const(MirType.I32, TABLE_ELEMENTS.toLong())
         val table = builder.call(runtime.allocate, MirType.REF, builder.globalAddress(tableType), elements)
-        val holder = heap.allocate(holderType, holderLayout)
+        val holder = builder.call(runtime.allocate, MirType.REF, builder.globalAddress(holderType), builder.const(MirType.I32, 0))
         val entry = heap.block
         val loop = builder.nextBlock
         builder.branch(loop)
