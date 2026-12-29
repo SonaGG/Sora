@@ -1,0 +1,12 @@
+3
+[first, 2, null]
+true|2|null
+1+2+null
+x,y,z
+{"names":["only"],"numbers":[1,2,3.5]}
+[names, numbers]
+6.5
+true
+false
+null
+NSCocoaErrorDomain

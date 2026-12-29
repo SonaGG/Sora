@@ -1,0 +1,15 @@
+11
+HELLO WORLD
+[hello, world]
+6 5
+grüße 😀
+7-seven-2.5
+43
+42
+{{1, 2}, {3, 4}}
+https://example.com/first/second
+second
+true
+true
+false true true
+false false false
