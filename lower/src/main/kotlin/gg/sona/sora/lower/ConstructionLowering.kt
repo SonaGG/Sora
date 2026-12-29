@@ -103,7 +103,7 @@ internal class ConstructionLowering(
     private fun add(left: Int, right: Int): Int = builder.binary(MirOp.ADD, left, right)
 
     private companion object {
-        const val MOST_HELD = 64
+        const val MOST_HELD = 16
         const val ANY_CONSTRUCTOR = "kotlin/Any.<init>"
         const val ENUM_CONSTRUCTOR = "kotlin/Enum.<init>"
     }
