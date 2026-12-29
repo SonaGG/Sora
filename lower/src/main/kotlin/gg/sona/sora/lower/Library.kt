@@ -15,6 +15,7 @@ class Library(
     loadIndex: () -> KlibIndex? = { ir?.let(KlibIndex::build) },
 ) {
     val name: String = klib.manifest.uniqueName
+    val isPlatform: Boolean = name.startsWith(PLATFORM)
     internal val sharesVariables: Boolean = klib.manifest.abiVersion >= SHARING
     internal val declarations = HashMap<Fingerprint, Declaration>()
     internal val entries by lazy(loadEntries)
@@ -47,6 +48,7 @@ class Library(
     }
 
     private companion object {
+        const val PLATFORM = "org.jetbrains.kotlin.native.platform."
         val SHARING = AbiVersion(2, 4, 0)
     }
 }

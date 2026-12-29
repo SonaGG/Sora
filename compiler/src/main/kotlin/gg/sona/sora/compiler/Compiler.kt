@@ -59,10 +59,11 @@ class Compiler(
         val name = target.klibName
         val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.optimized(module, smallestSplit, largestUnit) }
         val objects = report.measure(BuildPhase.COMPILE) { units.compile(plan, options, foreign.flatMap { it.stubs(name) }, report) }
-        val foreignOptions = foreign.flatMap { it.linkerOptions(name) }
+        val linked = libraries.filter { !it.isPlatform || it in foreign }
+        val foreignOptions = linked.flatMap { it.linkerOptions(name) }
         RuntimeSymbolCheck.guard(module) {
             report.measure(BuildPhase.LINK) {
-                linker.link(objects, output, foreign.flatMap { it.included(name) }, foreignOptions + linkerOptions, debuggable)
+                linker.link(objects, output, linked.flatMap { it.included(name) }, foreignOptions + linkerOptions, debuggable)
             }
         }
         if (key != null && ProgramCache.accepts(foreignOptions)) checkNotNull(programs).store(key, output)

@@ -28,9 +28,8 @@ abstract class CompilerTest(private val host: ProgramHost) {
     private val klibs = listOf(
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "older.klib"),
-        Path.of(System.getProperty("sora.test.interop"), host.target.klibName, "shapes.klib"),
         Path.of(System.getProperty("sora.test.stdlib")),
-    ) + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
+    ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
 
     @BeforeEach
     fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
@@ -194,6 +193,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun posix() = checkRecorded("posix")
 
     @Test
+    fun linksArchivesOfLibrariesWithoutCalledFunctions() = check("distance", "40")
+
+    @Test
     fun interop() = checkRecorded("interop")
 
     @Test
@@ -293,6 +295,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     protected companion object {
         val NORMAL = listOf(false)
+        private val INTEROP = listOf("shapes.klib", "distant.klib", "carrier.klib")
         private val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }
