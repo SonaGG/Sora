@@ -3,9 +3,8 @@ import gg.sona.sora.gradle.SoraToolchain
 
 plugins {
     kotlin("jvm")
+    id("sora.version")
 }
-
-group = "gg.sona"
 
 kotlin {
     jvmToolchain(25)

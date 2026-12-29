@@ -2,3 +2,8 @@ a026ede10b5dc2f2dcba91115338040ba62558ca14cf1a18cfba50768b245385 aarch64-unknown
 a048397d50fb5a2bd6cc0f89d5a30e0b8ff0373ebff9c1d78ce1f1fb7f185a50 x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2.tar.gz
 4935d8c8da90a2d2a8ff51da7d2c264c0d6026e1d35a8f169e218d9209965678 kotlin-native-prebuilt-2.4.21-linux-x86_64.tar.gz
 8b2d7484b4bda956db07f10c72c5ef4d218ccf662f265cfe6462826c1e9334fe llvm-21-x86_64-linux-dev-116.tar.gz
+57e2a1dde985b94cc2e7e4ea90d05cfef5794dfb853bf24ad77647a221ab005d llvm-21-x86_64-windows-dev-150.zip
+50b7c3b4c91661753e2c23de00d4d7d113264c947f7ec6836eac085e16f602e8 msys2-mingw-w64-x86_64-2.tar.gz
+9b77b3972a05e35ddfa0dd9d50eb3ddc20618c9cc6cead1bc6f6d41d2cad24bd kotlin-native-prebuilt-2.4.21-windows-x86_64.zip
+bf4edb526d91e17d0862102f69250525d788e79011f86c2c64362749adf260ae kotlin-native-prebuilt-2.4.21-macos-aarch64.tar.gz
+741799f163ad240f7fe54fae5334490c5a8a8fca9b9e9d39495db497b4f1763c kotlin-native-prebuilt-2.4.21-macos-x86_64.tar.gz

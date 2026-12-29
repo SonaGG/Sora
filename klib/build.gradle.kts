@@ -1,5 +1,5 @@
 plugins {
-    id("sora.kotlin")
+    id("sora.library")
 }
 
 tasks.test {

@@ -3,7 +3,7 @@ import gg.sona.sora.gradle.TestInteropTask
 import gg.sona.sora.gradle.TestProgramsTask
 
 plugins {
-    id("sora.kotlin")
+    id("sora.library")
     application
 }
 
@@ -84,13 +84,20 @@ for (platform in toolchain.targets.get()) {
 fun toolProperties(): CommandLineArgumentProvider {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
+    val dependencies = toolchain.dependencies
     return CommandLineArgumentProvider {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
             "-Dsora.runtime.dir=${runtimeDirectory.get()}",
-            "-Dsora.dependencies=${toolchain.dependencies.get()}",
+            "-Dsora.dependencies=${dependencies.get()}",
         )
     }
+}
+
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    filesMatching("sora.properties") { expand("version" to version) }
 }
 
 application {

@@ -9,9 +9,10 @@ import kotlin.system.exitProcess
 object Main {
     @JvmStatic
     fun main(arguments: Array<String>) {
+        if ("--version" in arguments) return println("Sora ${SoraVersion.name}")
         val (flags, values) = arguments.partition { it.startsWith("-") }
         if (values.size < 3) {
-            System.err.println("Usage: sora [-g] [-debug] [-stress] [-no-field-facts] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
+            System.err.println("Usage: sora --version | sora [-g] [-debug] [-stress] [-no-field-facts] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)

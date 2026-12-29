@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+script="$0"
+while [ -L "$script" ]; do
+    target="$(readlink "$script")"
+    case "$target" in
+        /*) script="$target" ;;
+        *) script="$(dirname "$script")/$target" ;;
+    esac
+done
+home="$(cd "$(dirname "$script")/.." && pwd)"
+java="java"
+if [ -n "$JAVA_HOME" ]; then java="$JAVA_HOME/bin/java"; fi
+
+exec "$java" -Xss64m --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
+    "-Dsora.home=$home" -cp "$home/server/*" gg.sona.sora.server.Launcher "$@"

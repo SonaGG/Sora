@@ -1,8 +1,10 @@
 import gg.sona.sora.gradle.DistributionTask
+import gg.sona.sora.gradle.HostFiles
 import gg.sona.sora.gradle.SoraToolchain
 
 plugins {
     id("sora.kotlin")
+    id("sora.publish")
 }
 
 val driver = configurations.dependencyScope("driver")
@@ -33,4 +35,50 @@ tasks.register<DistributionTask>("distribution") {
     driverDirectory.from(driverPath)
     runtimeDirectory.from(runtimePath)
     outputDirectory = layout.buildDirectory.dir("distributions")
+}
+
+val archives = tasks.register("archives") {
+    group = "build"
+    description = "Packs Sora for every host whose driver and runtime are in the directory sora.hosts"
+}
+
+fun AbstractArchiveTask.pack(host: String, driver: Any, runtimes: List<Any>) {
+    archiveBaseName = "sora"
+    archiveClassifier = host
+    destinationDirectory = layout.buildDirectory.dir("archives")
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    into("sora-$version")
+    into("bin") {
+        from("src/main/scripts") { include(if (host.startsWith("windows")) "sora.bat" else "sora") }
+        filePermissions { unix("755") }
+    }
+    into("client") {
+        from(clientPath) { rename("kotlin-stdlib-.*", "kotlin-stdlib.jar") }
+    }
+    into("server") { from(tasks.jar, configurations.runtimeClasspath) }
+    into("native") { from(driver) }
+    into("runtime") { from(runtimes) }
+}
+
+fun archive(host: String, driver: Any, runtimes: List<Any>): TaskProvider<out AbstractArchiveTask> {
+    val name = "archive" + host.split('-').joinToString("") { it.replaceFirstChar(Char::uppercase) }
+    return if (host.startsWith("windows")) {
+        tasks.register<Zip>(name) { pack(host, driver, runtimes) }
+    } else {
+        tasks.register<Tar>(name) {
+            pack(host, driver, runtimes)
+            compression = Compression.GZIP
+            archiveExtension = "tar.gz"
+        }
+    }
+}
+
+val hosts = providers.gradleProperty("sora.hosts").map { HostFiles(file(it)) }.orNull
+val packed = hosts?.names?.map { archive(it, hosts.driver(it), hosts.runtimes()) }
+    ?: listOf(archive(toolchain.host.runtime.directory, driverPath, listOf(runtimePath)))
+archives.configure { dependsOn(packed) }
+
+publishing.publications.register<MavenPublication>("distribution") {
+    packed.forEach { artifact(it) }
 }
