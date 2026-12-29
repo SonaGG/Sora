@@ -3,6 +3,7 @@
 #include "Platform.h"
 #include "ProgramArguments.h"
 #include "ProgramUnwinding.h"
+#include "StackBottom.h"
 
 extern "C" {
 
@@ -34,7 +35,7 @@ int main(int count, char** arguments) {
     sora::programArguments = {count, arguments};
     relocateAddresses();
     sora::prepareUnwinding();
-    sora_start();
+    sora_run_first([](void*) { sora_start(); }, nullptr);
 }
 
 namespace sora {

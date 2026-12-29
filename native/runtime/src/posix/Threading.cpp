@@ -4,6 +4,7 @@
 #include <sched.h>
 
 #include "Platform.h"
+#include "StackBottom.h"
 
 namespace sora {
 
@@ -17,7 +18,7 @@ struct Start {
 void* run(void* parameter) {
     auto start = *static_cast<Start*>(parameter);
     freeNative(parameter);
-    start.routine(start.argument);
+    sora_run_first(start.routine, start.argument);
     return nullptr;
 }
 
