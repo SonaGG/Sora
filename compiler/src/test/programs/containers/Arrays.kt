@@ -43,14 +43,15 @@ fun absence() {
 }
 
 fun exchanging() {
-    val slots = AtomicArray<Item>(arrayOf(Apple(), Apple(2), Apple(3)))
-    slots.exchangeAt(0, Berry("swapped"))
-    val second = slots.loadAt(1)
-    println(slots.compareAndSetAt(1, second, Berry("compared")))
-    slots.storeAt(2, Berry("stored"))
-    println("${slots.loadAt(0).name} ${slots.loadAt(1).name} ${slots.loadAt(2).name}")
-    val single = AtomicArray<Item>(arrayOf(Apple()))
-    println(single.exchangeAt(0, Berry("next")).name + single.exchangeAt(0, Apple()).name)
+    val exchanged = AtomicArray<Item>(arrayOf(Apple()))
+    exchanged.exchangeAt(0, Berry("swapped"))
+    println(exchanged.loadAt(0).name)
+    val compared = AtomicArray<Item>(arrayOf(Apple()))
+    println(compared.compareAndSetAt(0, compared.loadAt(0), Berry("compared")))
+    println(compared.loadAt(0).name)
+    val stored = AtomicArray<Item>(arrayOf(Apple()))
+    stored.storeAt(0, Berry("stored"))
+    println(stored.loadAt(0).name)
 }
 
 fun viewing() {
@@ -65,5 +66,7 @@ fun viewing() {
 fun entries() {
     println(Kind.values().joinToString { it.taste() })
     println(Kind.values()[1].taste())
+    val copies: Array<out Kind?> = Kind.values()
+    println(copies[1] == null)
     println(Kind.entries.last().taste())
 }

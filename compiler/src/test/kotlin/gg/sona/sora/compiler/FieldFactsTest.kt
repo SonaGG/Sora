@@ -34,6 +34,15 @@ class FieldFactsTest {
     }
 
     @Test
+    fun callsOnElementsDependOnTheListTheyAreIn() {
+        for ((name, target) in listOf("louder" to "facts/Loud.sound", "quieter" to "facts/Quiet.sound")) {
+            assertTrue(calls(plain, name).any { it.startsWith("dispatch:facts/Voice.sound") })
+            assertTrue(calls(module, name).none { it.startsWith("dispatch:facts/Voice.sound") })
+            assertTrue(calls(module, name).any { it.startsWith(target) })
+        }
+    }
+
+    @Test
     fun callsOnFieldsWithFewClassesCompareOnlyThose() {
         val name = calls(module, "chosen").single()
         assertTrue(name.startsWith("dispatch:"))

@@ -5,5 +5,8 @@ import kotlin.test.Test
 
 class LinuxCompilerTest : CompilerTest(ProgramHost.LINUX) {
     @Test
+    fun containers() = checkRecorded("containers")
+
+    @Test
     fun fields() = checkRecorded("fields")
 }

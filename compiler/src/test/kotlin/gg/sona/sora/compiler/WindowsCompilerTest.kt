@@ -14,6 +14,9 @@ class WindowsCompilerTest : CompilerTest(ProgramHost.WINDOWS) {
     fun facts() = checkRecorded("facts")
 
     @Test
+    fun containers() = checkRecorded("containers")
+
+    @Test
     fun fields() = checkRecorded("fields")
 
     @Test

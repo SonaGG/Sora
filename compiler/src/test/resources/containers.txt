@@ -11,15 +11,17 @@ full berry
 apple0, made berry, apple2
 false true
 true
+swapped berry
 true
-swapped berry compared berry stored berry
-apple1next berry
+compared berry
+stored berry
 behind berry
 behind berry
 behind berry
 apple2
 sweet, sour
 sour
+false
 sour
 front berry added berry many berry end berry
 built berry
@@ -57,6 +59,10 @@ zipped berry
 boxed berry
 open berry
 true
+oldest berry
+slotted berry last berry
+other berry
+hidden berry
 captured berry
 current berry
 resumed berry

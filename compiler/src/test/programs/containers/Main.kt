@@ -20,22 +20,6 @@ val shared = mutableListOf<Item>(Apple())
 
 private var waiting: Continuation<Item>? = null
 
-fun boxing() {
-    val box = Box<Item>(Apple())
-    box::value.set(Berry("boxed"))
-    println(box.value.name)
-    val open = Box<Item>(Apple())
-    reopen(open)
-    println(open.value.name)
-    val empty = Box<Item?>(null)
-    println(empty.value == null)
-}
-
-@Suppress("UNCHECKED_CAST")
-private fun reopen(box: Box<*>) {
-    (box as Box<Any>).value = Berry("open")
-}
-
 fun capturing() {
     val list = mutableListOf<Item>(Apple())
     val action = { item: Item -> list.add(item) }
@@ -98,6 +82,9 @@ fun main() {
     mapping()
     collecting()
     boxing()
+    crowding(0)
+    missing(false)
+    hidden()
     capturing()
     suspending()
     calledBack()
