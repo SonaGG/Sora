@@ -2,7 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.IntBuffer
 
-internal class FlowGraph(private val visit: (site: Int) -> Unit) {
+internal class FlowGraph(private val contexts: Contexts, private val leave: (holder: Int) -> Unit, private val visit: (site: Int) -> Unit) {
     private val types = ArrayList<TypeSet>()
     private val states = IntBuffer()
     private val edges = IntBuffer()
@@ -30,7 +30,7 @@ internal class FlowGraph(private val visit: (site: Int) -> Unit) {
 
     fun watch(source: Int, site: Int) {
         link(source, site.inv())
-        if (!types[source].isEmpty) visit(site)
+        if (!types[source].isEmpty || acceptsNull(source)) visit(site)
     }
 
     fun run() {
@@ -55,12 +55,15 @@ internal class FlowGraph(private val visit: (site: Int) -> Unit) {
     }
 
     private fun add(node: Int, added: TypeSet, acceptsNull: Boolean) {
-        val merged = types[node] + added
+        val leaving = ArrayList<Int>(0)
+        val merged = types[node].join(added, contexts, leaving::add)
         val state = if (acceptsNull) states[node] or ACCEPTS_NULL else states[node]
-        if (merged === types[node] && state == states[node]) return
-        types[node] = merged
-        states[node] = state or QUEUED
-        if (state and QUEUED == 0) pending.addLast(node)
+        if (merged !== types[node] || state != states[node]) {
+            types[node] = merged
+            states[node] = state or QUEUED
+            if (state and QUEUED == 0) pending.addLast(node)
+        }
+        leaving.forEach(leave)
     }
 
     private fun link(source: Int, target: Int) {

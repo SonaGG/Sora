@@ -14,7 +14,7 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     private val byIndex = selectors.associateBy { it.index }
     private val tests = program.typeTests.matches()
     private val constructions = if (usesFields) Constructions(module, program.fields, program.runtime, program.initialized, selectors) else null
-    private val values = ValueFlow(module, program.runtime, selectors, program.fields, constructions?.let { it::isMissing })
+    private val values = ValueFlow(program, constructions?.let { it::isMissing })
 
     fun apply() {
         constructions?.analyze()

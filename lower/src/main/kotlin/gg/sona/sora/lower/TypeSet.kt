@@ -5,16 +5,32 @@ internal class TypeSet private constructor(private val types: IntArray) {
 
     val isEmpty: Boolean get() = types.isEmpty() && !isUnknown
 
-    fun forEach(action: (Int) -> Unit) = types.forEach(action)
+    val size: Int get() = types.size
+
+    operator fun get(index: Int): Int = types[index]
+
+    operator fun contains(type: Int): Boolean = type in types
 
     fun toList(): List<Int> = types.asList()
 
-    operator fun plus(other: TypeSet): TypeSet {
-        if (this === other || isUnknown || other.isEmpty) return this
-        if (other.isUnknown || isEmpty) return other
-        val added = other.types.filter { it !in types }
-        if (added.isEmpty()) return this
-        return if (types.size + added.size > LIMIT) UNKNOWN else TypeSet(types + added)
+    fun join(other: TypeSet, contexts: Contexts, leave: (Int) -> Unit): TypeSet {
+        if (this === other || other.isEmpty) return this
+        if (isUnknown || other.isUnknown) return UNKNOWN.also { (if (isUnknown) other else this).types.forEach(leave) }
+        if (isEmpty) return other
+        if (other.types.all { it in types }) return this
+        val merged = absorb((types + other.types).distinct(), contexts, leave)
+        if (merged.size <= LIMIT) return settle(merged)
+        merged.forEach(leave)
+        val plain = merged.map(contexts::typeOf).distinct()
+        return if (plain.size > LIMIT) UNKNOWN else settle(plain)
+    }
+
+    private fun settle(merged: List<Int>): TypeSet = merged.toIntArray().let { if (it.contentEquals(types)) this else TypeSet(it) }
+
+    private fun absorb(all: List<Int>, contexts: Contexts, leave: (Int) -> Unit): List<Int> = all.filter { type ->
+        val isAbsorbed = contexts.isContext(type) && contexts.typeOf(type) in all
+        if (isAbsorbed) leave(type)
+        !isAbsorbed
     }
 
     companion object {

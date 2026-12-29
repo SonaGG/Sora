@@ -29,7 +29,7 @@ internal class ExternalLowering(
     }
 
     private fun address(type: ArrayType, array: Int, index: Int): Int =
-        builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
+        builder.index(builder.offset(array, type.dataOffset, FieldTable.ELEMENTS), index, type.element.size)
 
     private fun lowerOther(name: String, arguments: IntArray): Int = when (name) {
         "Kotlin_Double_isNaN", "Kotlin_Float_isNaN" -> builder.compare(FloatPredicate.UNE, arguments[0], arguments[0])

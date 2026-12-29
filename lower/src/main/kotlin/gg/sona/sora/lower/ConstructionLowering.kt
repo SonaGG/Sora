@@ -61,7 +61,7 @@ internal class ConstructionLowering(
         if (values.isEmpty()) return builder.objectAddress(program.arrays.empty(type))
         val array = builder.call(program.arrays.allocator(type), MirType.REF, builder.const(MirType.I32, values.size.toLong()))
         values.forEachIndexed { index, value ->
-            val address = builder.offset(array, type.dataOffset + index * type.element.size)
+            val address = builder.offset(array, type.dataOffset + index * type.element.size, FieldTable.ELEMENTS)
             heap.initialize(address, type.element, value, AliasGroup.elements(type.element.kind))
         }
         return array
@@ -78,7 +78,7 @@ internal class ConstructionLowering(
                 builder.call(program.runtime.copyElements, MirType.VOID, value, array, position)
                 position = add(position, heap.arrayLength(value))
             } else {
-                val address = builder.index(builder.offset(array, type.dataOffset), position, type.element.size)
+                val address = builder.index(builder.offset(array, type.dataOffset, FieldTable.ELEMENTS), position, type.element.size)
                 heap.storeElement(array, address, type, value)
                 position = add(position, builder.const(MirType.I32, 1))
             }

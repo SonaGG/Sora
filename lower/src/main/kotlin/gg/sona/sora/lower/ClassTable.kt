@@ -145,7 +145,10 @@ internal class ClassTable(private val program: ProgramLowering) {
     private fun plain(type: Declaration): ClassInfo {
         val shape = program.shapes.of(type)
         if (type.name == PINNED || program.types.isUnboxed(type)) program.fields.hide(shape)
-        return create(type, shape.layout).also { program.fields.register(it.typeInfo, shape) }
+        return create(type, shape.layout).also {
+            program.fields.register(it.typeInfo, shape)
+            if (type.isContainer) program.fields.distinguish(it.typeInfo)
+        }
     }
 
     private fun create(declaration: Declaration, layout: ObjectLayout): ClassInfo {

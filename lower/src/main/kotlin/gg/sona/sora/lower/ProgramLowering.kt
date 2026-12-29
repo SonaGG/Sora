@@ -21,6 +21,7 @@ class ProgramLowering(
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
     internal val fields = FieldTable()
+    internal val scopes = HashMap<Int, FunctionScope>()
     internal val initialized = HashMap<Int, Set<Int>>()
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
@@ -123,6 +124,7 @@ class ProgramLowering(
             }
         }
         functions[declaration] = index
+        if (declaration.isContainer) scopes[index] = if (declaration.owner?.kind == NodeKind.CLASS) FunctionScope.RECEIVER else FunctionScope.CALL
         index
     }
 
@@ -134,6 +136,7 @@ class ProgramLowering(
         return bridges.getOrPut(Triple(function, expected, guards)) {
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
             identify(index, module.functions[function].identity, module.functions[function].origin, guards.size)
+            scopes[function]?.let { scopes[index] = it }
             lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual, guards)
             index
         }

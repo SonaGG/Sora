@@ -39,7 +39,7 @@ internal class ForLoopLowering(
         if (!flow.isReachable) return
         val zero = builder.const(MirType.I32, 0)
         count(zero, heap.arrayLength(array), CountingOrder.UNTIL, Representation.INT, loop) { index ->
-            val address = builder.index(builder.offset(array, type.dataOffset), index, type.element.size)
+            val address = builder.index(builder.offset(array, type.dataOffset, FieldTable.ELEMENTS), index, type.element.size)
             val element = heap.load(address, type.element, AliasGroup.elements(type.element.kind))
             val representation = function.representation(variable)
             if (context.program.checksCasts && type.element.isReference) {

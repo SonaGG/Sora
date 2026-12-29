@@ -1,0 +1,128 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
+
+internal class FunctionReader(
+    private val program: ProgramLowering,
+    private val graph: FlowGraph,
+    private val contexts: Contexts,
+    private val fields: ObjectFields,
+    private val flow: ValueFlow,
+) {
+    private val functions = program.module.functions
+    private val runtime = program.runtime
+    private val array = program.arrays.typeInfo
+    private val allocator = program.arrays.allocatorOf(ArrayType.Array)
+    private val effects = ExternalEffects(graph, flow::watch)
+
+    fun follow(instance: FunctionInstance) {
+        val function = functions[instance.function]
+        val nodes = IntArray(function.heads.size) { NONE }
+        instance.values = nodes
+        for (instruction in nodes.indices) {
+            val op = function.op(instruction)
+            if (op == MirOp.FUNCTION_ADDRESS) flow.open(function.first[instruction])
+            if (isReference(function.type(instruction))) nodes[instruction] = node(instance, function, instruction, nodes)
+        }
+        for (instruction in nodes.indices) constrain(instance, function, instruction, nodes)
+    }
+
+    private fun node(instance: FunctionInstance, function: MirFunction, instruction: Int, nodes: IntArray): Int {
+        val first = function.first[instruction]
+        return when (function.op(instruction)) {
+            MirOp.PARAM -> instance.interfaces[first]
+            MirOp.NULL -> graph.nothing
+            MirOp.GLOBAL_ADDRESS -> flow.ofObject(first)
+            MirOp.TO_POINTER -> if (function.second[instruction] != 0) graph.nodeOf(function.second[instruction] - 1) else graph.unknown
+            MirOp.ENCODE, MirOp.DECODE, MirOp.OFFSET, MirOp.INDEX -> if (nodes[first] == NONE) graph.node() else nodes[first]
+            MirOp.LOAD, MirOp.ATOMIC_EXCHANGE, MirOp.COMPARE_EXCHANGE -> fieldAt(function, first).let { if (fields.isDistinct(it)) graph.node() else fields.of(it) }
+            MirOp.PHI, MirOp.SELECT -> graph.node()
+            MirOp.CALL, MirOp.INVOKE -> created(instance, function, instruction) ?: graph.node()
+            else -> graph.unknown
+        }
+    }
+
+    private fun created(instance: FunctionInstance, function: MirFunction, call: Int): Int? {
+        val callee = function.first[call]
+        val type = when (callee) {
+            runtime.create, runtime.allocate -> {
+                val argument = function.extra[function.second[call]]
+                if (function.op(argument) == MirOp.GLOBAL_ADDRESS) function.first[argument] else return graph.unknown
+            }
+            allocator -> array ?: return graph.unknown
+            else -> return if (array != null && functions[callee].name == COPY) graph.nodeOf(identify(instance, call, array)) else null
+        }
+        return graph.nodeOf(identify(instance, call, type))
+    }
+
+    private fun identify(instance: FunctionInstance, call: Int, type: Int): Int =
+        if (fields.isActive && (type == array || program.fields.hasIdentity(type))) contexts.of(instance.function, call, instance.context, type) else type
+
+    private fun fieldAt(function: MirFunction, address: Int): Int = when (function.op(address)) {
+        MirOp.OFFSET -> function.third[address]
+        MirOp.INDEX -> function.first[address].let { if (function.op(it) == MirOp.OFFSET) function.third[it] else 0 }
+        else -> 0
+    }
+
+    private fun constrain(instance: FunctionInstance, function: MirFunction, instruction: Int, nodes: IntArray) {
+        val first = function.first[instruction]
+        val second = function.second[instruction]
+        val node = nodes[instruction]
+        when (function.op(instruction)) {
+            MirOp.PARAM, MirOp.NULL, MirOp.GLOBAL_ADDRESS, MirOp.TO_POINTER, MirOp.ICMP, MirOp.FUNCTION_ADDRESS -> Unit
+            MirOp.PHI -> if (node != NONE) function.forEachOperand(instruction) { graph.connect(known(nodes, it), node) }
+            MirOp.SELECT -> if (node != NONE) {
+                graph.connect(known(nodes, second), node)
+                graph.connect(known(nodes, function.third[instruction]), node)
+            }
+            MirOp.ENCODE, MirOp.DECODE, MirOp.OFFSET, MirOp.INDEX -> if (node != NONE) graph.connect(nodes[first], node)
+            MirOp.LOAD -> if (node != NONE) access(function, first, node, nodes, isStore = false)
+            MirOp.STORE -> if (isReference(function.type(second))) access(function, first, known(nodes, second), nodes, isStore = true)
+            MirOp.ATOMIC_EXCHANGE -> exchange(function, instruction, second, nodes)
+            MirOp.COMPARE_EXCHANGE -> exchange(function, instruction, function.third[instruction], nodes)
+            MirOp.RET -> if (function.returnType == MirType.REF) graph.connect(known(nodes, first), instance.interfaces.last())
+            MirOp.CALL, MirOp.INVOKE -> call(instance, function, instruction, nodes)
+            else -> function.forEachOperand(instruction) { if (nodes[it] != NONE) graph.connect(nodes[it], graph.unknown) }
+        }
+    }
+
+    private fun exchange(function: MirFunction, instruction: Int, value: Int, nodes: IntArray) {
+        if (nodes[instruction] == NONE) return
+        access(function, function.first[instruction], nodes[instruction], nodes, isStore = false)
+        access(function, function.first[instruction], known(nodes, value), nodes, isStore = true)
+    }
+
+    private fun access(function: MirFunction, address: Int, value: Int, nodes: IntArray, isStore: Boolean) {
+        val field = fieldAt(function, address)
+        if (fields.isDistinct(field)) return flow.watch(AccessSite(nodes[address], field, value, isStore))
+        val content = fields.of(field)
+        if (isStore) graph.connect(value, content)
+        if (content == graph.unknown && nodes[address] != NONE) graph.connect(nodes[address], graph.unknown)
+    }
+
+    private fun call(instance: FunctionInstance, function: MirFunction, instruction: Int, nodes: IntArray) {
+        val callee = function.first[instruction]
+        if (callee == runtime.create || callee == runtime.allocate || callee == allocator) return
+        val arguments = IntArray(function.third[instruction]) { index -> function.extra[function.second[instruction] + index].let { if (isReference(function.type(it))) known(nodes, it) else graph.nothing } }
+        val result = nodes[instruction]
+        when {
+            functions[callee].name == COPY -> effects.copy(arguments[0], result)
+            functions[callee].isDeclaration -> {
+                if (result != NONE) graph.connect(graph.unknown, result)
+                effects.apply(functions[callee].name, arguments)
+            }
+            else -> flow.call(callee, arguments, result) { contexts.of(instance.function, instruction, instance.context) }
+        }
+    }
+
+    private fun known(nodes: IntArray, value: Int): Int = if (value == MirFunction.NO_VALUE || nodes[value] == NONE) graph.unknown else nodes[value]
+
+    private fun isReference(type: MirType): Boolean = type == MirType.REF || type == MirType.NARROW
+
+    private companion object {
+        const val NONE = -1
+        const val COPY = "sora_copy_array"
+    }
+}

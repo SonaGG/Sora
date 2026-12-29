@@ -91,6 +91,10 @@ class Declaration internal constructor(
         if (kind in GENERIC) buildList { tree.forEachChild(node, Slot.TYPE_PARAMETERS, ::add) } else emptyList()
     }
 
+    internal val isContainer: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        typeParameters.isNotEmpty() || parent?.isContainer == true || CONTAINER_PACKAGES.any(name::startsWith)
+    }
+
     val isReified: Boolean
         get() = kind == NodeKind.FUNCTION && typeParameters.any { TypeParameterFlags(tree[it, Slot.FLAGS]).isReified }
 
@@ -131,6 +135,7 @@ class Declaration internal constructor(
 
     private companion object {
         const val UNNAMED = "<no name provided>"
+        val CONTAINER_PACKAGES = listOf("kotlin.collections/", "kotlin.sequences/")
         val GENERIC = setOf(NodeKind.CLASS, NodeKind.FUNCTION, NodeKind.CONSTRUCTOR)
     }
 }
