@@ -133,7 +133,8 @@ class IncrementalBuildTest {
 
     @Test
     fun editedProgramsRunAndTraceAcrossUnits() {
-        val compiler = Compiler.fromSystemProperties(open(store))
+        val cache = open(store)
+        val compiler = Compiler.fromSystemProperties(cache)
         val expected = mapOf("original" to listOf("12", "first label"), "body" to listOf("30", "first label"), "text" to listOf("12", "second label"), "addition" to listOf("12", "<added label>"))
         for ((edit, lines) in expected) {
             val output = ProgramHost.current.run(build(compiler, edit).first).output.lines().map(String::trimEnd)
@@ -142,6 +143,7 @@ class IncrementalBuildTest {
             val frames = output.filter { it.trimStart().startsWith("at edits.") }.map { it.substringAfterLast('(') }
             assertEquals(listOf("Failures.kt:4)", "Failures.kt:5)", "Failures.kt:5)", "Main.kt:7)"), frames, "$output")
         }
+        cache.finish()
     }
 
     @Test
