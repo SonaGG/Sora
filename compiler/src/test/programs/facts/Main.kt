@@ -31,7 +31,7 @@ fun quieter(): Int {
 }
 
 fun main() {
-    val speaker = Speaker(Loud(4), Loud(5), 6)
+    val speaker = Speaker(Loud(4), Loud(5), "6".toInt())
     println("${fixed(speaker)} ${chosen(speaker)} ${known(speaker)} ${unknown(speaker)} ${present(speaker)} ${absent(speaker)}")
     speaker.last = Quiet(8)
     speaker.late = Silent
