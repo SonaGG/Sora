@@ -7,13 +7,15 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 
+val total = AtomicInt(0)
+
 private const val COUNT = 4000
 private const val KEPT = 500
 
-private fun use(total: AtomicInt): List<String> {
+private fun use(): List<String> {
     val kept = ArrayList<Handle>()
     for (number in 1..COUNT) {
-        val handle = Handle(number, total)
+        val handle = Handle(number)
         if (number % (COUNT / KEPT) == 0) kept.add(handle)
     }
     GC.collect()
@@ -21,8 +23,7 @@ private fun use(total: AtomicInt): List<String> {
 }
 
 fun main() {
-    val total = AtomicInt(0)
-    use(total).forEach(::println)
+    use().forEach(::println)
     GC.collect()
     println(total.load())
     println(listOf(total::class.simpleName, Handle::class.simpleName, Handle::class.qualifiedName))
