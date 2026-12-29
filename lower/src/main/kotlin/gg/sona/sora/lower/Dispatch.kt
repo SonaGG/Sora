@@ -122,7 +122,7 @@ internal class Dispatch(private val program: ProgramLowering) {
         return choices.getOrPut(selector to types) {
             val targets = selector.targets.filterKeys { it.typeInfo in types }
             val groups = targets.entries.groupBy({ it.value }, { it.key }).entries.sortedBy { it.value.size }
-            if (groups.size !in 2..MAXIMUM_CHOICES) return null
+            if (groups.size !in 2..MAXIMUM_CHOICES || !groups.all { isTiny(it.key, MAXIMUM_DEPTH) }) return null
             val function = program.declare(selector.thunk.name, selector.signature, selector.thunk.flags)
             program.identify(function, selector.thunk.identity, targets.keys.map { it.name })
             program.module.functions[function].origin = selector.thunk.origin
