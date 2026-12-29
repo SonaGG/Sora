@@ -20,7 +20,7 @@ enum class RuntimePlatform(
         sysroot = "msys2-mingw-w64-x86_64-2",
         toolchain = null,
         sources = listOf("windows"),
-        flags = emptyList(),
+        flags = listOf("-ftls-model=initial-exec"),
         linkerArguments = listOf(
             "-m", "i386pep", "--entry=sora_start", "--subsystem=console", "--image-base=0x10000000", "--dynamicbase",
             "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp",

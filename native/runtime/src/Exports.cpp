@@ -1,12 +1,9 @@
 #include "Heap.h"
 #include "Platform.h"
-#include "StaticObjects.h"
-#include "VectorLevel.h"
+#include "Startup.h"
 #include "World.h"
 
 extern "C" {
-
-void sora_main();
 
 sora::Object* sora_allocate(sora::TypeInfo* type, uint32_t elementCount) { return sora::heap.allocate(type, elementCount); }
 
@@ -38,14 +35,7 @@ void sora_print_long(int64_t value) {
 }
 
 [[noreturn]] void sora_start() {
-#ifdef __x86_64__
-    sora_vector_level = static_cast<uint32_t>(sora::ProcessorFeatures::read().level());
-#endif
-    sora::compressStaticReferences();
-    sora::heap.initialize();
-    sora::world.attach();
-    sora::constructForeignObjects();
-    sora_main();
+    sora::startProgram();
     sora::world.detach();
     sora::exitProcess(0);
 }

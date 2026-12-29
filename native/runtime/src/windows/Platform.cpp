@@ -1,5 +1,6 @@
 #include <windows.h>
 
+#include "Image.h"
 #include "Platform.h"
 
 namespace sora {
@@ -10,7 +11,7 @@ constexpr uintptr_t kFirstCandidate = 0x10000000;
 constexpr uintptr_t kCandidateStep = 0x4000000;
 
 const IMAGE_NT_HEADERS64* imageHeaders() {
-    auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+    auto* base = reinterpret_cast<const uint8_t*>(&__ImageBase);
     return reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
 }
 
@@ -67,7 +68,7 @@ void fail(const char* message) {
 namespace {
 
 ByteRange section(const char* name) {
-    auto* base = reinterpret_cast<const uint8_t*>(GetModuleHandleW(nullptr));
+    auto* base = reinterpret_cast<const uint8_t*>(&__ImageBase);
     auto* headers = imageHeaders();
     auto* section = IMAGE_FIRST_SECTION(headers);
     for (WORD index = 0; index < headers->FileHeader.NumberOfSections; ++index, ++section) {
@@ -86,7 +87,7 @@ ByteRange stackMapSection() { return section(".gcmaps"); }
 ByteRange traceSection() { return section(".traces"); }
 
 size_t captureFrames(uintptr_t* addresses, size_t capacity) {
-    auto begin = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto begin = reinterpret_cast<uintptr_t>(&__ImageBase);
     auto count = RtlCaptureStackBackTrace(1, static_cast<DWORD>(capacity), reinterpret_cast<void**>(addresses), nullptr);
     size_t kept = 0;
     for (size_t index = 0; index < count; ++index) {
@@ -96,7 +97,7 @@ size_t captureFrames(uintptr_t* addresses, size_t capacity) {
 }
 
 uintptr_t imageEnd() {
-    return reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + imageHeaders()->OptionalHeader.SizeOfImage;
+    return reinterpret_cast<uintptr_t>(&__ImageBase) + imageHeaders()->OptionalHeader.SizeOfImage;
 }
 
 int64_t monotonicNanoseconds() {

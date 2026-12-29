@@ -17,7 +17,7 @@ struct SoraOptions {
     uint32_t compressedShift;
     uint32_t debuggable;
     uint32_t vectorLevel;
-    uint32_t reserved;
+    uint32_t shared;
 };
 
 struct SoraBitcode {

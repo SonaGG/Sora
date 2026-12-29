@@ -9,4 +9,5 @@ data class CompileOptions(
     val compressedShift: Int = 3,
     val debuggable: Boolean = false,
     val vectors: VectorLevel = VectorLevel.AVX2,
+    val shared: Boolean = false,
 )
