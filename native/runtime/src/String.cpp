@@ -65,7 +65,7 @@ extern "C" {
 int32_t Kotlin_Any_hashCode(sora::Object* object) { return static_cast<int32_t>(sora::heap.identityHash(object)); }
 
 sora::String* sora_object_to_string(sora::Object* object) {
-    auto* name = reinterpret_cast<sora::String*>(static_cast<uintptr_t>(object->typeInfo()->name));
+    auto* name = sora::inImage<sora::String>(object->typeInfo()->name);
     uint8_t digits[9];
     auto* cursor = digits + sizeof(digits);
     auto hash = sora::heap.identityHash(object);

@@ -20,6 +20,16 @@ class SoraToolchain(private val providers: ProviderFactory) {
         .map { names -> names.split(',').map { RuntimePlatform.valueOf(it.trim().uppercase().replace('-', '_')) } }
         .orElse(host.defaultTargets)
 
+    private val appleSdk: Provider<String> by lazy {
+        providers.exec { commandLine("xcrun", "--sdk", "macosx", "--show-sdk-path") }.standardOutput.asText.map(String::trim)
+    }
+
+    fun sysroot(platform: RuntimePlatform): Provider<String> =
+        if (platform.isMac) appleSdk else dependencies.map { "$it/${platform.sysroot}" }
+
+    fun compilerFlags(platform: RuntimePlatform): Provider<List<String>> =
+        dependencies.zip(sysroot(platform)) { directory, root -> platform.toolchainFlags(directory) + "--sysroot=$root" }
+
     val interopKlibs: Provider<String> = providers.gradleProperty("sora.interop.klibs")
 
     val linuxDistribution: Provider<String> = providers.gradleProperty("sora.wsl.distribution").orElse("Ubuntu")

@@ -7,6 +7,7 @@ namespace sora {
 
 constexpr size_t kRegisterCount = 20;
 constexpr uint64_t kFramePointer = 29;
+constexpr uint64_t kReturnRegister = 30;
 
 constexpr uint64_t registerIndex(uint64_t dwarfRegister) {
     if (dwarfRegister >= 19 && dwarfRegister <= 30) return dwarfRegister - 19;

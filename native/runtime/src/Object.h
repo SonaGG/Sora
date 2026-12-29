@@ -9,7 +9,6 @@ namespace sora {
 
 constexpr unsigned kReferenceShift = 3;
 constexpr uintptr_t kAddressLimit = uintptr_t{1} << (32 + kReferenceShift);
-constexpr uintptr_t kImageLimit = uintptr_t{1} << 32;
 constexpr size_t kObjectAlignment = 8;
 
 struct TypeInfo {
@@ -56,7 +55,7 @@ struct Object {
     static constexpr uint32_t kPinned = 8;
     static constexpr uint32_t kHashShift = 4;
 
-    TypeInfo* typeInfo() const { return reinterpret_cast<TypeInfo*>(static_cast<uintptr_t>(type)); }
+    TypeInfo* typeInfo() const { return inImage<TypeInfo>(type); }
     void setTypeInfo(const TypeInfo* info) { type = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(info)); }
     bool isForwarded() const { return state & kForwarded; }
     Object* forwardee() const { return decompress<Object>(type); }

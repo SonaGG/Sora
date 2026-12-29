@@ -1,8 +1,6 @@
-.text
+#include "Assembly.h"
 
-.globl sora_test_run
-.p2align 2
-sora_test_run:
+function sora_test_run
     .cfi_startproc
     stp x29, x30, [sp, #-160]!
     .cfi_def_cfa_offset 160
@@ -35,9 +33,9 @@ sora_test_run:
     stp d14, d15, [sp, #144]
     .cfi_offset b14, -16
     .cfi_offset b15, -8
-    adrp x8, sora_test_stack
+    address x8, sora_test_stack
     mov x9, sp
-    str x9, [x8, :lo12:sora_test_stack]
+    str x9, [x8]
     mov x8, x0
     mov x0, x1
     blr x8
@@ -55,17 +53,10 @@ sora_test_leave:
     ret
     .cfi_endproc
 
-.globl sora_test_abandon
-.p2align 2
-sora_test_abandon:
-    adrp x8, sora_test_stack
-    ldr x9, [x8, :lo12:sora_test_stack]
+function sora_test_abandon
+    address x8, sora_test_stack
+    ldr x9, [x8]
     mov sp, x9
     b sora_test_leave
 
-.bss
-.p2align 3
-sora_test_stack:
-    .quad 0
-
-.section .note.GNU-stack, "", @progbits
+storage sora_test_stack

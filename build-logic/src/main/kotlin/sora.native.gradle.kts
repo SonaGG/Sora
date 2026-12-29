@@ -15,7 +15,7 @@ val nativeBuild = tasks.register<NativeBuildTask>("nativeBuild") {
     sourceDirectory.set(layout.projectDirectory)
     llvmHome.set(toolchain.llvm)
     visualStudioHome.set(providers.gradleProperty("sora.vs.home"))
-    if (toolchain.host.isLinux) compilerFlags.set(toolchain.dependencies.map(toolchain.host.runtime::hostFlags))
+    if (!toolchain.host.isWindows) compilerFlags.set(toolchain.compilerFlags(toolchain.host.runtime))
     outputDirectory.set(layout.buildDirectory.dir("native"))
 }
 

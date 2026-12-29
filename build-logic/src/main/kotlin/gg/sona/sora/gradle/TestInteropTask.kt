@@ -3,6 +3,7 @@ package gg.sona.sora.gradle
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -28,7 +29,7 @@ abstract class TestInteropTask @Inject constructor(
     abstract val kotlinNativeHome: Property<String>
 
     @get:Input
-    abstract val dependencies: Property<String>
+    abstract val compilerFlags: ListProperty<String>
 
     @get:Input
     abstract val llvmHome: Property<String>
@@ -67,8 +68,7 @@ abstract class TestInteropTask @Inject constructor(
         val compiled = File(temporaryDir, "$name.o").path
         val archive = File(temporaryDir, "lib$name.a").apply { delete() }.path
         processes.exec {
-            commandLine(tool("clang++"), "--target=${platform.triple}", "--sysroot=${dependencies.get()}/${platform.sysroot}")
-            args(platform.toolchainFlags(dependencies.get()))
+            commandLine(tool("clang++"), "--target=${platform.triple}", *compilerFlags.get().toTypedArray())
             args("-O1", "-c", "$directory/$name.cpp", "-o", compiled)
         }
         processes.exec { commandLine(tool("llvm-ar"), "rcs", archive, compiled) }

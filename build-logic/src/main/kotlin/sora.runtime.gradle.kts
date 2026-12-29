@@ -33,7 +33,7 @@ tasks.check {
 for (platform in toolchain.targets.get()) {
     val suffix = platform.taskSuffix
     val platformFlags = dependencies.map(platform::compilerFlags)
-    val platformSysroot = dependencies.map { "$it/${platform.sysroot}" }
+    val platformSysroot = toolchain.sysroot(platform)
 
     val runtimeBuild = tasks.register<RuntimeBuildTask>("runtimeBuild$suffix") {
         sources.from(sourcesFor(platform, "src"))
@@ -62,7 +62,7 @@ for (platform in toolchain.targets.get()) {
         llvmHome.set(compiler)
         sysroot.set(platformSysroot)
         linuxDistribution.set(toolchain.linuxDistribution)
-        executable.set(layout.buildDirectory.file("runtime-test-${platform.directory}${if (platform.isLinux) "" else ".exe"}"))
+        executable.set(layout.buildDirectory.file("runtime-test-${platform.directory}${if (platform.isWindows) ".exe" else ""}"))
     }
 
     libraries.configure { into(platform.directory) { from(runtimeBuild) } }

@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "ImageAddress.h"
+
 namespace sora {
 
 struct Object;
@@ -15,7 +17,7 @@ struct alignas(8) ObjectHeader {
 
     bool isForwarded() const;
     Object* forwardee() const;
-    TypeInfo* typeInfo() const { return reinterpret_cast<TypeInfo*>(static_cast<uintptr_t>(type)); }
+    TypeInfo* typeInfo() const { return inImage<TypeInfo>(type); }
 };
 
 }

@@ -40,6 +40,7 @@ private:
 
     uintptr_t callAddress() const { return instructionPointer_ - 1; }
     uintptr_t valueOf(uint64_t number) const;
+    UnwindRow row() const;
 
     uintptr_t instructionPointer_;
     uintptr_t stackPointer_;
@@ -47,6 +48,7 @@ private:
     UnwindSection library_;
     CommonDescription common_;
     FrameDescription description_;
+    UnwindEntry entry_;
     uintptr_t* saved_[kRegisterCount];
     uintptr_t values_[kRegisterCount];
 };

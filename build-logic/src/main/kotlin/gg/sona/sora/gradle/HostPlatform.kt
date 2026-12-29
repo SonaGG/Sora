@@ -4,6 +4,7 @@ enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, 
     WINDOWS_X64(RuntimePlatform.WINDOWS_X64, "windows-x86_64", "llvm-21-x86_64-windows-dev-150"),
     LINUX_X64(RuntimePlatform.LINUX_X64, "linux-x86_64", "llvm-21-x86_64-linux-dev-116"),
     LINUX_ARM64(RuntimePlatform.LINUX_ARM64, "linux-x86_64", "llvm-21.1.8-aarch64-linux"),
+    MACOS_ARM64(RuntimePlatform.MACOS_ARM64, "macos-aarch64", "llvm-21-aarch64-macos-dev-97"),
     ;
 
     val isWindows: Boolean get() = name.startsWith("WINDOWS")

@@ -37,8 +37,14 @@ void Frame::locate() {
         if (!library_.contains(address)) library_ = UnwindSection::ofLibrary(address);
         section = &library_;
     }
-    auto* entry = section->find(address);
-    if (!entry || !description_.read(entry, address, common_)) fail("a frame has no unwind data");
+    entry_ = section->find(address);
+    if (entry_.isCompact()) {
+        if (!entry_.encoding) fail("a frame has no unwind data");
+        description_.table = 0;
+        common_.returnRegister = kReturnRegister;
+        return;
+    }
+    if (!entry_.description || !description_.read(entry_.description, address, common_)) fail("a frame has no unwind data");
 }
 
 uintptr_t Frame::valueOf(uint64_t number) const {
@@ -48,8 +54,10 @@ uintptr_t Frame::valueOf(uint64_t number) const {
     return *saved_[index];
 }
 
+UnwindRow Frame::row() const { return entry_.isCompact() ? entry_.compactRow() : UnwindRow::at(common_, description_, callAddress()); }
+
 bool Frame::step() {
-    auto row = UnwindRow::at(common_, description_, callAddress());
+    auto row = this->row();
     auto registers = [this](uint64_t number) { return valueOf(number); };
     auto frame = row.frameExpression ? evaluate(row.frameExpression, registers) : valueOf(row.frameRegister) + static_cast<uintptr_t>(row.frameOffset);
     auto returnIndex = registerIndex(common_.returnRegister);
@@ -87,7 +95,7 @@ void Frame::resume(uintptr_t landingPad) {
         registers.values[index] = *saved_[registerIndex(CapturedRegisters::kNumbers[index])];
     }
     registers.returnAddress = landingPad;
-    sora_resume(&registers, stackPointer_ + UnwindRow::at(common_, description_, callAddress()).argumentsSize);
+    sora_resume(&registers, stackPointer_ + row().argumentsSize);
 }
 
 }

@@ -51,6 +51,7 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
 
     private fun link(program: File) {
         val platform = platform.get()
+        if (platform.isMac) return linkForMac(program, platform)
         processes.exec {
             executable = HostPlatform.current.executable("${llvmHome.get()}/bin/ld.lld")
             args(platform.linkerArguments)
@@ -60,6 +61,17 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
             args("--no-whole-archive")
             args(runtime.asFileTree.files.map { it.path })
             platform.libraryDirectories.forEach { args("-L${sysroot.get()}/$it") }
+            args(platform.libraries)
+        }
+    }
+
+    private fun linkForMac(program: File, platform: RuntimePlatform) {
+        processes.exec {
+            executable = "${llvmHome.get()}/bin/ld64.lld"
+            args(platform.linkerArguments)
+            args("-o", program.path, "-syslibroot", sysroot.get())
+            tests.asFileTree.files.forEach { args("-force_load", it.path) }
+            args(runtime.asFileTree.files.map { it.path })
             args(platform.libraries)
         }
     }

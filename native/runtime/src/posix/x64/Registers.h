@@ -6,6 +6,7 @@
 namespace sora {
 
 constexpr size_t kRegisterCount = 17;
+constexpr uint64_t kReturnRegister = 16;
 
 constexpr uint64_t registerIndex(uint64_t dwarfRegister) { return dwarfRegister; }
 
