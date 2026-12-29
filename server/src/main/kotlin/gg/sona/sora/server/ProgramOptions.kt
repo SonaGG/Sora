@@ -15,11 +15,10 @@ class ProgramOptions(
     val usesPlatform: Boolean,
     val checksAssertions: Boolean,
     val debuggable: Boolean,
-    val ignored: List<String>,
+    val tuning: TuningOptions,
 ) {
     companion object {
         private const val INCLUDE = "-Xinclude="
-        private val IGNORED = listOf("-Xbinary=", "-Xoverride-konan-properties=")
         private const val TARGET = "-target"
         private val LIBRARIES = setOf("-library", "-l")
         private val OUTPUTS = setOf("-output", "-o")
@@ -58,12 +57,17 @@ class ProgramOptions(
             val name = values.lastOrNull { it.first == TARGET }?.second ?: Target.WINDOWS_X64.klibName
             val target = Target.entries.first { it.klibName == name }
             val entry = values.lastOrNull { it.first in ENTRIES }?.second ?: runner ?: "main"
+            val tuning = TuningOptions(flags, target)
             return ProgramOptions(
                 klibs = included + libraries,
                 entry = "${entry.substringBeforeLast('.', "")}/${entry.substringAfterLast('.')}",
                 output = directory.resolve(if (output.endsWith(target.extension)) output else output + target.extension),
                 target = target,
-                level = if ("-opt" in flags) OptimizationLevel.RELEASE else OptimizationLevel.DEBUG,
+                level = when {
+                    "-opt" !in flags -> OptimizationLevel.DEBUG
+                    tuning.isSmall -> OptimizationLevel.SIZE
+                    else -> OptimizationLevel.RELEASE
+                },
                 tested = if (runner != null) included.toSet() else emptySet(),
                 linkerOptions = values.flatMap { (name, value) ->
                     when (name) {
@@ -75,7 +79,7 @@ class ProgramOptions(
                 usesPlatform = flags.none(WITHOUT_PLATFORM::contains),
                 checksAssertions = flags.any(ASSERTIONS::contains),
                 debuggable = "-g" in flags,
-                ignored = flags.filter { flag -> IGNORED.any(flag::startsWith) },
+                tuning = tuning,
             )
         }
     }

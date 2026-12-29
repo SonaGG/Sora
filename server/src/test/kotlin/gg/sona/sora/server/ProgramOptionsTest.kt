@@ -56,11 +56,11 @@ class ProgramOptionsTest {
 
     @Test
     fun usesTheDefaultsOfTheStockCompiler() {
-        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-Xbinary=gc=noop"))
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main"))
         assertEquals("/main", options.entry)
         assertEquals(directory.resolve("program.exe"), options.output)
         assertEquals(OptimizationLevel.DEBUG, options.level)
-        assertEquals(listOf("-Xbinary=gc=noop"), options.ignored)
+        assertEquals(emptyList(), options.tuning.warnings)
         assertTrue(options.usesPlatform)
         assertFalse(options.debuggable)
         assertFalse(options.checksAssertions)
