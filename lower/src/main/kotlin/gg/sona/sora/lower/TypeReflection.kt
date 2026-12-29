@@ -1,6 +1,5 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Nullability
@@ -22,8 +21,7 @@ internal class TypeReflection(private val program: ProgramLowering) {
     fun of(scope: Scope, type: Int, container: Declaration?): Int = of(scope, type, container, isNullable = false)
 
     private fun of(scope: Scope, type: Int, container: Declaration?, isNullable: Boolean): Int {
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) == NodeKind.DEFINITELY_NOT_NULL_TYPE) {
             return of(scope, tree.element(tree[node, Slot.INTERSECTED_TYPES], 0), container, isNullable)
         }
@@ -74,16 +72,16 @@ internal class TypeReflection(private val program: ProgramLowering) {
         val shape = program.shapes.of(owner)
         val slots = shape.all.associateBy { it.declaration?.parent?.simpleName }
         val stored = values.mapNotNull { (name, value) -> value?.let { slots.getValue(name) to StaticValue(it.toLong()) } }
-        program.statics.instance("type:${objects.size}", program.classes.of(owner).typeInfo, shape, stored.toMap())
+        program.statics.instance(REFLECTED, program.classes.of(owner).typeInfo, shape, stored.toMap())
     }
 
     private fun references(elements: List<Int?>): Int =
         if (elements.isEmpty()) program.arrays.empty(ArrayType.Array)
-        else objects.getOrPut(listOf(ArrayType.Array, elements)) { program.statics.array("type:${objects.size}", elements) }
+        else objects.getOrPut(listOf(ArrayType.Array, elements)) { program.statics.array(REFLECTED, elements) }
 
     private fun numbers(elements: List<Int>): Int =
         if (elements.isEmpty()) program.arrays.empty(ArrayType.IntArray)
-        else objects.getOrPut(listOf(ArrayType.IntArray, elements)) { program.statics.numbers("type:${objects.size}", elements) }
+        else objects.getOrPut(listOf(ArrayType.IntArray, elements)) { program.statics.numbers(REFLECTED, elements) }
 
     private fun id(variance: Variance): Int = when (variance) {
         Variance.INVARIANT -> 0
@@ -93,5 +91,6 @@ internal class TypeReflection(private val program: ProgramLowering) {
 
     private companion object {
         const val STAR = -1
+        const val REFLECTED = "reflected"
     }
 }

@@ -14,6 +14,8 @@ internal object TraceName {
         return "$container.${declaration.simpleName.takeIf { it != UNNAMED } ?: ANONYMOUS}"
     }
 
-    fun of(name: String): String =
-        name.replace(LOCAL_NUMBERS, ".$ANONYMOUS").replace(ACCESSOR, "$1").replace('/', '.').removePrefix(".")
+    fun of(name: String): String {
+        val named = if (name.lastOrNull()?.isDigit() == true) name.replace(LOCAL_NUMBERS, ".$ANONYMOUS") else name
+        return (if (named.endsWith('>')) named.replace(ACCESSOR, "$1") else named).replace('/', '.').removePrefix(".")
+    }
 }

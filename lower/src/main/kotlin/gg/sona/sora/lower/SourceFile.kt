@@ -15,6 +15,9 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val forLoopOrigins = HashMap<Int, Boolean>()
     private val lineTables = HashMap<Int, LineTable>()
     private val bounds = HashMap<Int, Int>()
+    private val types = arrayOfNulls<DecodedType>(file.typeCount)
+    internal val resolved = SymbolCache(file.signatureCount)
+    internal val declared = SymbolCache(file.signatureCount)
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
     internal val scope = Scope(this)
@@ -46,14 +49,24 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
         if (symbol.signature >= names.size) file.wrapperName(symbol.signature)
         else names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
+    internal fun identity(symbol: SymbolReference): Long {
+        hasher.hash(file, symbol.signature)
+        return if (hasher.isPublic) hasher.low xor hasher.high else 0
+    }
+
     internal fun hash(symbol: SymbolReference): Long {
-        val tree = IrTree(64)
+        val tree = IrTree(SMALL_TREE)
         val node = file.signature(symbol.signature, IrDecoder(tree))
         check(tree.kind(node) == NodeKind.COMMON_SIGNATURE && tree[node, Slot.HAS_HASH] != 0) { "${name(symbol)} has no hash" }
         return tree.long(node, Slot.HASH_LOW)
     }
 
     internal fun isPrivate(symbol: SymbolReference): Boolean = SignatureName.PRIVATE_MARK in name(symbol)
+
+    internal fun type(index: Int): DecodedType = types[index] ?: run {
+        val tree = IrTree(SMALL_TREE)
+        DecodedType(tree, file.type(index, IrDecoder(tree))).also { types[index] = it }
+    }
 
     fun string(index: Int): String = file.string(index)
 
@@ -77,5 +90,9 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
             if (declaration.tree.count(supertypes) > 0) bounds[declaration.tree[parameter, Slot.SYMBOL]] = declaration.tree.element(supertypes, 0)
         }
         declaration.members.forEach(::register)
+    }
+
+    private companion object {
+        const val SMALL_TREE = 64
     }
 }

@@ -65,9 +65,9 @@ class ProgramLowering(
         lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, listOf(fill) + eager)
         drain()
         boxes.fill(fill)
-        classes.number()
         dispatch.complete()
         associations.complete()
+        classes.number(typeTests.numbered())
         typeTests.complete()
         statics.complete()
         threadStorages.complete()
@@ -112,7 +112,10 @@ class ProgramLowering(
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
-            else -> declare(declaration.name, signature, MANAGED).also { define(declaration, signature, it, external) }
+            else -> declare(declaration.name, signature, MANAGED).also {
+                module.functions[it].identity = declaration.identity
+                define(declaration, signature, it, external)
+            }
         }
         functions[declaration] = index
         index
@@ -125,6 +128,7 @@ class ProgramLowering(
         if (actual == expected && guards.isEmpty()) return function
         return bridges.getOrPut(Triple(function, expected, guards)) {
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
+            identify(index, module.functions[function].identity, module.functions[function].origin, guards.size)
             lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual, guards)
             index
         }
@@ -133,6 +137,7 @@ class ProgramLowering(
     internal fun defaults(target: Declaration, isMissing: BooleanArray, signature: Signature): Int =
         defaults.getOrPut(target to isMissing.toList()) {
             lowered("defaults:${target.name}", signature, target.scope, isSuspend = target.isSuspend, isShared = true) { lowerDefaults(target, isMissing) }
+                .also { identify(it, target.identity, target.source.unit, isMissing.toList()) }
         }
 
     internal fun initializer(name: String, scope: Scope, isRevocable: Boolean = false, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
@@ -152,6 +157,7 @@ class ProgramLowering(
         body: FunctionLowering.() -> Unit,
     ): Int {
         val index = declare(name, signature, flags)
+        module.functions[index].identity = scope.identity
         if (!isShared) place(index, scope)
         pending.addLast { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
         return index
@@ -164,13 +170,19 @@ class ProgramLowering(
         return index
     }
 
+    internal fun identify(function: Int, vararg parts: Any?) {
+        module.functions[function].identity = Identity.of(*parts)
+    }
+
     private fun place(function: Int, scope: Scope) {
-        module.functions[function].origin = scope.source.unit
+        module.functions[function].origin = scope.unit
     }
 
     private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
         val target = module.functions[function]
         val body = MirFunction(target.name, target.returnType, target.parameterTypes, target.flags)
+        body.origin = target.origin
+        body.identity = target.identity
         val emission = emission(body)
         emission.completion = signature.parameters.lastIndex
         FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()

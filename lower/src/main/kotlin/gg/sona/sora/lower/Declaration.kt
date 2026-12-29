@@ -31,7 +31,7 @@ class Declaration internal constructor(
 
     val isSynthetic: Boolean get() = syntheticName != null
 
-    val name: String by lazy {
+    val name: String by lazy(LazyThreadSafetyMode.NONE) {
         when {
             syntheticName == null -> source.name(symbol)
             parent == null -> syntheticName
@@ -41,7 +41,9 @@ class Declaration internal constructor(
 
     val simpleName: String get() = if (this[Slot.NAME] == IrTree.NONE) UNNAMED else source.string(this[Slot.NAME])
 
-    val uniqueName: String get() = if (isLocal) "$name#$node" else name
+    val uniqueName: String get() = if (isLocal) if (scope.identity == 0L) "$name#$node" else "$name#$node#${scope.identity.toString(Character.MAX_RADIX)}" else name
+
+    internal val identity: Long by lazy(LazyThreadSafetyMode.NONE) { if (isLocal || isSynthetic) Identity.of(node, scope.identity) else source.identity(symbol) }
 
     val memberPath: String get() = name.removePrefix("${checkNotNull(owner).name}.")
 
@@ -69,7 +71,7 @@ class Declaration internal constructor(
                 function.modality != Modality.FINAL && owner.classFlags.modality != Modality.FINAL
         }
 
-    val parameters: List<Int> by lazy {
+    val parameters: List<Int> by lazy(LazyThreadSafetyMode.NONE) {
         buildList {
             if (this@Declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) add(this@Declaration[Slot.DISPATCH_RECEIVER])
             tree.forEachChild(node, Slot.CONTEXT_PARAMETERS, ::add)
@@ -85,14 +87,14 @@ class Declaration internal constructor(
             return count
         }
 
-    val typeParameters: List<Int> by lazy {
+    val typeParameters: List<Int> by lazy(LazyThreadSafetyMode.NONE) {
         if (kind in GENERIC) buildList { tree.forEachChild(node, Slot.TYPE_PARAMETERS, ::add) } else emptyList()
     }
 
     val isReified: Boolean
         get() = kind == NodeKind.FUNCTION && typeParameters.any { TypeParameterFlags(tree[it, Slot.FLAGS]).isReified }
 
-    val members: List<Declaration> by lazy {
+    val members: List<Declaration> by lazy(LazyThreadSafetyMode.NONE) {
         when (kind) {
             NodeKind.CLASS -> buildList { tree.forEachChild(node, Slot.DECLARATIONS) { add(child(it)) } }
             NodeKind.PROPERTY -> listOf(Slot.BACKING_FIELD, Slot.GETTER_FUNCTION, Slot.SETTER_FUNCTION)
@@ -104,12 +106,12 @@ class Declaration internal constructor(
 
     val companion: Declaration? get() = members.firstOrNull { it.kind == NodeKind.CLASS && it.classFlags.kind == ClassKind.COMPANION_OBJECT }
 
-    val fields: List<Declaration> by lazy {
+    val fields: List<Declaration> by lazy(LazyThreadSafetyMode.NONE) {
         members.flatMap { if (it.kind == NodeKind.PROPERTY) it.members else listOf(it) }
             .filter { it.kind == NodeKind.FIELD && !it.field.isStatic }
     }
 
-    internal val constant: ConstantValue? by lazy {
+    internal val constant: ConstantValue? by lazy(LazyThreadSafetyMode.NONE) {
         val body = this[Slot.INITIALIZER]
         if (body == IrTree.NONE) return@lazy null
         val expression = IrTree(64)
@@ -117,7 +119,7 @@ class Declaration internal constructor(
         ConstantValue.of(source, expression, value)
     }
 
-    val functions: List<Declaration> by lazy {
+    val functions: List<Declaration> by lazy(LazyThreadSafetyMode.NONE) {
         members.flatMap { if (it.kind == NodeKind.PROPERTY) it.members else listOf(it) }.filter { it.kind == NodeKind.FUNCTION }
     }
 

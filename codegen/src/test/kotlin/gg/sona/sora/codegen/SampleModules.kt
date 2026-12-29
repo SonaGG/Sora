@@ -30,6 +30,11 @@ internal object SampleModules {
         builder.setIncoming(sum, 1, loop, nextSum)
     }
 
+    fun unreachable(): MirModule = module { _, builder ->
+        builder.startBlock()
+        builder.unreachable()
+    }
+
     fun foreignCalls(): MirModule {
         val module = MirModule("sample")
         val length = module.add(foreign("strlen_0", MirType.I64, listOf(MirType.PTR)))

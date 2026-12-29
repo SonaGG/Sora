@@ -23,7 +23,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     }
 
     fun lower(node: Int, callee: Declaration, expected: Representation): Int {
-        val scope = Scope(callee.source, typeArguments(node, callee))
+        val scope = Scope(callee.source, typeArguments(node, callee), context.emission.target)
         val nodes = context.children(node, Slot.ARGUMENTS)
         val provided = callee.parameters.mapIndexedNotNull { index, parameter ->
             if (isMissing(nodes, index)) return@mapIndexedNotNull null

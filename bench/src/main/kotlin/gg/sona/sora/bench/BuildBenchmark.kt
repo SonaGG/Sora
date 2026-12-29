@@ -5,6 +5,8 @@ import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.BuildReport
 import gg.sona.sora.compiler.Compiler
 import gg.sona.sora.compiler.ObjectCache
+import com.sun.management.OperatingSystemMXBean
+import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.fileSize
@@ -15,6 +17,8 @@ class BuildBenchmark private constructor(
     private val output: Path,
     private val standardLibrary: Path,
 ) {
+    private val system = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean::class.java)
+
     private fun run(original: Path, edited: Path) {
         val uncached = Compiler.fromSystemProperties()
         measure("clean, no cache", {}) { build(uncached, original) }
@@ -44,13 +48,15 @@ class BuildBenchmark private constructor(
         var description = ""
         repeat(rounds) {
             prepare()
+            val processorStart = system.processCpuTime
             val start = System.nanoTime()
             val report = build()
             val duration = System.nanoTime() - start
+            val processorTime = system.processCpuTime - processorStart
             if (duration < best) {
                 best = duration
                 val phases = report.nanoseconds.entries.joinToString { (phase, time) -> "${phase.name.lowercase()} ${time / NANOSECONDS}" }
-                description = "($phases), ${report.compiledUnits.size} units compiled"
+                description = "($phases), ${processorTime / NANOSECONDS} ms of processor time, ${report.compiledUnits.size} units compiled"
             }
         }
         println("$name: ${best / NANOSECONDS} ms $description, ${output.fileSize()} bytes")

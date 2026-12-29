@@ -1,6 +1,5 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Nullability
@@ -11,8 +10,7 @@ import gg.sona.sora.klib.SymbolReference
 internal class TypeBounds(private val resolver: Resolver) {
     fun of(scope: Scope, type: Int, container: Declaration?): Bounds {
         if (type < IrTree.NONE) return UNKNOWN
-        val tree = IrTree(64)
-        val node = scope.source.file.type(type, IrDecoder(tree))
+        val (tree, node) = scope.source.type(type)
         if (tree.kind(node) == NodeKind.DEFINITELY_NOT_NULL_TYPE) {
             return of(scope, tree.element(tree[node, Slot.INTERSECTED_TYPES], 0), container).copy(acceptsNull = false)
         }

@@ -77,6 +77,35 @@ class IncrementalBuildTest {
     }
 
     @Test
+    fun releaseEditsRebuildTheProgramAndItsCallers() {
+        for (target in TARGETS) {
+            val cache = ObjectCache(directory.resolve("cache-$target"))
+            val compiler = divided(cache)
+            val all = build(compiler, "original", target, OptimizationLevel.RELEASE).second.compiledUnits
+            assertTrue(all.size > 40, "${all.size}")
+            for (edit in EDITS) {
+                val rebuilt = build(compiler, edit, target, OptimizationLevel.RELEASE).second.compiledUnits
+                assertTrue("$UNIT/Failures.kt" in rebuilt && rebuilt.size <= RELEASE_LIMITS.getValue(edit), "$target, $edit, $rebuilt")
+            }
+            cache.finish()
+        }
+    }
+
+    @Test
+    fun dividedReleaseBuildsMatchCleanBuilds() {
+        for (target in TARGETS) {
+            val clean = divided()
+            val cache = ObjectCache(store)
+            val compiler = divided(cache)
+            for (edit in listOf("original") + EDITS) {
+                val expected = build(clean, edit, target, OptimizationLevel.RELEASE).first.readBytes()
+                assertContentEquals(expected, build(compiler, edit, target, OptimizationLevel.RELEASE).first.readBytes(), "$target, $edit")
+            }
+            cache.finish()
+        }
+    }
+
+    @Test
     fun optionsAreNotShared() {
         val compiler = Compiler.fromSystemProperties(ObjectCache(store))
         val all = build(compiler, "original").second.compiledUnits
@@ -158,6 +187,8 @@ class IncrementalBuildTest {
         assertEquals(listOf("aa1", "cc3", "dd4"), entries().map { it.fileName.toString() }.sorted())
     }
 
+    private fun divided(cache: ObjectCache? = null) = Compiler.fromSystemProperties(cache, smallestSplit = 0, largestUnit = 150)
+
     private fun entries(): List<Path> = Files.walk(store).use { files -> files.filter { it.isRegularFile() }.toList() }
 
     private fun klibs(edit: String, target: Target): List<Path> =
@@ -177,6 +208,7 @@ class IncrementalBuildTest {
     private companion object {
         const val UNIT = "programs/edits"
         val EDITS = listOf("body", "text", "addition")
+        val RELEASE_LIMITS = mapOf("body" to 2, "text" to 2, "addition" to 3)
         val TARGETS = listOf(Target.WINDOWS_X64, Target.LINUX_X64)
         val LEVELS = listOf(OptimizationLevel.DEBUG, OptimizationLevel.RELEASE)
         val STANDARD_LIBRARY: Path = Path.of(System.getProperty("sora.test.stdlib"))

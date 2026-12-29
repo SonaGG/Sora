@@ -65,3 +65,11 @@ tasks.register<JavaExec>("buildTimes") {
     }
     argumentProviders.add { parameters.get().split(',') }
 }
+
+tasks.register<JavaExec>("analyzeEdits") {
+    val parameters = providers.gradleProperty("parameters")
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "gg.sona.sora.bench.EditAnalysis"
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xmx2g", "-Xss64m")
+    argumentProviders.add { parameters.get().split(',') }
+}

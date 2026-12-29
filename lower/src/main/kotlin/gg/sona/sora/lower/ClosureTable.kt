@@ -14,7 +14,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
     }
 
     fun instance(type: ClassInfo): Int = instances.getOrPut(type) {
-        program.statics.instance("closure:${type.name}", type.typeInfo, checkNotNull(type.closure).shape)
+        program.statics.instance(type.layout.name, type.typeInfo, checkNotNull(type.closure).shape)
     }
 
     fun conversion(type: Declaration): ClassInfo = conversions.getOrPut(type) {
@@ -33,7 +33,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val captures = program.captures.of(function)
         val fields = List(boundCount) { index -> function.tree[function.parameters[index], Slot.SYMBOL] as Any to parameters[index] } +
             captures.map { it.symbol as Any to it.representation }
-        val shape = ClassShape("closure:${reflection?.name ?: name}", null, fields)
+        val shape = ClassShape("closure:${function.scope.unit}:$name", null, fields)
         val signature = program.suspending(function, Signature(listOf(Representation.REFERENCE) + parameters.drop(boundCount), program.types.ofReturn(function)))
         val index = program.lowered("closure:$name", signature, function.scope, isSuspend = function.isSuspend) {
             lowerClosure(function, signature, shape, boundCount)

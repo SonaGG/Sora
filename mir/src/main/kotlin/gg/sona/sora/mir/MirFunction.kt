@@ -28,6 +28,8 @@ class MirFunction(
 
     var origin: String? = null
 
+    var identity = 0L
+
     val line: Int get() = sources?.scopes?.takeIf { it.size > 0 }?.get(SourceTable.LINE_WORD) ?: 0
 
     val isDeclaration: Boolean get() = blockStarts.size == 0

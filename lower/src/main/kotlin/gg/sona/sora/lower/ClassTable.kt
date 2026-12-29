@@ -26,6 +26,9 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     val described: Set<Declaration> get() = descriptors.keys + classes.keys.filterIsInstance<Declaration>()
 
+    var highestId = 0
+        private set
+
     var needsNames = false
     var needsInstances = false
 
@@ -81,7 +84,7 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     fun emptyArray(type: ArrayType): Int = staticObject("empty:${type.name}", array(type), ByteArray(EMPTY_ARRAY_SIZE))
 
-    fun number() {
+    fun number(required: Set<ClassInfo>) {
         val children = HashMap<Any?, LinkedHashSet<Any>>()
         for ((key, type) in classes) {
             var current: Any? = key
@@ -92,19 +95,30 @@ internal class ClassTable(private val program: ProgramLowering) {
                 parent = parent?.let(program.resolver::superclass)
             }
         }
-        var next = 1
-        fun visit(type: Any) {
-            classes[type]?.id = next
-            if (type in classes) next++
-            children[type]?.forEach(::visit)
+        fun visit(types: Collection<Any>?) {
+            for (type in types.orEmpty().sortedWith(numberOrder)) {
+                classes[type]?.takeIf { needsInstances || it in required }?.id = ++highestId
+                visit(children[type])
+            }
         }
-        children[null]?.forEach(::visit)
+        visit(children[null])
     }
 
     fun complete() {
         val instances = if (needsInstances) InstanceTable(program.resolver, classes.values) else null
         for (type in classes.values) describe(type, instances?.of(type))
         for ((type, index) in descriptors) if (type !in classes) describe(type, index, instances?.of(type))
+    }
+
+    private val numberOrder = compareBy<Any>(
+        { program.resolver.priority(sourceOf(it).library) },
+        { (it as? Declaration)?.uniqueName ?: classes.getValue(it).layout.name },
+        { sourceOf(it).unit },
+    )
+
+    private fun sourceOf(type: Any): SourceFile {
+        val declaration = type as? Declaration ?: classes.getValue(type).let { it.function ?: it.supertypes.first() }
+        return declaration.source
     }
 
     private fun describe(type: ClassInfo, instances: List<IntRange>?) {

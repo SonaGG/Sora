@@ -38,13 +38,14 @@ internal class CoroutineTable(private val program: ProgramLowering) {
         val signature = program.signature(invokeSuspend)
         val resume = program.declare("resume:${body.name}", signature, FunctionFlag.MANAGED.mask or FunctionFlag.NO_INLINE.mask)
         program.module.functions[resume].origin = target.origin
+        program.module.functions[resume].identity = target.identity
         val frame = frame(analysis, resume, signature)
         ramp.emit(frame, resume)
         ResumeEmitter(analysis, program.module.functions[resume], program.runtime, completion, suspended, frame).emit()
     }
 
     private fun frame(analysis: CoroutineAnalysis, resume: Int, signature: Signature): CoroutineFrame {
-        val name = "frame:${analysis.body.name}"
+        val name = "frame:${analysis.body.origin}:${analysis.body.name}:${analysis.body.identity}"
         val label = if (analysis.suspensions.size > 1) listOf(CoroutineFrame.LABEL as Any to Representation.INT) else emptyList()
         val shape = ClassShape(name, program.shapes.of(type), label + analysis.slots.map { it to it.representation })
         val closure = Closure(listOf(invokeSuspend), resume, signature, shape, 0, emptyList(), emptyList())
