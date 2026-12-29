@@ -22,8 +22,6 @@ extern const uint8_t imageLast[] __asm__("segment$end$__DATA");
 
 namespace {
 
-constexpr uintptr_t kIndirectMark = 1;
-
 uint32_t wordOf(const void* address) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(address)); }
 
 #ifdef __aarch64__
@@ -31,6 +29,8 @@ uint32_t wordOf(const void* address) { return static_cast<uint32_t>(reinterpret_
 void relocate(uintptr_t address) { *reinterpret_cast<uint32_t*>(address) += wordOf(&_mh_execute_header); }
 
 #else
+
+constexpr uintptr_t kIndirectMark = 1;
 
 void relocate(uintptr_t address) {
     auto* word = reinterpret_cast<int32_t*>(address & ~kIndirectMark);
