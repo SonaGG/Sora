@@ -63,6 +63,17 @@ class MirFunction(
         return copy
     }
 
+    fun emptied(): MirFunction {
+        val result = MirFunction(name, returnType, parameterTypes, flags, copies)
+        val builder = MirBuilder(result)
+        builder.startBlock()
+        builder.unreachable()
+        result.origin = origin
+        result.identity = identity
+        result.trim()
+        return result
+    }
+
     fun trim() {
         listOf(heads, first, second, third, blockStarts, extra, locations).forEach(IntBuffer::trim)
         sources?.trim()

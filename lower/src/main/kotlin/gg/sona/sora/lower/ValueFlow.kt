@@ -34,7 +34,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         } while (reached.isNotEmpty())
     }
 
-    fun isReached(function: Int): Boolean = instances[function]?.any { it.values != null } == true
+    fun isReached(function: Int): Boolean = function == reader.allocator || instances[function]?.any { it.values != null } == true
 
     fun types(function: Int, value: Int): TypeSet {
         var result = TypeSet.EMPTY

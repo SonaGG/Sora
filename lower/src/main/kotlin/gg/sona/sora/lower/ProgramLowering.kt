@@ -87,6 +87,7 @@ class ProgramLowering(
         val constructions = Constructions(module, fields, runtime, initialized, dispatch.all)
         constructions.analyze()
         Specialization(this, constructions).run()
+        AbandonedFunctions(module, dispatch.all).empty()
         ProgramConstants(this, constructions).run()
     }
 

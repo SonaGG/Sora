@@ -20,7 +20,10 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     fun apply() {
         constructions?.analyze()
         values.run()
-        for ((index, function) in module.functions.toList().withIndex()) if (!function.isDeclaration && index !in targets) rewrite(index, function)
+        for ((index, function) in module.functions.toList().withIndex()) {
+            if (function.isDeclaration || index in targets) continue
+            if (usesFields && !values.isReached(index)) module.replace(index, function.emptied()) else rewrite(index, function)
+        }
         if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors)).run()
     }
 

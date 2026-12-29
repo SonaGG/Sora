@@ -48,6 +48,7 @@ internal class Specialization(private val program: ProgramLowering, construction
         if (function.isDeclaration || function.flags and FIXED != 0 || callee in program.initialized) return callee
         val size = function.heads.size
         val useful = arguments.mapIndexed { index, value -> value?.takeIf { parameters.isDispatched(callee, index) && (it.type != string || size <= SMALL) } }
+        if (useful.all { it == null }) return callee
         if (size > SMALL && useful.none { it != null && holdsClosure(it) }) return callee
         val isTiny = size <= TINY && loops.isNear(callee) && useful.none { it?.type == string }
         if (!isTiny && useful.indices.none { useful[it] != null && (isRepeated || parameters.isRepeated(callee, it)) }) return callee
