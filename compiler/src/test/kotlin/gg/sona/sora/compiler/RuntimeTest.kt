@@ -2,6 +2,7 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
+import org.junit.jupiter.api.Timeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -38,6 +39,10 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
 
     @Test
     fun variablesOfDifferentPathsMeet() = checkRecorded("paths")
+
+    @Test
+    @Timeout(180, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    fun longListsCompileQuickly() = checkRecorded("literals")
 
     @Test
     fun programsForNewerProcessors() {
