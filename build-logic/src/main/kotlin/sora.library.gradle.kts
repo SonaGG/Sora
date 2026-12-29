@@ -5,7 +5,6 @@ plugins {
 
 java {
     withSourcesJar()
-    withJavadocJar()
 }
 
 publishing.publications.register<MavenPublication>("library") {

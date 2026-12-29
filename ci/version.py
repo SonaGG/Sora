@@ -54,7 +54,11 @@ def tagged_versions(*arguments):
     return [tuple(map(int, tag[1:].split("."))) for tag in tags if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
 
 
-def plan(commit):
+def label(version, snapshot):
+    return ".".join(map(str, version)) + ("-SNAPSHOT" if snapshot else "")
+
+
+def plan(commit, snapshot=False):
     released = max(tagged_versions(), default=None)
     previous = max(tagged_versions("--merged", commit), default=None)
     if released != previous:
@@ -62,7 +66,7 @@ def plan(commit):
     scope = commit if previous is None else f"v{'.'.join(map(str, previous))}..{commit}"
     messages = git("log", "--no-merges", "--format=%B%x00", scope).split("\0")
     changes = [change for change in map(parse, (message.strip() for message in messages)) if change]
-    version = bump(previous, changes)
+    version = bump(previous, changes or [("fix", "")] if snapshot else changes)
     return version, notes(previous, changes), "" if version else "no commit since the last release changes the product"
 
 
@@ -70,9 +74,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--notes", type=pathlib.Path, required=True)
+    parser.add_argument("--snapshot", action="store_true")
     options = parser.parse_args()
-    version, text, reason = plan(options.commit)
-    name = ".".join(map(str, version)) if version else ""
+    version, text, reason = plan(options.commit, options.snapshot)
+    name = label(version, options.snapshot) if version else ""
     options.notes.write_text(text, encoding="utf-8")
     print(f"Next version: {name}" if name else f"::notice::Nothing to release: {reason}")
     if output := os.environ.get("GITHUB_OUTPUT"):

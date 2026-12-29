@@ -24,6 +24,10 @@ class VersionTest(unittest.TestCase):
         self.assertEqual((0, 2, 0), self.next((0, 1, 4), "fix!: a"))
         self.assertEqual((2, 0, 0), self.next((1, 1, 4), "fix: a\n\nBREAKING CHANGE: b"))
 
+    def test_marks_snapshots(self):
+        self.assertEqual("0.2.0-SNAPSHOT", version.label((0, 2, 0), True))
+        self.assertEqual("0.2.0", version.label((0, 2, 0), False))
+
     def test_groups_the_notes(self):
         changes = [version.parse(message) for message in ("feat(gc): a", "fix: b")]
         self.assertEqual("## Features\n\n- **gc:** a\n\n## Fixes\n\n- b\n", version.notes((0, 1, 0), changes))

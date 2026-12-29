@@ -4,40 +4,25 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.publish.maven.MavenPublication
 
-class PublicationSettings(providers: ProviderFactory) {
-    private val licenseName = providers.gradleProperty("sora.license.name").getOrElse("")
-    private val licenseUrl = providers.gradleProperty("sora.license.url").getOrElse("")
+class PublicationSettings(providers: ProviderFactory, version: String) {
+    private val server = providers.gradleProperty("sora.maven.url").get()
 
-    val signingKey: Provider<String> = providers.environmentVariable("SIGNING_KEY").filter(String::isNotBlank)
-    val signingPassword: Provider<String> = providers.environmentVariable("SIGNING_PASSWORD")
-    val hasLicense: Boolean = licenseName.isNotBlank() && licenseUrl.isNotBlank()
+    val repository: String = "$server/${if (version.endsWith("-SNAPSHOT")) "snapshots" else "releases"}"
+    val isDirectory: Boolean = server.startsWith("file:")
+    val username: Provider<String> = providers.environmentVariable("MAVEN_USERNAME")
+    val password: Provider<String> = providers.environmentVariable("MAVEN_PASSWORD")
 
     fun describe(publication: MavenPublication) = publication.pom {
         name.set(publication.artifactId)
         description.set("Sora, a compiler, garbage collector and runtime for Kotlin/Native")
-        url.set(REPOSITORY)
-        if (hasLicense) {
-            licenses {
-                license {
-                    name.set(licenseName)
-                    url.set(licenseUrl)
-                }
-            }
-        }
-        developers {
-            developer {
-                id.set("SonaGG")
-                organization.set("Sona")
-                organizationUrl.set("https://github.com/SonaGG")
-            }
-        }
+        url.set(SOURCES)
         scm {
-            url.set(REPOSITORY)
-            connection.set("scm:git:$REPOSITORY.git")
+            url.set(SOURCES)
+            connection.set("scm:git:$SOURCES.git")
         }
     }
 
     private companion object {
-        const val REPOSITORY = "https://github.com/SonaGG/Sora"
+        const val SOURCES = "https://github.com/SonaGG/Sora"
     }
 }
