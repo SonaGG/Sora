@@ -66,6 +66,8 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
+        settings.TrapUnreachable = triple.isOSBinFormatELF();
+        settings.NoTrapAfterNoreturn = true;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
                                                   llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, triple)));
     }

@@ -71,6 +71,11 @@ class NativeCodegenTest {
     }
 
     @Test
+    fun unreachableFunctionsAreNotEmpty() {
+        assertContains(assembly(SampleModules.unreachable(), Target.LINUX_X64), "ud2")
+    }
+
+    @Test
     fun linksForeignFunctionsFromBitcode() {
         Arena.ofConfined().use { arena ->
             val stubs = FileChannel.open(POSIX_STUBS).use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size(), arena) }
