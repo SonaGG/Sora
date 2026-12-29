@@ -10,6 +10,11 @@ on:
         type: choice
         options: [debug, release]
         default: debug
+      language:
+        description: Language version of the tests, or default
+        type: choice
+        options: [default, "2.3", "2.2"]
+        default: default
 
 permissions:
   contents: read
@@ -70,8 +75,12 @@ jobs:
         shell: bash
         env:
           LEVEL: ${{ inputs.level || 'debug' }}
+          LANGUAGE: ${{ inputs.language || 'default' }}
           SHARD: ${{ matrix.shard }}
-        run: ci/conformance.sh --full --minimum 100 --level "$LEVEL" --shard "$SHARD/$SHARDS"
+        run: |
+          options=()
+          if [ "$LANGUAGE" != default ]; then options+=(--language "$LANGUAGE"); fi
+          ci/conformance.sh --full --minimum 100 --level "$LEVEL" --shard "$SHARD/$SHARDS" "${options[@]}"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
