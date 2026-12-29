@@ -62,7 +62,7 @@ void exitProcess(int code) { ExitProcess(static_cast<UINT>(code)); }
 void fail(const char* message) {
     writeError(message, static_cast<size_t>(lstrlenA(message)));
     writeError("\n", 1);
-    ExitProcess(134);
+    ExitProcess(kFailureCode);
 }
 
 namespace {

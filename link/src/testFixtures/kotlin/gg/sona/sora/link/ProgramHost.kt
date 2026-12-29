@@ -8,11 +8,11 @@ import java.util.concurrent.TimeUnit
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.readText
 
-enum class ProgramHost(val target: Target, private val extension: String, val lineEnding: String) {
-    WINDOWS(Target.WINDOWS_X64, ".exe", "\r\n") {
+enum class ProgramHost(val target: Target, private val extension: String, val lineEnding: String, val failureCode: Int) {
+    WINDOWS(Target.WINDOWS_X64, ".exe", "\r\n", 3) {
         override fun command(executable: Path): List<String> = listOf(executable.toString())
     },
-    LINUX(Target.LINUX_X64, "", "\n") {
+    LINUX(Target.LINUX_X64, "", "\n", 134) {
         override fun command(executable: Path): List<String> =
             listOf("wsl.exe", "-d", DISTRIBUTION, "--cd", executable.parent.toString(), "--exec", "sh", "-c", MERGED, "./${executable.fileName}")
     },

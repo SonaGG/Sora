@@ -9,7 +9,6 @@ namespace sora {
 
 namespace {
 
-constexpr int kFailureCode = 134;
 constexpr uintptr_t kFirstCandidate = uintptr_t{1} << 32;
 constexpr uintptr_t kCandidateStep = uintptr_t{1} << 26;
 
