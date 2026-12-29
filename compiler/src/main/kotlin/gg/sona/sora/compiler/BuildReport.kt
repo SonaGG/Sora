@@ -8,6 +8,8 @@ class BuildReport {
 
     private val names = ConcurrentSkipListSet<String>()
 
+    val warnings = ArrayList<String>()
+
     val compiledUnits: Set<String> get() = names
 
     val nanoseconds: Map<BuildPhase, Long> get() = durations

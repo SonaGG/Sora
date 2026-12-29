@@ -29,7 +29,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
             linkerOptions = options.linkerOptions,
             checksAssertions = options.checksAssertions,
             debuggable = options.debuggable,
-        )
+        ).warnings.forEach { report("warning: $it") }
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)

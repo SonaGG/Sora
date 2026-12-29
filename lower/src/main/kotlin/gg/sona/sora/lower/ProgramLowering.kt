@@ -49,6 +49,7 @@ class ProgramLowering(
     internal val associations = AssociatedObjects(this)
     internal val synthetics = SyntheticMembers(this)
     internal val storages = StaticStorages(this)
+    private val inlining = InlineRequests(module, isOptimized = !checksCasts)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val externals = HashMap<String, Int>()
@@ -78,6 +79,7 @@ class ProgramLowering(
         statics.complete()
         threadStorages.complete()
         classes.complete()
+        inlining.refuseRecursion(dispatch.all)
         if (!checksCasts && usesFieldFacts) specialize()
         if (!checksCasts) ProgramFacts(this, usesFieldFacts).apply()
         return module
@@ -90,6 +92,8 @@ class ProgramLowering(
         AbandonedFunctions(module, dispatch.all).empty()
         ProgramConstants(this, constructions).run()
     }
+
+    val warnings: List<String> get() = inlining.warnings
 
     val foreignLibraries: Set<Library> get() = foreignFunctions.libraries
 
@@ -127,7 +131,8 @@ class ProgramLowering(
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
-            else -> declare(declaration.name, signature, MANAGED).also {
+            else -> declare(declaration.name, signature, MANAGED or inlining.flags(declaration)).also {
+                inlining.add(it)
                 module.functions[it].identity = declaration.identity
                 define(declaration, signature, it, external)
             }

@@ -4,9 +4,12 @@ class MirFunction(
     val name: String,
     val returnType: MirType,
     val parameterTypes: List<MirType>,
-    val flags: Int,
+    flags: Int,
     val copies: List<ParameterCopy> = emptyList(),
 ) {
+    var flags = flags
+        private set
+
     var heads = IntBuffer(64)
         private set
     var first = IntBuffer(64)
@@ -32,6 +35,8 @@ class MirFunction(
 
     val line: Int get() = sources?.scopes?.takeIf { it.size > 0 }?.get(SourceTable.LINE_WORD) ?: 0
 
+    val isForced: Boolean get() = flags and FunctionFlag.ALWAYS_INLINE.mask != 0
+
     val isDeclaration: Boolean get() = blockStarts.size == 0
 
     fun op(instruction: Int): MirOp = OPS[heads[instruction] and 0xFF]
@@ -39,6 +44,10 @@ class MirFunction(
     fun type(instruction: Int): MirType = TYPES[heads[instruction] ushr 8 and 0xFF]
 
     fun detail(instruction: Int): Int = heads[instruction] ushr 16
+
+    fun remove(flag: FunctionFlag) {
+        flags = flags and flag.mask.inv()
+    }
 
     fun adopt(body: MirFunction) {
         heads = body.heads
