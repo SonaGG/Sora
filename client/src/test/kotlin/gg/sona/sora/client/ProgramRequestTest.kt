@@ -17,6 +17,7 @@ class ProgramRequestTest {
         assertNull(ProgramRequest.of(listOf("-target", "mingw_x64", "-produce", "library", "main.kt")))
         assertNull(ProgramRequest.of(listOf("-target", "macos_arm64", "main.kt")))
         assertNotNull(ProgramRequest.of(listOf("-target", "linux_x64", "main.kt")))
+        assertNotNull(ProgramRequest.of(listOf("-target", "linux_arm64", "main.kt")))
     }
 
     @Test

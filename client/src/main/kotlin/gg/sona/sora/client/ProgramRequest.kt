@@ -42,7 +42,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         private val SUPPORTED = setOf("program", "dynamic")
         private val SHARED = setOf("dynamic", "static")
         private val HOST = HostTarget.name
-        private val TARGETS = setOf("mingw_x64", "linux_x64")
+        private val TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64")
 
         fun obstacle(arguments: List<String>): String? {
             val kind = arguments.zipWithNext().lastOrNull { it.first in PRODUCES }?.second ?: "program"
