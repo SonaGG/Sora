@@ -1,0 +1,15 @@
+[versions]
+kotlin = "2.4.21"
+composeMultiplatform = "1.12.1"
+composeDesktopNative = "1.12.1-2"
+coroutines = "1.11.0"
+
+[libraries]
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+compose-desktop-native-bridge = { id = "com.bitsycore.compose-desktop-native.bridge", version.ref = "composeDesktopNative" }
