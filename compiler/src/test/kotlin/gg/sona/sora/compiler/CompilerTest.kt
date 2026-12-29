@@ -136,7 +136,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
-    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated").forEach { checkRecorded(it) }
+    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated", "jumps").forEach { checkRecorded(it) }
 
     @Test
     fun workers() = checkRecorded("workers")
