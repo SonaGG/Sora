@@ -21,7 +21,7 @@ class Expressions(private val program: Program) {
 
     fun leaf(type: Type, scope: Scope): String {
         val fitting = scope.variables.filter { fits(it.type, type) }
-        if (fitting.isEmpty() || choices.chance(25)) return literals.of(type)
+        if (fitting.isEmpty() || choices.chance(25)) return literals.hidden(type)
         return fitting[fitting.size - 1 - choices.next(fitting.size)].name
     }
 
@@ -111,11 +111,11 @@ class Expressions(private val program: Program) {
         }
     }
 
-    fun index(collection: String, scope: Scope, depth: Int): String = when (choices.next(12)) {
-        0, 1, 2 -> "${choices.next(4)}"
-        3 -> of(Type.INT, scope, depth - 1)
-        4 -> "$collection.size - 1"
-        5 -> "$collection.size"
+    fun index(collection: String, scope: Scope, depth: Int): String = when (choices.next(24)) {
+        0, 1 -> "${choices.next(4)}"
+        2 -> of(Type.INT, scope, depth - 1)
+        3 -> "$collection.size"
+        4, 5, 6 -> "$collection.size - 1"
         else -> "wrap(${of(Type.INT, scope, depth - 1)}, $collection.size)"
     }
 

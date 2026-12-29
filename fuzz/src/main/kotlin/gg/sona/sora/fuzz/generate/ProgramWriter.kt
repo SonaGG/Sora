@@ -14,18 +14,22 @@ class ProgramWriter(choices: Choices, private val packageName: String) {
         lines.add(Preamble.of(packageName))
         repeat(choices.count(0..12)) { declaration() }
         lines.block("fun entry() {") {
-            val isGuarded = choices.next(20) != 19
-            if (isGuarded) lines.block("try {", "} catch (e: Throwable) { trace(describe(e)) }") { body() } else body()
+            repeat(choices.count(1..6)) { section() }
             for (variable in program.globals) lines.add("trace(text(${variable.name}))")
             lines.add("finish()")
         }
         return lines.toString()
     }
 
-    private fun body() {
-        program.measured(MAIN_COST) {
-            statements.block(Scope(null, isSuspending = false, weight = 1, Int.MAX_VALUE, variables = program.globals), 1..14, 3)
+    private fun section() {
+        val content = {
+            program.measured(MAIN_COST) {
+                statements.block(Scope(null, isSuspending = false, weight = 1, Int.MAX_VALUE, variables = program.globals), 1..8, 3)
+            }
+            Unit
         }
+        if (choices.next(60) != 59) return lines.block("try {", "} catch (e: Throwable) { trace(describe(e)) }", content)
+        lines.block("run {", content = content)
     }
 
     private fun declaration() {
@@ -46,6 +50,6 @@ class ProgramWriter(choices: Choices, private val packageName: String) {
     }
 
     private companion object {
-        const val MAIN_COST = 15_000
+        const val MAIN_COST = 6000
     }
 }

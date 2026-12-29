@@ -30,6 +30,11 @@ class Literals(private val program: Program) {
         }
     }
 
+    fun hidden(type: Type): String {
+        val value = of(type)
+        return if (type.kind.isScalar && !type.isNullable && choices.chance(HIDDEN)) "opaque($value, ${of(type)})" else value
+    }
+
     fun concrete(model: ClassModel): ClassModel {
         var current = model
         while (current.isAbstract) current = choices.pick(current.children)
@@ -57,6 +62,7 @@ class Literals(private val program: Program) {
     private fun argument(type: Type): Type = checkNotNull(type.argument)
 
     private companion object {
+        const val HIDDEN = 35
         val INTS = listOf("0", "1", "2", "3", "(-1)", "7", "10", "31", "32", "33", "63", "64", "100", "255", "(-128)", "65535", "1000003", "Int.MAX_VALUE", "Int.MIN_VALUE", "(-2)")
         val LONGS = listOf("0L", "1L", "2L", "(-1L)", "5L", "63L", "64L", "255L", "4294967295L", "4294967296L", "(-2147483649L)", "Long.MAX_VALUE", "Long.MIN_VALUE", "1000000007L")
         val DOUBLES = listOf("0.0", "1.0", "(-1.0)", "0.5", "(-0.0)", "3.75", "1e10", "1e-7", "1e300", "Double.NaN", "Double.POSITIVE_INFINITY", "Double.NEGATIVE_INFINITY", "Double.MAX_VALUE", "Double.MIN_VALUE", "2147483648.0", "9007199254740993.0", "0.1")

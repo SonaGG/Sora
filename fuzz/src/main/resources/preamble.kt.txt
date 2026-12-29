@@ -3,6 +3,7 @@ import gg.sona.sora.NeverInline
 import kotlin.coroutines.*
 import kotlin.coroutines.intrinsics.*
 
+private val input = if (Platform.getAvailableProcessors() > 0) 5 else 0
 private var printed = 0
 private var hidden = 0
 private val pending = ArrayDeque<() -> Unit>()
@@ -49,6 +50,8 @@ fun wrap(value: Int, size: Int): Int = if (size == 0) 0 else value.mod(size)
 fun charAt(text: String, index: Int): Char = if (text.isEmpty()) '?' else text[wrap(index, text.length)]
 
 fun <T> equal(first: T, second: T): Boolean = first == second
+
+fun <T> opaque(value: T, other: T): T = if (input == 5) value else other
 
 fun <T> none(): T? = null
 
