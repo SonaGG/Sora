@@ -59,7 +59,10 @@ void* reserveLow(size_t size, uintptr_t limit) {
     return nullptr;
 }
 
-bool commit(void* address, size_t size) { return mprotect(address, size, PROT_READ | PROT_WRITE) == 0; }
+bool commit(void* address, size_t size) {
+    auto offset = reinterpret_cast<uintptr_t>(address) % static_cast<uintptr_t>(getpagesize());
+    return mprotect(static_cast<uint8_t*>(address) - offset, size + offset, PROT_READ | PROT_WRITE) == 0;
+}
 
 void decommit(void* address, size_t size) { mmap(address, size, PROT_NONE, kReserved | MAP_FIXED, -1, 0); }
 
