@@ -51,9 +51,16 @@ class RuntimeSymbols(private val module: MirModule) {
     val throwException by throwing
     val reportUncaught by lazy { module.add(MirFunction("sora_report_uncaught", MirType.VOID, listOf(MirType.REF), FAILURE)) }
 
+    private val vectorElements = HashMap<MirType, Int>()
+
     val copyFunction: Int? get() = if (copying.isInitialized()) copyArray else null
 
     val throwsExceptions: Boolean get() = throwing.isInitialized()
+
+    fun vectorElement(type: MirType): Int = vectorElements.getOrPut(type) {
+        val flags = FunctionFlag.NO_SAFEPOINT.mask or FunctionFlag.PURE.mask
+        module.add(MirFunction("sora.element.${type.name}", type, listOf(MirType.V128, MirType.I32), flags))
+    }
 
     private fun leaf(name: String, result: MirType, vararg parameters: MirType): Int =
         module.add(MirFunction(name, result, parameters.toList(), FunctionFlag.NO_SAFEPOINT.mask))

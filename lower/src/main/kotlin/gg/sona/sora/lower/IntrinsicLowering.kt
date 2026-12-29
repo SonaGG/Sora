@@ -48,12 +48,24 @@ internal class IntrinsicLowering(context: LoweringContext) {
             "FLOAT_TRUNCATE" -> builder.convert(MirOp.FPTRUNC, left, result.type)
             "UNSIGNED_TO_FLOAT" -> builder.convert(MirOp.UITOFP, left, result.type)
             "INTEROP_BITS_TO_FLOAT", "INTEROP_BITS_TO_DOUBLE" -> builder.convert(MirOp.BITCAST, left, result.type)
-            "INTEROP_READ_PRIMITIVE" -> builder.load(result.type, right, result.size)
-            "INTEROP_WRITE_PRIMITIVE" -> Flow.NONE.also { builder.store(right, arguments.last(), signature.parameters.last().size) }
+            "INTEROP_READ_PRIMITIVE" -> builder.load(result.type, right, result.alignment)
+            "INTEROP_WRITE_PRIMITIVE" -> Flow.NONE.also { builder.store(right, arguments.last(), signature.parameters.last().alignment) }
             "INTEROP_NATIVE_PTR_PLUS_LONG" -> builder.index(left, right, 1)
             "INTEROP_NATIVE_PTR_TO_LONG" -> builder.addressBits(left)
+            "EXTRACT_ELEMENT" -> element(left, right, result)
             else -> throw UnsupportedFeatureException("Intrinsic $kind")
         }
+    }
+
+    private fun element(vector: Int, index: Int, result: Representation): Int {
+        val count = builder.const(MirType.I32, (ValueKind.VECTOR.size / result.size).toLong())
+        val isInside = flow.split(builder.compare(IntPredicate.ULT, index, count))
+        val inside = flow.join()
+        flow.jump(inside)
+        flow.enterFalse(isInside)
+        flow.fail(program.throwers.of("IndexOutOfBoundsException"))
+        flow.place(inside)
+        return builder.call(program.runtime.vectorElement(result.type), result.type, vector, index)
     }
 
     private fun constant(kind: String, result: Representation): Int = when (kind) {

@@ -101,6 +101,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
             return boxedEquality(arguments, boxed, representations[1 - boxed])
         }
         val shared = when {
+            representations.any { it.kind == ValueKind.VECTOR } -> Representation.REFERENCE
             !byIdentity && isNull.none { it } && representations.any { it.valueClass?.let(program.types::comparesByValue) == false } -> Representation.REFERENCE
             isNull[1] && representations[0].isNullable -> representations[0]
             isNull[0] && representations[1].isNullable -> representations[1]

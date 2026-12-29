@@ -17,7 +17,9 @@ internal class ForeignLowering(private val context: LoweringContext, private val
         if (name == TYPE_OF) return function.members.instanceOf(companion(argumentType(node, 0)))
         val intrinsic = Annotations.argument(context.resolve(node), ProgramLowering.INTRINSIC_ANNOTATION)
         return when (intrinsic) {
-            "INTEROP_CONVERT" -> convert(node)
+            "INTEROP_CONVERT", "INTEROP_NARROW", "INTEROP_SIGN_EXTEND" -> convert(node)
+            "INTEROP_READ_BITS" -> BitFieldLowering(context, function).read(node)
+            "INTEROP_WRITE_BITS" -> BitFieldLowering(context, function).write(node)
             "INTEROP_FUNPTR_INVOKE" -> invokePointer(node)
             "INTEROP_STATIC_C_FUNCTION" -> callback(node)
             else -> null

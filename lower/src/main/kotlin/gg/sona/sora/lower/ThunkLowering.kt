@@ -118,7 +118,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         val value = calls.invoke(program.function(target), signature, IntArray(signature.parameters.size, builder::parameter))
         if (!catches) return function.returnValue(value)
         flow.handler = null
-        if (signature.result.isValue) builder.store(builder.parameter(signature.parameters.size), value, signature.result.size)
+        if (signature.result.isValue) builder.store(builder.parameter(signature.parameters.size), value, signature.result.alignment)
         function.returnValue(builder.nullRef())
         if (onFailure.edges.isEmpty()) return
         flow.place(onFailure)

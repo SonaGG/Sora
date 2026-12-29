@@ -46,7 +46,28 @@ llvm::Value* isInfinite(llvm::IRBuilder<>& builder, llvm::CallInst& call) {
     return builder.CreateFCmpOEQ(magnitude, llvm::ConstantFP::getInfinity(magnitude->getType()));
 }
 
+llvm::Value* vectorOf(llvm::IRBuilder<>& builder, llvm::CallInst& call) {
+    auto* type = llvm::FixedVectorType::get(call.getArgOperand(0)->getType(), call.arg_size());
+    llvm::Value* vector = llvm::PoisonValue::get(type);
+    for (unsigned index = 0; index < call.arg_size(); ++index) vector = builder.CreateInsertElement(vector, call.getArgOperand(index), index);
+    return builder.CreateBitCast(vector, call.getType());
+}
+
+llvm::Value* elementOf(llvm::IRBuilder<>& builder, llvm::CallInst& call) {
+    auto* vector = call.getArgOperand(0);
+    auto count = vector->getType()->getPrimitiveSizeInBits() / call.getType()->getPrimitiveSizeInBits();
+    auto* elements = builder.CreateBitCast(vector, llvm::FixedVectorType::get(call.getType(), count));
+    return builder.CreateExtractElement(elements, call.getArgOperand(1));
+}
+
 constexpr std::pair<const char*, Expansion> kExpansions[] = {
+    {"Kotlin_Interop_Vector4f_of", vectorOf},
+    {"Kotlin_Interop_Vector4i32_of", vectorOf},
+    {"sora.element.I8", elementOf},
+    {"sora.element.I32", elementOf},
+    {"sora.element.I64", elementOf},
+    {"sora.element.F32", elementOf},
+    {"sora.element.F64", elementOf},
     {"Kotlin_math_sqrt", floating<llvm::Intrinsic::sqrt>},
     {"Kotlin_math_sqrtf", floating<llvm::Intrinsic::sqrt>},
     {"Kotlin_math_abs", floating<llvm::Intrinsic::fabs>},

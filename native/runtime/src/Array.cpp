@@ -120,6 +120,19 @@ void Kotlin_DoubleArray_fillImpl(sora::Array* array, int32_t from, int32_t to, d
     sora::fillWith<uint64_t>(array, from, to, value);
 }
 
+sora::Array* Kotlin_ImmutableBlob_toByteArray(sora::Array* blob, int32_t from, int32_t to) {
+    if (from < 0 || to < from || to > static_cast<int32_t>(blob->count)) sora_throw_array_index_out_of_bounds_exception();
+    auto* source = blob->elements<uint8_t>() + from;
+    auto* array = sora::Array::create(sora_byte_array_type, static_cast<uint32_t>(to - from));
+    __builtin_memcpy(array->elements<uint8_t>(), source, static_cast<size_t>(to - from));
+    return array;
+}
+
+uint8_t* Kotlin_ImmutableBlob_asCPointerImpl(sora::Array* blob, int32_t offset) {
+    if (offset < 0 || offset > static_cast<int32_t>(blob->count)) sora_throw_array_index_out_of_bounds_exception();
+    return blob->elements<uint8_t>() + offset;
+}
+
 sora::Array* Kotlin_emptyArray() { return sora::Array::create(sora_array_type, 0); }
 
 char16_t Kotlin_ByteArray_getCharAt(sora::Array* array, int32_t index) {

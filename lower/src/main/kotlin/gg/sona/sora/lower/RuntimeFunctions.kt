@@ -12,6 +12,7 @@ internal object RuntimeFunctions {
         "Kotlin_Double_isInfinite", "Kotlin_Float_isInfinite",
         "Kotlin_Int_countOneBits", "Kotlin_Int_countLeadingZeroBits", "Kotlin_Int_countTrailingZeroBits",
         "Kotlin_Long_countOneBits", "Kotlin_Long_countLeadingZeroBits", "Kotlin_Long_countTrailingZeroBits",
+        "Kotlin_Interop_Vector4f_of", "Kotlin_Interop_Vector4i32_of",
     )
     private val leaves = setOf(
         "Kotlin_String_equals", "Kotlin_String_hashCode", "Kotlin_String_compareTo", "Kotlin_String_indexOfChar",

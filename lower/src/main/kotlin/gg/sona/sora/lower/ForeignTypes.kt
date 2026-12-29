@@ -5,6 +5,7 @@ import gg.sona.sora.klib.NodeKind
 internal object ForeignTypes {
     const val POINTED = "kotlinx.cinterop/NativePointed"
     const val POINTER = "kotlinx.cinterop/CPointer"
+    const val VECTOR = "kotlinx.cinterop/Vector128"
     private const val CALL = "kotlinx.cinterop.internal/CCall"
     const val PACKAGE = "kotlinx.cinterop/"
     private const val SYMBOL_NAME = "kotlin.native/SymbolName"
