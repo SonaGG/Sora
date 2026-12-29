@@ -1,9 +1,9 @@
-#define SORA_WITHOUT_TARGET(name)                \
-    void LLVMInitialize##name##TargetInfo() {}  \
-    void LLVMInitialize##name##Target() {}  \
-    void LLVMInitialize##name##TargetMC() {}  \
-    void LLVMInitialize##name##AsmPrinter() {}  \
-    void LLVMInitialize##name##AsmParser() {}  \
+#define SORA_WITHOUT_TARGET(name) \
+    void LLVMInitialize##name##TargetInfo() {} \
+    void LLVMInitialize##name##Target() {} \
+    void LLVMInitialize##name##TargetMC() {} \
+    void LLVMInitialize##name##AsmPrinter() {} \
+    void LLVMInitialize##name##AsmParser() {} \
     void LLVMInitialize##name##Disassembler() {}
 
 extern "C" {
