@@ -257,10 +257,8 @@ abstract class CompilerTest(private val host: ProgramHost) {
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 
-    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true) {
-        val lines = checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines()
-        check(name, *lines.toTypedArray(), collections = collections)
-    }
+    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true) =
+        check(name, *checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray(), collections = collections)
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = run(compile("failures/$name", level))
