@@ -5,6 +5,7 @@ extern "C" {
 #endif
 
 int distant(int value);
+int departures(void);
 
 #ifdef __cplusplus
 }

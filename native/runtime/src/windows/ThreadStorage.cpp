@@ -16,12 +16,16 @@ void NTAPI sora_end_thread(void*, DWORD reason, void*) {
     if (reason == DLL_THREAD_DETACH) sora::world.detach();
 }
 
-const PIMAGE_TLS_CALLBACK sora_thread_callbacks[] = {sora_end_thread, nullptr};
+char __mingw_module_is_dll = 0;
+
+__attribute__((section(".CRT$XLA"), used)) const PIMAGE_TLS_CALLBACK sora_first_callback = nullptr;
+__attribute__((section(".CRT$XLY"), used)) const PIMAGE_TLS_CALLBACK sora_thread_callback = sora_end_thread;
+__attribute__((section(".CRT$XLZ"), used)) const PIMAGE_TLS_CALLBACK sora_last_callback = nullptr;
 
 extern const IMAGE_TLS_DIRECTORY64 _tls_used;
 __attribute__((used)) const IMAGE_TLS_DIRECTORY64 _tls_used = {
     reinterpret_cast<ULONGLONG>(&_tls_start), reinterpret_cast<ULONGLONG>(&_tls_end), reinterpret_cast<ULONGLONG>(&_tls_index),
-    reinterpret_cast<ULONGLONG>(sora_thread_callbacks), 0, 0,
+    reinterpret_cast<ULONGLONG>(&sora_first_callback + 1), 0, 0,
 };
 
 }
