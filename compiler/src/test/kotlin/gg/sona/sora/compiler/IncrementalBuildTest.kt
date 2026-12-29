@@ -79,13 +79,15 @@ class IncrementalBuildTest {
     @Test
     fun releaseEditsRebuildTheProgramAndItsCallers() {
         for (target in TARGETS) {
-            val compiler = divided(ObjectCache(directory.resolve("cache-$target")))
+            val cache = ObjectCache(directory.resolve("cache-$target"))
+            val compiler = divided(cache)
             val all = build(compiler, "original", target, OptimizationLevel.RELEASE).second.compiledUnits
             assertTrue(all.size > 40, "${all.size}")
             for (edit in EDITS) {
                 val rebuilt = build(compiler, edit, target, OptimizationLevel.RELEASE).second.compiledUnits
                 assertTrue("$UNIT/Failures.kt" in rebuilt && rebuilt.size <= RELEASE_LIMITS.getValue(edit), "$target, $edit, $rebuilt")
             }
+            cache.finish()
         }
     }
 
@@ -93,11 +95,13 @@ class IncrementalBuildTest {
     fun dividedReleaseBuildsMatchCleanBuilds() {
         for (target in TARGETS) {
             val clean = divided()
-            val compiler = divided(ObjectCache(store))
+            val cache = ObjectCache(store)
+            val compiler = divided(cache)
             for (edit in listOf("original") + EDITS) {
                 val expected = build(clean, edit, target, OptimizationLevel.RELEASE).first.readBytes()
                 assertContentEquals(expected, build(compiler, edit, target, OptimizationLevel.RELEASE).first.readBytes(), "$target, $edit")
             }
+            cache.finish()
         }
     }
 
