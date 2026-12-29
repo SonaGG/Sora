@@ -14,9 +14,6 @@ internal class EntryPoint(private val libraries: List<Library>, private val type
         }
     }
 
-    fun testInitializers(libraries: List<Library>): List<Declaration> =
-        libraries.flatMap { library -> library.entries.testInitializers.map(library::declaration) }
-
     fun eagerSources(): List<SourceFile> = libraries.flatMap { library -> library.entries.eagerFiles.map(library::source) }
 
     private fun takesArguments(function: Declaration): Boolean =

@@ -31,6 +31,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val annotations by lazy { AnnotationLowering(context, this, calls, members) }
     val threads by lazy { ThreadStorageLowering(context, this, calls) }
     val identities by lazy { IdentityLowering(context, this, calls, members) }
+    val tests by lazy { TestLowering(context, this, calls, members) }
     private var returnsSelf = false
 
     fun lowerBody(function: Declaration, signature: Signature) {
