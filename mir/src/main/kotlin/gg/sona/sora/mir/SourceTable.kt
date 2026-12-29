@@ -33,6 +33,11 @@ class SourceTable {
         return last / POSITION_WORDS + 1
     }
 
+    fun trim() {
+        scopes.trim()
+        positions.trim()
+    }
+
     companion object {
         const val SCOPE_WORDS = 5
         const val LINE_WORD = 2

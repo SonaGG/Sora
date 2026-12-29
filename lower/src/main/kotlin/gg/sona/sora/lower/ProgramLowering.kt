@@ -159,14 +159,14 @@ class ProgramLowering(
         val index = declare(name, signature, flags)
         module.functions[index].identity = scope.identity
         if (!isShared) place(index, scope)
-        pending.addLast { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
+        schedule(index) { if (isSuspend) lowerSuspending(scope, index, signature, body) else lowering(scope, index, signature.result).body() }
         return index
     }
 
     internal fun lowered(function: MirFunction, scope: Scope, body: FunctionLowering.() -> Unit): Int {
         val index = module.add(function)
         place(index, scope)
-        pending.addLast { lowering(scope, index, Representation.UNIT).body() }
+        schedule(index) { lowering(scope, index, Representation.UNIT).body() }
         return index
     }
 
@@ -197,6 +197,13 @@ class ProgramLowering(
         return Emission(target, runtime)
     }
 
+    private fun schedule(function: Int, action: () -> Unit) {
+        pending.addLast {
+            action()
+            module.functions[function].trim()
+        }
+    }
+
     private fun drain() {
         do {
             while (pending.isNotEmpty()) pending.removeFirst()()
@@ -220,10 +227,10 @@ class ProgramLowering(
         val isForeign = !hasBody && ForeignTypes.isForeign(declaration, resolver)
         if (!hasBody && intrinsic == null && external == null && !isForeign) throw UnsupportedFeatureException("External function ${declaration.name}")
         if (declaration.isSuspend) {
-            pending.addLast { lowerSuspending(declaration.scope, index, signature) { lowerBody(declaration, signature) } }
+            schedule(index) { lowerSuspending(declaration.scope, index, signature) { lowerBody(declaration, signature) } }
             return
         }
-        pending.addLast {
+        schedule(index) {
             val lowering = lowering(declaration.scope, index, signature.result)
             when {
                 declaration.name == COMMON_FRAMES -> lowering.thunks.commonFrames(declaration)

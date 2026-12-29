@@ -22,5 +22,9 @@ class IntBuffer(capacity: Int = 16) {
         size = 0
     }
 
+    fun trim() {
+        if (size < words.size) words = words.copyOf(size)
+    }
+
     fun array(): IntArray = words
 }
