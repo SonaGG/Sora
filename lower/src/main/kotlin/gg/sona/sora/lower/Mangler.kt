@@ -3,18 +3,15 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
-import gg.sona.sora.klib.PropertyFlags
 import gg.sona.sora.klib.Slot
 
 internal class Mangler(private val resolver: Resolver) {
     fun prefix(type: Declaration): String {
         var position = OWNER_POSITION
-        var inner = type
         val parts = ArrayList<String>()
         for (container in LocalContainers.of(type, resolver)) {
-            parts.add(prefix(container, inner, position + 1))
+            parts.add(prefix(container, position + 1))
             if (container.kind != NodeKind.ANONYMOUS_INITIALIZER) position++
-            inner = container
         }
         return parts.asReversed().joinToString("")
     }
@@ -62,12 +59,11 @@ internal class Mangler(private val resolver: Resolver) {
         return arguments.getOrNull(types.take(skipped).sumOf { it.typeParameters.size } + index)
     }
 
-    private fun prefix(container: Declaration, inner: Declaration, position: Int): String = when (container.kind) {
+    private fun prefix(container: Declaration, position: Int): String = when (container.kind) {
         NodeKind.FUNCTION, NodeKind.CONSTRUCTOR -> shifted(signature(container), position)
         NodeKind.FIELD -> {
             val property = container.parent?.takeIf { it.kind == NodeKind.PROPERTY }
-            val isDelegate = property != null && PropertyFlags(property[Slot.FLAGS]).isDelegated
-            if (property == null || isDelegate && inner.kind == NodeKind.FUNCTION) "" else shifted(described(property) ?: computeProperty(property), position)
+            if (property == null) "" else shifted(described(property) ?: computeProperty(property), position)
         }
         else -> ""
     }
