@@ -11,7 +11,7 @@ namespace {
 
 constexpr char kSelectorPrefix[] = "sora.selector:";
 constexpr char kClassPrefix[] = "sora.class:";
-constexpr char kMessengerPrefix[] = "objc_msgSend";
+constexpr char kMessengerPrefix[] = "sora.messenger:";
 constexpr char kNameSection[] = "__TEXT,__objc_methname,cstring_literals";
 constexpr char kSelectorSection[] = "__DATA,__objc_selrefs,literal_pointers,no_dead_strip";
 constexpr char kClassSection[] = "__DATA,__objc_classrefs,regular,no_dead_strip";
@@ -27,18 +27,28 @@ public:
         for (auto& function : llvm::make_early_inc_range(module_)) {
             if (!function.isDeclaration()) continue;
             auto name = function.getName();
-            if (name.starts_with(kMessengerPrefix)) function.addFnAttr(llvm::Attribute::NonLazyBind);
+            if (name.consume_front(kMessengerPrefix)) {
+                replace(function, *messenger(name));
+                continue;
+            }
             llvm::GlobalVariable* reference = nullptr;
             if (name.consume_front(kSelectorPrefix)) reference = selector(name);
             else if (name.consume_front(kClassPrefix)) reference = objectClass(name);
             if (!reference) continue;
-            replace(function, *reference);
+            load(function, *reference);
             found = true;
         }
         if (found) describeImage();
     }
 
 private:
+    llvm::Function* messenger(llvm::StringRef name) {
+        auto* type = llvm::FunctionType::get(pointer_, {pointer_, pointer_}, true);
+        auto* function = llvm::cast<llvm::Function>(module_.getOrInsertFunction(name, type).getCallee());
+        function->addFnAttr(llvm::Attribute::NonLazyBind);
+        return function;
+    }
+
     llvm::GlobalVariable* selector(llvm::StringRef name) {
         auto* text = llvm::ConstantDataArray::getString(module_.getContext(), name);
         auto* contents = new llvm::GlobalVariable(module_, text->getType(), true, llvm::GlobalValue::PrivateLinkage, text, "OBJC_METH_VAR_NAME_");
@@ -62,7 +72,16 @@ private:
         return result;
     }
 
-    void replace(llvm::Function& function, llvm::GlobalVariable& reference) {
+    void replace(llvm::Function& function, llvm::Constant& value) {
+        for (auto* user : llvm::make_early_inc_range(function.users())) {
+            auto* call = llvm::cast<llvm::CallBase>(user);
+            call->replaceAllUsesWith(&value);
+            call->eraseFromParent();
+        }
+        function.eraseFromParent();
+    }
+
+    void load(llvm::Function& function, llvm::GlobalVariable& reference) {
         for (auto* user : llvm::make_early_inc_range(function.users())) {
             auto* call = llvm::cast<llvm::CallBase>(user);
             llvm::IRBuilder<> builder(call);
