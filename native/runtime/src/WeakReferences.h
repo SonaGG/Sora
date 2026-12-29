@@ -11,6 +11,11 @@ struct WeakReference : Object {
 
 class WeakReferences {
 public:
+    using Create = Object* (*)(Object* target);
+
+    void createForeignWith(Create create) { createForeign_ = create; }
+    Create foreignCreator() const { return createForeign_; }
+
     void add(Object* object) {
         auto* reference = static_cast<WeakReference*>(object);
         reference->next = __atomic_load_n(&first_, __ATOMIC_RELAXED);
@@ -25,6 +30,7 @@ public:
 
 private:
     WeakReference* first_;
+    Create createForeign_;
 };
 
 }

@@ -27,6 +27,11 @@ sora::Object* sora_weak_target(sora::WeakReference* reference) {
 }
 
 sora::Object* Konan_getWeakReferenceImpl(sora::Object* target) {
+    auto* type = target->typeInfo();
+    auto createForeign = sora::heap.weakReferences().foreignCreator();
+    if (type->isForeign() && !type->isForeignSubclass() && createForeign) {
+        if (auto* reference = createForeign(target)) return reference;
+    }
     sora::heap.afterMarking(sora::Heap::kWeakReferences, update);
     sora::RootScope scope(&target, 1);
     auto* reference = static_cast<sora::WeakReference*>(sora_allocate(&sora_weak_reference_type, 0));

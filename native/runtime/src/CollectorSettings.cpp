@@ -6,6 +6,7 @@ extern "C" {
 void Kotlin_native_internal_GC_collect() {
     sora::heap.collectFully();
     sora::heap.cleaners().awaitCompletion();
+    sora::heap.releaseForeign();
 }
 
 }

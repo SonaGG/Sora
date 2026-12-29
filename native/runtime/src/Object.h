@@ -24,12 +24,16 @@ struct TypeInfo {
 
     static constexpr uint8_t kElementsAreReferences = 1;
     static constexpr uint8_t kWeak = 2;
+    static constexpr uint8_t kForeign = 8;
+    static constexpr uint8_t kForeignSubclass = 16;
     static constexpr uint16_t kPackageLength = 0x3FFF;
     static constexpr uint16_t kShowsPackage = 0x4000;
     static constexpr uint16_t kShowsName = 0x8000;
 
     bool elementsAreReferences() const { return traits & kElementsAreReferences; }
     bool isWeak() const { return traits & kWeak; }
+    bool isForeign() const { return traits & kForeign; }
+    bool isForeignSubclass() const { return traits & kForeignSubclass; }
     const uint32_t* referenceOffsets() const { return table + methodCount; }
     const uint32_t* instanceRanges() const { return referenceOffsets() + referenceCount; }
 };

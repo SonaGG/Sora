@@ -66,7 +66,7 @@ uint8_t* Heap::allocateYoung(size_t size) {
     auto& thread = sora_thread;
     for (int attempt = 0; size > static_cast<size_t>(thread.bufferEnd - thread.top);) {
         if (__atomic_load_n(&sora_stop_requested, __ATOMIC_RELAXED)) world.poll();
-        else if (!cleaners_.isCrowded() && nursery_.refill(size)) break;
+        else if (!isCrowded() && nursery_.refill(size)) break;
         else if (++attempt == kAttempts) return nullptr;
         else collect();
     }
@@ -134,7 +134,7 @@ void Heap::collectFully() {
 }
 
 void Heap::requestMarking() {
-    __atomic_store_n(&markingRequested_, true, __ATOMIC_RELEASE);
+    scheduleMarking();
     collect();
 }
 

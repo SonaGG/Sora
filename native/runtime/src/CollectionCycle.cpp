@@ -32,6 +32,7 @@ void Heap::collectStopped() {
     tracing_.run();
     if (countsObjects() && !full_) countSurvivors(scannedBefore, rescanned);
     examine();
+    isCrowded_ = false;
     collectNursery();
     ++youngCollections_;
     if (full_) finishFull();

@@ -43,7 +43,7 @@ public:
         markedWeak_.push(object);
     }
 
-    enum Step { kWeakReferences, kCleaners, kSteps };
+    enum Step { kWeakReferences, kCleaners, kForeignObjects, kSteps };
     void afterMarking(Step step, void (*action)(Heap&)) { __atomic_store_n(&afterMarking_[step], action, __ATOMIC_RELAXED); }
 
     bool contains(const void* address) const {
@@ -52,10 +52,16 @@ public:
     void collectFully();
     void collectYoung() { collect(); }
     void requestMarking();
+    void scheduleMarking() { __atomic_store_n(&markingRequested_, true, __ATOMIC_RELEASE); }
+    void crowd() { __atomic_store_n(&isCrowded_, true, __ATOMIC_RELAXED); }
     bool isMarkingPending() const { return __atomic_load_n(&markingRequested_, __ATOMIC_ACQUIRE) || marker_.isActive(); }
     bool canAdvanceMarking() const { return !marker_.isActive() || marker_.isIdle(); }
     CollectionLog& log() { return log_; }
     size_t fullThreshold() const { return fullThreshold_; }
+    void releaseForeignWith(void (*release)()) { __atomic_store_n(&releaseForeign_, release, __ATOMIC_RELAXED); }
+    void releaseForeign() {
+        if (auto release = __atomic_load_n(&releaseForeign_, __ATOMIC_RELAXED)) release();
+    }
     void setGrowth(size_t (*growth)(size_t), size_t threshold) {
         growth_ = growth;
         fullThreshold_ = threshold;
@@ -76,6 +82,7 @@ private:
     static constexpr size_t kMinimumHeadroom = size_t{128} << 20;
     static constexpr size_t kConcurrentMinimum = size_t{96} << 20;
 
+    bool isCrowded() const { return cleaners_.isCrowded() || __atomic_load_n(&isCrowded_, __ATOMIC_RELAXED); }
     uint8_t* allocateYoung(size_t size);
     Object* allocateLarge(size_t size);
     Object* allocateOld(size_t size);
@@ -114,6 +121,7 @@ private:
     WeakReferences weakReferences_;
     Cleaners cleaners_;
     void (*afterMarking_[kSteps])(Heap&);
+    void (*releaseForeign_)();
     size_t (*growth_)(size_t);
     uint8_t* base_;
     size_t reservation_;
@@ -130,6 +138,7 @@ private:
     bool stopsAtLimit_;
     bool stress_;
     bool sweeping_;
+    bool isCrowded_;
 };
 
 extern Heap heap;
