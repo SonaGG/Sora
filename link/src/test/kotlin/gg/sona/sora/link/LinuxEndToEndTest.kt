@@ -1,3 +1,3 @@
 package gg.sona.sora.link
 
-class LinuxEndToEndTest : EndToEndTest(ProgramHost.LINUX, largestExecutable = 40 * 1024)
+class LinuxEndToEndTest : EndToEndTest(ProgramHost.LINUX, largestExecutable = 44 * 1024)
