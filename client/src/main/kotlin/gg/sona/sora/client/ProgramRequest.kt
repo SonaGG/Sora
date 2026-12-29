@@ -26,13 +26,13 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
 
     companion object {
         private const val OVERRIDES = "-Xoverride-konan-properties="
-        private val TUNING = listOf("llvmInlineThreshold", "targetCpu")
+        private val TUNING = listOf("llvmInlineThreshold", "targetCpu", "targetCpuFeatures")
         private val OUTPUTS = setOf("-output", "-o")
         private val PRODUCES = setOf("-produce", "-p")
         private val ENTRIES = setOf("-entry", "-e")
         private val LINKER_OPTIONS = setOf("-linker-options", "-linker-option")
         private val LINKED = setOf("-include-binary", "-ib", "-native-library", "-nl")
-        private val LINKED_PREFIXES = listOf("-Xpre-link-caches", "-Xexport-library=")
+        private val LINKED_PREFIXES = listOf("-Xpre-link-caches", "-Xexport-library=", "-Xbinary=sanitizer=")
         private val FLAGS = setOf("-opt", "-g", "-enable-assertions", "-ea")
         private val LINKER_PREFIXES = listOf(OVERRIDES, "-Xbinary=", "-Xcache", "-Xauto-cache", "-Xpartial-linkage", "-Xadd-light-debug", "-Xg0", "-Xgeneric-safe-casts")
         private val VALUES = setOf(

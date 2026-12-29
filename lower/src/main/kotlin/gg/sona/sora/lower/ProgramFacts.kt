@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.mir.ArgumentPromotion
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MemoryFlag
 import gg.sona.sora.mir.MirFunction
@@ -19,7 +20,11 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     fun apply() {
         constructions?.analyze()
         values.run()
-        for ((index, function) in module.functions.toList().withIndex()) if (!function.isDeclaration && index !in targets) rewrite(index, function)
+        for ((index, function) in module.functions.toList().withIndex()) {
+            if (function.isDeclaration || index in targets) continue
+            if (usesFields && !values.isReached(index)) module.replace(index, function.emptied()) else rewrite(index, function)
+        }
+        if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors)).run()
     }
 
     private fun rewrite(index: Int, function: MirFunction) {

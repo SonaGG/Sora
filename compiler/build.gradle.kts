@@ -43,7 +43,7 @@ for (platform in toolchain.targets.get()) {
     val interopKlibs = toolchain.interopKlibs.orNull?.let { fileTree(layout.settingsDirectory.dir("$it/${platform.klibName}")) } ?: files(interop).asFileTree
 
     val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
-        sources.from(fileTree("src/test/programs") { if (!platform.isWindows) exclude("windows/**") })
+        sources.from(fileTree("src/test/programs") { exclude(listOf("windows", "linux").filter { !platform.directory.startsWith(it) }.map { "$it/**" }) })
         libraries.from(interopKlibs.matching { include("*.klib") })
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)

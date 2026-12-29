@@ -48,6 +48,7 @@ llvm::LoadInst* measure(llvm::LoadInst& load, llvm::Value* array, llvm::Instruct
     auto* length = builder.CreateAlignedLoad(load.getType(), builder.CreateConstInBoundsGEP1_64(builder.getInt8Ty(), safe, kLengthOffset),
                                              load.getAlign());
     length->setMetadata(llvm::LLVMContext::MD_tbaa, load.getMetadata(llvm::LLVMContext::MD_tbaa));
+    length->setMetadata(llvm::LLVMContext::MD_range, load.getMetadata(llvm::LLVMContext::MD_range));
     return length;
 }
 

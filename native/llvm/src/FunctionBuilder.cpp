@@ -2,6 +2,7 @@
 
 #include "ImageAddresses.h"
 #include "llvm/IR/Intrinsics.h"
+#include "llvm/IR/MDBuilder.h"
 
 namespace sora {
 
@@ -158,6 +159,10 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
         load->setMetadata(kStableName, llvm::MDNode::get(function_.getContext(), llvm::ConstantAsMetadata::get(builder_.getInt32(stability))));
     }
     if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);
+    if (flags >> kAliasShift == kLengthGroup) {
+        llvm::MDBuilder metadata(function_.getContext());
+        load->setMetadata(llvm::LLVMContext::MD_range, metadata.createRange(llvm::APInt(32, 0), llvm::APInt::getSignedMinValue(32)));
+    }
     return load;
 }
 

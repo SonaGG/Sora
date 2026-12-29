@@ -39,10 +39,12 @@ class Compiler(
         vectors: VectorLevel = VectorLevel.AVX2,
         processorLimit: VectorLevel? = null,
         usesFieldFacts: Boolean = level != OptimizationLevel.DEBUG,
+        cpu: String = target.baselineCpu,
+        features: String = "",
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
-        val options = CompileOptions(target, level, debuggable = debuggable, vectors = vectors)
+        val options = CompileOptions(target, level, cpu = cpu, features = features, debuggable = debuggable, vectors = vectors)
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
@@ -55,6 +57,7 @@ class Compiler(
         val libraries = opened.map(OpenKlib::library)
         val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
+        report.warnings += program.warnings
         val foreign = program.foreignLibraries
         val name = target.klibName
         val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.optimized(module, smallestSplit, largestUnit) }

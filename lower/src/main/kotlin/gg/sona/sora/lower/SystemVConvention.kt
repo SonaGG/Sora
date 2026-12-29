@@ -26,7 +26,7 @@ internal object SystemVConvention : ForeignConvention {
         return ForeignPassing(carriers, returned)
     }
 
-    private fun isFloating(type: MirType): Boolean = type == MirType.F32 || type == MirType.F64
+    private fun isFloating(type: MirType): Boolean = type == MirType.F32 || type == MirType.F64 || type == MirType.V128
 
     private fun registers(type: ForeignType): ForeignCarrier? {
         val size = checkNotNull(type.layout).size

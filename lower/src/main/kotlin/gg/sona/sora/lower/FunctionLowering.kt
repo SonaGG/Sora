@@ -67,6 +67,12 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         returnValue(calls.external(name, IntArray(signature.parameters.size, builder::parameter)))
     }
 
+    fun lowerProgressionEnd(signature: Signature) {
+        flow.start()
+        val progressions = ProgressionLowering(program, builder, flow)
+        returnValue(progressions.last(builder.parameter(0), builder.parameter(1), builder.parameter(2), signature.result))
+    }
+
     fun lowerDefaults(target: Declaration, isMissing: BooleanArray) {
         context.container = target
         flow.start()

@@ -12,7 +12,11 @@ enum class ValueKind(val type: MirType, val size: Int, val className: String? = 
     FLOAT(MirType.F32, 4, "Float"),
     DOUBLE(MirType.F64, 8, "Double"),
     POINTER(MirType.PTR, 8),
+    VECTOR(MirType.V128, 16),
     UNIT(MirType.VOID, 0, "Unit"),
     NOTHING(MirType.VOID, 0, "Nothing"),
     REFERENCE(MirType.REF, 4),
+    ;
+
+    val alignment: Int get() = minOf(size, Long.SIZE_BYTES)
 }

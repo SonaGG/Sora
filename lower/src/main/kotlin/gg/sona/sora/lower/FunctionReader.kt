@@ -15,7 +15,7 @@ internal class FunctionReader(
     private val functions = program.module.functions
     private val runtime = program.runtime
     private val array = program.arrays.typeInfo
-    private val allocator = program.arrays.allocatorOf(ArrayType.Array)
+    val allocator = program.arrays.allocatorOf(ArrayType.Array)
     private val outlines = HashMap<Int, IntArray>()
     private val copy = program.runtime.copyFunction
     private val effects = ExternalEffects(graph, flow::watch)

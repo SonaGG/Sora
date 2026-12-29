@@ -66,6 +66,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
         if (intrinsic == WorkerLowering.INTRINSIC) return WorkerLowering(context, function, this).execute(node)
+        if (intrinsic == BlobLowering.INTRINSIC) return BlobLowering(context).lower(node, callee)
         folding.lower(node, callee)?.let { return it }
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
         return ENUM_OPERATIONS[intrinsic]?.let { enumOperation(it, node) }

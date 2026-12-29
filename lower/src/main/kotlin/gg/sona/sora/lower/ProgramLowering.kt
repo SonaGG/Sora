@@ -23,6 +23,7 @@ class ProgramLowering(
     internal val fields = FieldTable()
     internal val scopes = HashMap<Int, FunctionScope>()
     internal val initialized = HashMap<Int, Set<Int>>()
+    private val lazyInitializers = ArrayList<LazyInitializer>()
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
@@ -49,6 +50,7 @@ class ProgramLowering(
     internal val associations = AssociatedObjects(this)
     internal val synthetics = SyntheticMembers(this)
     internal val storages = StaticStorages(this)
+    private val inlining = InlineRequests(module, isOptimized = !checksCasts)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val externals = HashMap<String, Int>()
@@ -75,12 +77,25 @@ class ProgramLowering(
         associations.complete()
         classes.number(typeTests.numbered())
         typeTests.complete()
+        if (!checksCasts && usesFieldFacts) StaticInitialization(this, lazyInitializers.filterNot { it.isRevocable }).run()
         statics.complete()
         threadStorages.complete()
         classes.complete()
+        inlining.refuseRecursion(dispatch.all)
+        if (!checksCasts && usesFieldFacts) specialize()
         if (!checksCasts) ProgramFacts(this, usesFieldFacts).apply()
         return module
     }
+
+    private fun specialize() {
+        val constructions = Constructions(module, fields, runtime, initialized, dispatch.all)
+        constructions.analyze()
+        Specialization(this, constructions).run()
+        AbandonedFunctions(module, dispatch.all).empty()
+        ProgramConstants(this, constructions).run()
+    }
+
+    val warnings: List<String> get() = inlining.warnings
 
     val foreignLibraries: Set<Library> get() = foreignFunctions.libraries
 
@@ -118,7 +133,8 @@ class ProgramLowering(
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature)
-            else -> declare(declaration.name, signature, MANAGED).also {
+            else -> declare(declaration.name, signature, MANAGED or inlining.flags(declaration)).also {
+                inlining.add(it)
                 module.functions[it].identity = declaration.identity
                 define(declaration, signature, it, external)
             }
@@ -153,7 +169,7 @@ class ProgramLowering(
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
         val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
         if (!isRevocable) initialized[index] = globals
-        return LazyInitializer(flag, index, isRevocable)
+        return LazyInitializer(flag, index, isRevocable).also(lazyInitializers::add)
     }
 
     internal fun lowered(
@@ -244,6 +260,7 @@ class ProgramLowering(
             when {
                 declaration.name == COMMON_FRAMES -> lowering.thunks.commonFrames(declaration)
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
+                ProgressionLowering.replaces(declaration, signature) -> lowering.lowerProgressionEnd(signature)
                 external != null -> lowering.lowerExternal(external, signature)
                 isForeign -> lowering.lowerForeign(declaration, signature)
                 hasBody -> lowering.lowerBody(declaration, signature)

@@ -7,6 +7,8 @@ data class Representation(val kind: ValueKind, val valueClass: Declaration? = nu
 
     val size: Int get() = kind.size
 
+    val alignment: Int get() = kind.alignment
+
     val isPrimitive: Boolean get() = kind < ValueKind.UNIT
 
     val isReference: Boolean get() = kind == ValueKind.REFERENCE

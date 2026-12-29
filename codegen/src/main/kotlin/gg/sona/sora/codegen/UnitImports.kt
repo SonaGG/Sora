@@ -47,15 +47,13 @@ internal class UnitImports(private val module: MirModule, private val partition:
         val function = module.functions[index]
         if (function.isDeclaration || partition.functionUnits[index] == unit) return false
         if (function.flags and FORBIDDEN != 0 || calls.callsForeignCode[index]) return false
-        return function.heads.size <= if (isForced(function)) LARGEST_FORCED else maxOf(limit, LARGEST_COPY)
+        return function.heads.size <= if (function.isForced) LARGEST_FORCED else maxOf(limit, LARGEST_COPY)
     }
-
-    private fun isForced(function: MirFunction): Boolean = function.flags and FunctionFlag.ALWAYS_INLINE.mask != 0
 
     private fun isCopied(index: Int): Boolean {
         val function = module.functions[index]
         if (calls.isAddressTaken[index] || function.flags and FunctionFlag.EXPORTED.mask != 0) return false
-        return isForced(function) || function.heads.size <= LARGEST_COPY
+        return function.isForced || function.heads.size <= LARGEST_COPY
     }
 
     private fun isReadable(index: Int): Boolean {

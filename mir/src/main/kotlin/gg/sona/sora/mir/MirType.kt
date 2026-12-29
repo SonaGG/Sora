@@ -23,4 +23,5 @@ enum class MirType {
     F64_3,
     F64_4,
     NARROW,
+    V128,
 }

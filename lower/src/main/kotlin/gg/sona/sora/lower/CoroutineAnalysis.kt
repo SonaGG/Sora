@@ -101,6 +101,7 @@ internal class CoroutineAnalysis(val body: MirFunction, private val completion: 
         MirType.F64 -> Representation.DOUBLE
         MirType.REF -> Representation.REFERENCE
         MirType.PTR -> Representation.POINTER
+        MirType.V128 -> Representation(ValueKind.VECTOR)
         else -> error("$type is not kept across suspensions")
     }
 

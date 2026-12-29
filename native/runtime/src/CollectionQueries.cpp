@@ -14,6 +14,7 @@ extern "C" {
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setSecondPauseEndTime(sora::Object* builder, int64_t value);
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setPostGcCleanupTime(sora::Object* builder, int64_t value);
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setMarkStats(sora::Object* builder, int64_t value);
+[[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setSweepStats(sora::Object* builder, const char* name, int64_t kept, int64_t swept);
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setRootSet(sora::Object* builder, int64_t threadLocals, int64_t stack, int64_t global, int64_t stable);
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setMemoryUsageBefore(sora::Object* builder, const char* name, int64_t bytes);
 [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setMemoryUsageAfter(sora::Object* builder, const char* name, int64_t bytes);
@@ -39,6 +40,7 @@ void Kotlin_Internal_GC_GCInfoBuilder_Fill(sora::Object* builder, int32_t kind) 
     Kotlin_Internal_GC_GCInfoBuilder_setPostGcCleanupTime(builder, record.endTime);
     Kotlin_Internal_GC_GCInfoBuilder_setRootSet(builder, record.threadLocals, record.stackReferences, record.staticObjects, record.retainedReferences);
     Kotlin_Internal_GC_GCInfoBuilder_setMarkStats(builder, record.markedObjects);
+    Kotlin_Internal_GC_GCInfoBuilder_setSweepStats(builder, kHeap, record.markedObjects, record.sweptObjects);
     Kotlin_Internal_GC_GCInfoBuilder_setMemoryUsageBefore(builder, kHeap, record.bytesBefore);
     Kotlin_Internal_GC_GCInfoBuilder_setMemoryUsageAfter(builder, kHeap, record.bytesAfter);
 }

@@ -23,11 +23,12 @@ object Main {
         val limit = vectorLevel(flags, PROCESSOR_LIMIT)
         val cache = ObjectCache()
         val compiler = Compiler.fromSystemProperties(cache)
-        compiler.compile(
+        val report = compiler.compile(
             klibs, values[1], Path.of(values[0]), target, level,
             collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
             usesFieldFacts = "-no-field-facts" !in flags,
         )
+        report.warnings.forEach { System.err.println("warning: $it") }
         cache.finish()
     }
 

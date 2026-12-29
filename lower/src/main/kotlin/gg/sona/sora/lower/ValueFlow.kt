@@ -15,6 +15,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     private val array = program.arrays.typeInfo
     private val empty = program.arrays.emptyObject
     private val emptyArray = if (array == null) graph.unknown else graph.nodeOf(fields.hollow(array))
+    private val holders = HashMap<Int, Int>()
     private val instances = arrayOfNulls<ArrayList<FunctionInstance>>(functions.size)
     private val shared = arrayOfNulls<FunctionInstance>(functions.size)
     private val contextual = PairTable()
@@ -26,7 +27,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     private val reader = FunctionReader(program, graph, contexts, fields, this)
 
     fun run() {
-        if (fields.isActive) for (content in program.fields.contents) fill(content)
+        if (fields.isActive) fill()
         functions.forEachIndexed { index, function -> if (!function.isDeclaration && function.flags and OPEN != 0) open(index) }
         do {
             while (reached.isNotEmpty()) reader.follow(reached.removeFirst())
@@ -34,7 +35,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         } while (reached.isNotEmpty())
     }
 
-    fun isReached(function: Int): Boolean = instances[function]?.any { it.values != null } == true
+    fun isReached(function: Int): Boolean = function == reader.allocator || instances[function]?.any { it.values != null } == true
 
     fun types(function: Int, value: Int): TypeSet {
         var result = TypeSet.EMPTY
@@ -59,13 +60,30 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     private fun nodeOf(instance: FunctionInstance, value: Int): Int = instance.values?.get(value) ?: NONE
 
-    private fun fill(content: StaticContent) {
-        val node = fields.of(content.slot.number)
-        if (node != graph.unknown) graph.connect(content.target?.let(::ofObject) ?: graph.nothing, node)
+    private fun fill() {
+        for ((global, contents) in program.fields.contents) for (content in contents) fill(global, content.slot.number, content.target)
+        for ((index, global) in module.globals.withIndex()) {
+            if (index == empty || array == null || typeOf(index) != array) continue
+            fill(index, FieldTable.ELEMENTS, null)
+            for (relocation in global.relocations) if (relocation.offset != 0) fill(index, FieldTable.ELEMENTS, relocation.target)
+        }
     }
 
-    fun ofObject(global: Int): Int =
-        if (global == empty) emptyArray else module.globals[global].relocations.firstOrNull { it.offset == 0 }?.let { graph.nodeOf(it.target) } ?: graph.unknown
+    private fun fill(global: Int, field: Int, target: Int?) {
+        val holder = holderOf(global) ?: return
+        val node = if (fields.isDistinct(field)) fields.of(holder, field, isStore = true) else fields.of(field)
+        if (node != graph.unknown) graph.connect(target?.let(::ofObject) ?: graph.nothing, node)
+    }
+
+    fun ofObject(global: Int): Int = if (global == empty) emptyArray else holderOf(global)?.let(graph::nodeOf) ?: graph.unknown
+
+    private fun typeOf(global: Int): Int? = if (module.globals[global].isObject) module.globals[global].relocations.firstOrNull { it.offset == 0 }?.target else null
+
+    private fun holderOf(global: Int): Int? {
+        val type = typeOf(global) ?: return null
+        val isDistinct = fields.isActive && (type == array || program.fields.hasIdentity(type))
+        return if (isDistinct) holders.getOrPut(global) { contexts.special(type) } else type
+    }
 
     fun instance(index: Int, context: Int = Contexts.NONE): FunctionInstance {
         val function = functions[index]
@@ -82,7 +100,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     private fun interfaces(index: Int, function: MirFunction): IntArray = IntArray(function.parameterTypes.size + 1) { position ->
         val type = if (position == function.parameterTypes.size) function.returnType else function.parameterTypes[position]
-        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isInert(index, position))
+        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isIgnored(index, position))
         if (isKnown) graph.node() else graph.unknown
     }
 
@@ -161,7 +179,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     }
 
     private fun pass(argument: Int, instance: FunctionInstance, parameter: Int) {
-        if (!inert.isInert(instance.function, parameter)) graph.connect(argument, instance.interfaces[parameter])
+        if (!inert.isIgnored(instance.function, parameter)) graph.connect(argument, instance.interfaces[parameter])
     }
 
     private fun enter(site: ContextSite) {

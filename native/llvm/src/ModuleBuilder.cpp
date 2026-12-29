@@ -41,6 +41,7 @@ ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool de
     types_[static_cast<size_t>(Type::Ref)] = llvm::PointerType::get(context, kManagedAddressSpace);
     types_[static_cast<size_t>(Type::Ptr)] = llvm::PointerType::get(context, 0);
     types_[static_cast<size_t>(Type::Narrow)] = llvm::PointerType::get(context, kNarrowAddressSpace);
+    types_[static_cast<size_t>(Type::Vector)] = llvm::FixedVectorType::get(llvm::Type::getFloatTy(context), 4);
     auto* integer = type(Type::I64);
     auto* floating = type(Type::F64);
     types_[static_cast<size_t>(Type::I64I64)] = llvm::StructType::get(integer, integer);

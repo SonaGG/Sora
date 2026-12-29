@@ -64,7 +64,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     fun primitive(scope: Scope, type: Int): Representation? = className(scope, type)?.let(primitives::get)
 
     fun isUnboxed(type: Declaration): Boolean =
-        type.classFlags.isValue && isInline(type) || type.name in NATIVE_POINTERS || type.name == ForeignTypes.POINTER || isPointed(type)
+        type.classFlags.isValue && isInline(type) || type.name in NATIVE_POINTERS || type.name == ForeignTypes.VECTOR || type.name == ForeignTypes.POINTER || isPointed(type)
 
     fun isPointed(type: Declaration): Boolean = pointed.getOrPut(type) {
         type.name == ForeignTypes.POINTED || type.name != ANY && resolver.supertypes(type).any(::isPointed)
@@ -76,6 +76,7 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (type.name in NATIVE_POINTERS) {
             return if (isNullable && type.name == NATIVE_POINTER) Representation.REFERENCE else Representation(ValueKind.POINTER, type, isNullable)
         }
+        if (type.name == ForeignTypes.VECTOR) return if (isNullable) Representation.REFERENCE else Representation(ValueKind.VECTOR, type)
         if (isPointed(type)) return Representation(ValueKind.POINTER, boxed(type), isNullable)
         if (!open.add(type)) {
             recursive.add(type)
@@ -106,7 +107,7 @@ internal class TypeMapper(private val resolver: Resolver) {
         representation(scope, type).takeIf(Representation::isValue) ?: Representation.REFERENCE
 
     fun comparesByValue(type: Declaration): Boolean {
-        if (!type.classFlags.isValue) return true
+        if (!type.classFlags.isValue) return type.name != ForeignTypes.VECTOR
         val equals = type.functions.firstOrNull { it.simpleName == "equals" && it.parameters.size == 2 && it[Slot.OVERRIDDEN] != IrTree.NONE }
         if (equals != null && GENERATED !in type.source.string(equals[Slot.ORIGIN])) return false
         return underlyingType(type).let { (scope, underlying) -> stored(scope, underlying) }.valueClass?.let(::comparesByValue) != false
@@ -143,7 +144,6 @@ internal class TypeMapper(private val resolver: Resolver) {
         val name = scope.source.name(symbol)
         val primitive = primitives[name]
         if (primitive != null) return if (isNullable) Representation.REFERENCE else primitive
-        if (name == VECTOR) throw UnsupportedFeatureException("Vector128")
         if (name.startsWith(SignatureName.LOCAL_PREFIX) || FunctionInterfaces.isInterface(name)) return Representation.REFERENCE
         val declaration = resolver.declared(scope, symbol) ?: return Representation.REFERENCE
         return if (isUnboxed(declaration)) ofValueClass(declaration, isNullable) else Representation.REFERENCE
@@ -169,7 +169,6 @@ internal class TypeMapper(private val resolver: Resolver) {
         const val ANY = "kotlin/Any"
         const val GENERATED = "GENERATED_"
         const val NATIVE_POINTER = "kotlin.native.internal/NativePtr"
-        const val VECTOR = "kotlinx.cinterop/Vector128"
         val NATIVE_POINTERS = setOf(NATIVE_POINTER, "kotlin.native.internal/NonNullNativePtr")
     }
 }
