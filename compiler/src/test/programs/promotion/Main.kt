@@ -228,7 +228,7 @@ fun main() {
     println("${descend(Spot(1, 2), 40)} ${ping(Spot(1, 2), 20)}")
     println("${tagged("text", 0)} ${tagged(Disc(1.5), 1)} ${tagged(keptSlab(), 2)} ${rounded(Disc(2.5), 1)} ${rounded(keptSlab(), 2)}")
     println("${volume(Disc(2.0), 3)} ${volume(keptSlab(), 3)} ${onlySlabs(keptSlab(), 3)}")
-    println("${widest(Wide(1, 2, 0.5, true, 3), 4)} ${widest(Wide(1, 2, 0.5, false, 3), 4)} ${widthOf(Wide(1, 2, 0.5, false, 3), 4)}")
+    println("${widest(Wide(1, 2, 0.5, true, 3), 4)} ${widest(Wide(4, 5, 1.5, false, 6), 4)} ${widthOf(Wide(1, 2, 0.5, true, 3), 4)} ${widthOf(Wide(7, 8, 2.5, false, 9), 4)}")
     println("${moved()} ${moved(Spot(1, 2))} ${moved(dx = 9)} ${moved(Spot(3, 1), 2, Spot(8, 9))}")
     println("${applied(Adding(3), 50)} ${applied(Scaling, 50)} ${applied(Mixing(1), 50)} ${Adding(2).apply(Spot(3, 4), 5)}")
     println("${both(::area)} ${both(Scaling::apply)} ${both(Adding(1)::apply)}")
