@@ -128,12 +128,12 @@ fun statics() {
     Fixed.changing = "changed"
     Fixed.optional = Circle(7)
     println("${Fixed.text} ${Fixed.changing} ${Fixed.optional?.area()}")
-    println("${Session.shape.area()} ${eager.area()} ${lazyShape.area()}")
+    println("${Session.shape.area()} ${replaced.area()} ${derived.area()}")
     Session.shape = Square(5)
-    eager = Triangle(10)
-    println("${Session.shape.area()} ${eager.area()}")
+    replaced = Triangle(10)
+    println("${Session.shape.area()} ${replaced.area()}")
     val worker = Worker.start()
-    println(worker.execute(TransferMode.SAFE, {}) { Session.shape.area() * 100 + eager.area() }.result)
+    println(worker.execute(TransferMode.SAFE, {}) { Session.shape.area() * 100 + replaced.area() }.result)
     worker.requestTermination().result
 }
 
