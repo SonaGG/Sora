@@ -6,12 +6,35 @@ import gg.sona.sora.mir.MirType
 
 internal class InertParameters(private val functions: List<MirFunction>, private val isDispatch: (Int) -> Boolean) {
     private val known = arrayOfNulls<BooleanArray>(functions.size)
+    private val read = arrayOfNulls<BooleanArray>(functions.size)
 
     fun isInert(function: Int, parameter: Int): Boolean = of(function)[parameter]
+
+    fun isIgnored(function: Int, parameter: Int): Boolean = isInert(function, parameter) && !isRead(function, parameter)
 
     fun areInert(function: Int): Boolean {
         val types = functions[function].parameterTypes
         return types.indices.all { types[it] != MirType.REF || isInert(function, it) }
+    }
+
+    private fun isRead(index: Int, parameter: Int): Boolean = (read[index] ?: findRead(index))[parameter]
+
+    private fun findRead(index: Int): BooleanArray {
+        val function = functions[index]
+        val result = BooleanArray(function.parameterTypes.size)
+        read[index] = result
+        for (instruction in 0..<function.heads.size) {
+            val first = function.first[instruction]
+            when (function.op(instruction)) {
+                MirOp.OFFSET -> if (function.op(first) == MirOp.PARAM) result[function.first[first]] = true
+                MirOp.CALL, MirOp.INVOKE -> repeat(function.third[instruction]) { position ->
+                    val argument = function.extra[function.second[instruction] + position]
+                    if (function.op(argument) == MirOp.PARAM && isRead(first, position)) result[function.first[argument]] = true
+                }
+                else -> Unit
+            }
+        }
+        return result
     }
 
     private fun of(index: Int): BooleanArray = known[index] ?: run {
