@@ -82,8 +82,12 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     fun lambda(node: Int): InlineLambda? {
         val expression = withoutCasts(node)
         if (!InlineLambda.isLambda(tree, expression)) return passedLambda(expression)
-        val bound = function.references.bound(expression) ?: IntArray(0)
-        return InlineLambda(function, context, expression, bound)
+        val invoked = context.scope.declare(tree, InlineLambda.invoked(tree, expression))
+        val bound = ArrayList<InlineArgument>()
+        for ((index, argument) in context.children(expression, Slot.ARGUMENTS).withIndex()) {
+            bound += argument(invoked, invoked.parameters[index], argument, context.scope) ?: break
+        }
+        return InlineLambda(function, context, expression, invoked, bound)
     }
 
     private fun isLambda(node: Int): Boolean {

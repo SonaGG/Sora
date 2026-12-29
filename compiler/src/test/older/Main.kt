@@ -3,6 +3,9 @@ package older
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import kotlin.reflect.KFunction2
 
 fun main() {
@@ -10,6 +13,7 @@ fun main() {
     lateVariables()
     references()
     captures()
+    conversions()
 }
 
 fun lateProperties() {
@@ -55,4 +59,33 @@ fun next(create: (Long, Segment?) -> Segment, previous: Segment?): Segment = cre
 fun once(action: () -> Unit) {
     contract { callsInPlace(action, InvocationKind.EXACTLY_ONCE) }
     action()
+}
+
+fun conversions() {
+    println(complete { leaveConverted() })
+    println(complete { countConverted() })
+}
+
+fun complete(block: suspend () -> String): String {
+    var text = ""
+    block.startCoroutine(Continuation(EmptyCoroutineContext) { text = it.getOrThrow() })
+    return text
+}
+
+suspend inline fun suspended(action: suspend () -> String): String = action()
+
+suspend inline fun converted(action: () -> String): String = suspended(action)
+
+suspend fun leaveConverted(): String {
+    converted { return "left" }
+    return "stayed"
+}
+
+suspend fun countConverted(): String {
+    var count = 0
+    val text = converted {
+        count++
+        "counted"
+    }
+    return "$text $count"
 }

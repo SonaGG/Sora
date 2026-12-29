@@ -8,9 +8,9 @@ internal class InlineLambda(
     private val owner: FunctionLowering,
     private val context: LoweringContext,
     private val node: Int,
-    private val bound: IntArray,
+    val function: Declaration,
+    private val bound: List<InlineArgument>,
 ) {
-    val function: Declaration = context.scope.declare(context.tree, invoked(context.tree, node))
     val types: List<Representation> = context.program.types.ofParameters(function).drop(bound.size)
     val result: Representation = context.program.types.ofReturn(function)
 
@@ -20,11 +20,8 @@ internal class InlineLambda(
     }
 
     fun invoke(arguments: IntArray): Int {
-        val values = bound + arguments
-        function.parameters.forEachIndexed { index, parameter ->
-            val representation = context.program.types.ofParameter(function, parameter)
-            owner.locals.bind(function, parameter, values[index], representation)
-        }
+        for (argument in bound) owner.bind(function, argument)
+        arguments.forEachIndexed { index, value -> owner.locals.bind(function, function.parameters[index + bound.size], value, types[index]) }
         return owner.lowerInline(function, result)
     }
 
@@ -35,7 +32,10 @@ internal class InlineLambda(
         return ReturnedReference(owner, context, returned).takeIf { isLambda(tree, returned) }
     }
 
-    fun materialize() = Local(owner.references.create(node, bound), isMutable = false, Representation.REFERENCE)
+    fun materialize(): Local {
+        val values = IntArray(bound.size) { index -> bound[index].let { it.lambda?.materialize()?.value ?: it.value } }
+        return Local(owner.references.create(node, values), isMutable = false, Representation.REFERENCE)
+    }
 
     companion object {
         private val WRAPPERS = setOf(NodeKind.BLOCK_BODY, NodeKind.RETURNABLE_BLOCK, NodeKind.INLINED_FUNCTION_BLOCK)
