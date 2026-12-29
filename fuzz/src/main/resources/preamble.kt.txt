@@ -1,0 +1,68 @@
+import kotlin.coroutines.*
+import kotlin.coroutines.intrinsics.*
+
+private var printed = 0
+private var hidden = 0
+private val pending = ArrayDeque<() -> Unit>()
+
+class Failure(val number: Int) : Exception("failure $number")
+
+class Box<T>(var value: T) {
+    override fun toString(): String = "Box(${text(value)})"
+}
+
+fun trace(line: String) {
+    if (printed++ < 150) println(line.take(200)) else hidden = hidden * 31 + line.hashCode()
+}
+
+fun finish() {
+    println("$printed lines, $hidden")
+}
+
+fun describe(failure: Throwable): String = "${failure::class.simpleName}: ${failure.message}"
+
+fun text(value: Any?): String = when (value) {
+    is IntArray -> value.contentToString()
+    is LongArray -> value.contentToString()
+    is DoubleArray -> value.contentToString()
+    is FloatArray -> value.contentToString()
+    is ByteArray -> value.contentToString()
+    is ShortArray -> value.contentToString()
+    is CharArray -> value.contentToString()
+    is BooleanArray -> value.contentToString()
+    is List<*> -> value.joinToString(",", "[", "]") { text(it) }
+    is Map<*, *> -> value.entries.joinToString(",", "{", "}") { "${it.key}=${text(it.value)}" }
+    is Function1<*, *> -> "function"
+    else -> value.toString()
+}
+
+fun text(function: (Int) -> Any?): String = "function " + text(function(3))
+
+fun clip(text: String): String = text.take(40)
+
+fun small(value: Int): Int = (value and 0x7fffffff) % 9
+
+fun wrap(value: Int, size: Int): Int = if (size == 0) 0 else value.mod(size)
+
+fun charAt(text: String, index: Int): Char = if (text.isEmpty()) '?' else text[wrap(index, text.length)]
+
+fun <T> equal(first: T, second: T): Boolean = first == second
+
+fun <T> none(): T? = null
+
+fun any(value: Any): Any = value
+
+fun <T> same(value: T): T = value
+
+inline fun <T> pick(condition: Boolean, first: T, second: T): T = if (condition) first else second
+
+suspend fun <T> pause(value: T): T = suspendCoroutine { continuation -> pending.addLast { continuation.resume(value) } }
+
+suspend fun <T> quick(value: T): T = suspendCoroutineUninterceptedOrReturn { value }
+
+fun <T> launch(block: suspend () -> T): T {
+    var result: Result<T>? = null
+    block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+    while (result == null) pending.removeFirst()()
+    return result!!.getOrThrow()
+}
