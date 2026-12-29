@@ -49,6 +49,11 @@ class MirFunction(
         locations = body.locations
     }
 
+    fun trim() {
+        listOf(heads, first, second, third, blockStarts, extra, locations).forEach(IntBuffer::trim)
+        sources?.trim()
+    }
+
     fun redirect(call: Int, callee: Int) {
         first[call] = callee
     }

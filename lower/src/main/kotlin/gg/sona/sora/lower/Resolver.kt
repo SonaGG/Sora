@@ -17,6 +17,8 @@ internal class Resolver(private val libraries: List<Library>) {
     private val superclasses = HashMap<Declaration, List<Declaration>>()
     private val ancestors = HashMap<Declaration, Set<Declaration>>()
     private val overridden = HashMap<Declaration, List<Declaration>>()
+    private val published = HashMap<Fingerprint, Declaration>()
+    private val absent = HashSet<Fingerprint>()
     private val inherited = HashMap<Fingerprint, Declaration>()
     private val inheritedLocally = HashMap<Pair<Scope, SymbolReference>, Declaration>()
     private val mangler = Mangler(this)
@@ -230,9 +232,20 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     private fun declared(source: SourceFile, symbol: SymbolReference, signature: Fingerprint): Declaration? {
-        val candidates = if (hasher.isPublic) libraries else listOf(source.library)
-        candidates.firstNotNullOfOrNull { it.declarations[signature] }?.let { return it }
-        return if (hasher.hashTopLevel(source.file, symbol.signature)) find(candidates, hasher.fingerprint(), signature) else null
+        if (!hasher.isPublic) return declaredPrivately(source, symbol, signature)
+        published[signature]?.let { return it }
+        if (signature in absent) return null
+        val declaration = libraries.firstNotNullOfOrNull { it.declarations[signature] } ?: run {
+            if (!hasher.hashTopLevel(source.file, symbol.signature)) return null
+            find(libraries, hasher.fingerprint(), signature)
+        }
+        if (declaration == null) absent.add(signature) else published[signature] = declaration
+        return declaration
+    }
+
+    private fun declaredPrivately(source: SourceFile, symbol: SymbolReference, signature: Fingerprint): Declaration? {
+        source.library.declarations[signature]?.let { return it }
+        return if (hasher.hashTopLevel(source.file, symbol.signature)) find(listOf(source.library), hasher.fingerprint(), signature) else null
     }
 
     private fun fingerprint(source: SourceFile, symbol: SymbolReference): Fingerprint {

@@ -19,7 +19,7 @@ internal class TypeFlow(private val module: MirModule, private val allocate: Int
         while (pending.isNotEmpty()) {
             val index = pending.removeFirst()
             states[index].isQueued = false
-            analyze(index)
+            targets[index]?.let { dispatch(index, it) } ?: analyze(index)
         }
         for ((index, function) in functions.withIndex()) if (!function.isDeclaration && index !in dispatches) resolve(index, function)
     }
@@ -98,8 +98,21 @@ internal class TypeFlow(private val module: MirModule, private val allocate: Int
             pass(target, 0, TypeSet.of(type))
             result += enter(caller, target, arguments, values, 1)
         }
-        if (receiver.isUnknown) targets.forEach(::visit) else receiver.forEach { type -> targets[type]?.let { visit(type, it) } }
+        if (receiver.isUnknown) return enter(caller, callee, arguments, values, 0)
+        receiver.forEach { type -> targets[type]?.let { visit(type, it) } }
         return result
+    }
+
+    private fun dispatch(index: Int, targets: Map<Int, Int>) {
+        val state = states[index]
+        if (!state.parameters[0].isUnknown) return
+        for ((type, target) in targets) {
+            pass(target, 0, TypeSet.of(type))
+            for (parameter in 1..<state.parameters.size) if (functions[target].parameterTypes[parameter] == MirType.REF) pass(target, parameter, state.parameters[parameter])
+            if (functions[target].returnType != MirType.REF) continue
+            states[target].callers.add(index)
+            finish(index, if (functions[target].isDeclaration) TypeSet.UNKNOWN else states[target].result)
+        }
     }
 
     private fun enter(caller: Int, callee: Int, arguments: IntArray, values: Array<TypeSet>, first: Int): TypeSet {
