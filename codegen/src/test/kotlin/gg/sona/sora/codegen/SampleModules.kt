@@ -10,7 +10,7 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal object SampleModules {
-    fun rereadField(stability: Int, isStored: Boolean = false): MirModule = module { slow, builder ->
+    fun rereadField(stability: Int, isStored: Boolean = false, callee: String = "slow"): MirModule = module(callee) { slow, builder ->
         builder.startBlock()
         val address = builder.offset(builder.parameter(0), 8)
         val before = builder.load(MirType.I64, address, 8)
@@ -243,9 +243,9 @@ internal object SampleModules {
         builder.ret(references.map { builder.load(MirType.I64, it, 8) }.reduce { a, b -> builder.binary(MirOp.XOR, a, b) })
     }
 
-    private fun module(body: (Int, MirBuilder) -> Unit): MirModule {
+    private fun module(callee: String = "slow", body: (Int, MirBuilder) -> Unit): MirModule {
         val module = MirModule("sample")
-        val slow = module.add(MirFunction("slow", MirType.VOID, emptyList(), 0))
+        val slow = module.add(MirFunction(callee, MirType.VOID, emptyList(), 0))
         val flags = FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask
         val function = MirFunction("walk", MirType.I64, listOf(MirType.REF, MirType.I64), flags)
         module.add(function)

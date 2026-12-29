@@ -42,6 +42,8 @@ class NativeCodegenTest {
         fun loads(stability: Int) = load.findAll(ir(SampleModules.rereadField(stability))).count()
         assertEquals(listOf(2, 1, 1), listOf(loads(0), loads(1), loads(2)))
         assertTrue(Regex("add i64 .*%1").containsMatchIn(ir(SampleModules.rereadField(2, isStored = true))))
+        assertEquals(2, load.findAll(ir(SampleModules.rereadField(2, callee = "sora_end_initialization"))).count())
+        assertEquals(1, load.findAll(ir(SampleModules.rereadField(1, callee = "sora_end_initialization"))).count())
     }
 
     @Test
