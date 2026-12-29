@@ -211,6 +211,11 @@ void ModuleBuilder::declare(const FunctionRecord& record) {
         placeInProgram(*function);
         function->addFnAttr(kOwnName);
     }
+    if (record.flags & kContext) {
+        function->addFnAttr(kContextName);
+        for (auto attribute : {llvm::Attribute::OptimizeNone, llvm::Attribute::Convergent, llvm::Attribute::NoMerge}) function->addFnAttr(attribute);
+        function->addRetAttr(llvm::Attribute::NonNull);
+    }
     if (record.flags & kCallback) function->addFnAttr(kCallbackName);
     if (record.flags & kCold) function->addFnAttr(llvm::Attribute::Cold);
     if (record.flags & kNoInline) function->addFnAttr(llvm::Attribute::NoInline);

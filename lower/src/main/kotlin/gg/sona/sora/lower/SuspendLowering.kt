@@ -10,16 +10,13 @@ internal class SuspendLowering(private val context: LoweringContext, private val
     private val flow = context.flow
     private val emission = context.emission
 
-    fun lower(name: String, node: Int): Int = when (name) {
+    fun lower(name: String, node: Int, expected: Representation): Int = when (name) {
         CONTINUATION -> suspend()
         RETURN -> {
             val value = function.lower(tree[node, Slot.ARGUMENTS], Representation.REFERENCE)
-            if (flow.isReachable) resume(value, node) else Flow.NONE
+            if (flow.isReachable) resume(value, node, expected == Representation.UNIT || isUnit(node)) else Flow.NONE
         }
-        else -> {
-            val getter = program.dispatch.selector(program.coroutines.context)
-            calls.invoke(getter.index, getter.signature, intArrayOf(completion()))
-        }
+        else -> builder.call(program.coroutines.contextReader, MirType.REF, completion())
     }
 
     fun suspend(): Int {
@@ -27,12 +24,12 @@ internal class SuspendLowering(private val context: LoweringContext, private val
         return builder.suspend().also { emission.suspension = it }
     }
 
-    fun resume(value: Int, node: Int): Int {
+    fun resume(value: Int, node: Int, isUnit: Boolean = isUnit(node)): Int {
         val representation = function.representation(node)
         val entry = flow.join()
         flow.jump(entry)
         flow.place(entry)
-        val result = builder.resume(value, emission.suspension, representation == Representation.UNIT)
+        val result = builder.resume(value, emission.suspension, isUnit)
         val done = flow.join()
         val isResumed = flow.split(builder.resumed())
         flow.call(program.function(program.coroutines.throwOnFailure), MirType.VOID, result)
@@ -46,6 +43,8 @@ internal class SuspendLowering(private val context: LoweringContext, private val
         }
         return function.coerce(result, Representation.REFERENCE, representation)
     }
+
+    private fun isUnit(node: Int): Boolean = program.types.className(context.scope, tree[node, Slot.TYPE]) == "kotlin/Unit"
 
     private fun completion(): Int {
         if (emission.completion == Flow.NONE) throw UnsupportedFeatureException("Suspension outside a suspending function")

@@ -2,6 +2,8 @@
 
 #include "Allocations.h"
 #include "CollectionPoints.h"
+#include "Contexts.h"
+#include "EscapeQueries.h"
 #include "Format.h"
 #include "llvm/IR/CFG.h"
 #include "llvm/IR/Instructions.h"
@@ -23,8 +25,8 @@ llvm::Instruction* placeOf(const llvm::Use& use) {
 
 }
 
-PartialObject::PartialObject(llvm::CallInst& allocation)
-    : allocation_(allocation), origin_(allocation.getParent()), layout_(allocation.getDataLayout()) {}
+PartialObject::PartialObject(llvm::CallInst& allocation, const llvm::DominatorTree& dominators)
+    : allocation_(allocation), origin_(allocation.getParent()), layout_(allocation.getDataLayout()), dominators_(dominators) {}
 
 bool PartialObject::isWorthDelaying(const llvm::BlockFrequencyInfo& frequencies) {
     if (!collect()) return false;
@@ -54,6 +56,7 @@ bool PartialObject::collect() {
             }
         }
     }
+    refine();
     return isSplittable_ && !comparesItself() && areFieldsApart();
 }
 
@@ -66,9 +69,17 @@ void PartialObject::add(llvm::Use& use, int64_t offset) {
         auto* tag = llvm::cast<llvm::Instruction>(user)->getMetadata(llvm::LLVMContext::MD_tbaa);
         auto& field = fields_.insert({offset, Field{type, tag, false}}).first->second;
         isSplittable_ &= field.type == type;
+        auto* stored = isStore ? llvm::cast<llvm::StoreInst>(user)->getValueOperand() : nullptr;
+        if (isStore) field.context = !field.isStored && isContext(*stored) ? stored : nullptr;
         field.isStored |= isStore;
     }
     references_.push_back({&use, placeOf(use), offset, kind});
+}
+
+void PartialObject::refine() {
+    for (auto& reference : references_) {
+        if (reference.kind != Kind::Query && isGuarded(*reference.use, queries_, dominators_)) reference.kind = Kind::Guarded;
+    }
 }
 
 PartialObject::Kind PartialObject::kindOf(llvm::Use& use, int64_t offset) {
@@ -82,6 +93,10 @@ PartialObject::Kind PartialObject::kindOf(llvm::Use& use, int64_t offset) {
         return isTarget && store->isSimple() && offset >= kFirstField ? Kind::Access : Kind::Escape;
     }
     if (auto* comparison = llvm::dyn_cast<llvm::ICmpInst>(user)) return comparison->isEquality() && offset == 0 ? Kind::Comparison : Kind::Escape;
+    if (isCallTo(*user, kEscapedName) && offset == 0) {
+        queries_.push_back(llvm::cast<llvm::CallInst>(user));
+        return Kind::Query;
+    }
     bool isBarrier = isCallTo(*user, kRememberName) || isCallTo(*user, kRememberElementName);
     return isBarrier && use.getOperandNo() == 0 ? Kind::Barrier : Kind::Escape;
 }
@@ -109,7 +124,9 @@ void PartialObject::findLiveBlocks() {
     auto reach = [&](llvm::BasicBlock* block) {
         if (block != origin_ && live_.insert(block).second) pending.push_back(block);
     };
-    for (auto& reference : references_) reach(reference.place->getParent());
+    for (auto& reference : references_) {
+        if (reference.kind != Kind::Query && reference.kind != Kind::Guarded) reach(reference.place->getParent());
+    }
     while (!pending.empty()) {
         for (auto* previous : llvm::predecessors(pending.pop_back_val())) reach(previous);
     }
@@ -124,9 +141,8 @@ bool PartialObject::findPoints() {
         findEntries();
         if (points_.size() > kMostPoints) return false;
     } while (advance());
-    auto isSafe = [&](llvm::Instruction* point) { return mayCollectAt(*point, &allocation_); };
     auto isLive = [&](llvm::Instruction* place) { return live_.contains(place->getParent()); };
-    return llvm::all_of(points_, isSafe) && llvm::all_of(places_, isLive);
+    return llvm::all_of(points_, [&](auto* point) { return mayCollectAt(*point, &allocation_); }) && llvm::all_of(places_, isLive);
 }
 
 void PartialObject::findRealBlocks() {
@@ -178,6 +194,7 @@ void PartialObject::delay(llvm::SmallVectorImpl<llvm::AllocaInst*>& slots) {
     llvm::IRBuilder<> start(&allocation_);
     pointer_ = entry.CreateAlloca(allocation_.getType());
     slots.push_back(pointer_);
+    start.CreateStore(llvm::Constant::getNullValue(allocation_.getType()), pointer_);
     for (auto& [offset, field] : fields_) {
         field.slot = entry.CreateAlloca(field.type);
         start.CreateStore(llvm::Constant::getNullValue(field.type), field.slot);
@@ -193,11 +210,16 @@ void PartialObject::delay(llvm::SmallVectorImpl<llvm::AllocaInst*>& slots) {
 
 void PartialObject::create(llvm::Instruction& point) {
     llvm::IRBuilder<> builder(&point);
+    llvm::DenseMap<int64_t, llvm::Value*> contexts;
+    for (auto& [offset, field] : fields_) {
+        if (field.context) contexts[offset] = copyContext(builder, *field.context);
+    }
     auto* object = llvm::cast<llvm::CallInst>(allocation_.clone());
     builder.Insert(object);
     for (auto& [offset, field] : fields_) {
         if (!field.isStored) continue;
-        auto* value = builder.CreateLoad(field.type, field.slot);
+        auto* context = contexts.lookup(offset);
+        auto* value = context ? context : builder.CreateLoad(field.type, field.slot);
         auto* address = builder.CreateConstInBoundsGEP1_64(builder.getInt8Ty(), object, offset);
         builder.CreateStore(value, address)->setMetadata(llvm::LLVMContext::MD_tbaa, field.tag);
     }
@@ -211,7 +233,14 @@ void PartialObject::rewrite(const Reference& reference) {
         load->eraseFromParent();
         return;
     }
-    isReal(*reference.place) ? useReal(reference) : useVirtual(reference);
+    if (reference.kind == Kind::Query) return answer(*llvm::cast<llvm::CallInst>(reference.use->getUser()));
+    reference.kind == Kind::Guarded || isReal(*reference.place) ? useReal(reference) : useVirtual(reference);
+}
+
+void PartialObject::answer(llvm::CallInst& query) {
+    llvm::IRBuilder<> builder(&query);
+    query.replaceAllUsesWith(builder.CreateIsNotNull(builder.CreateLoad(allocation_.getType(), pointer_)));
+    query.eraseFromParent();
 }
 
 void PartialObject::useReal(const Reference& reference) {

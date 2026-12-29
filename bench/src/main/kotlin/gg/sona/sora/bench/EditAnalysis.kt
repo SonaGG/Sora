@@ -28,7 +28,7 @@ object EditAnalysis {
 
     private fun pack(level: OptimizationLevel, program: Path, standardLibrary: Path, arena: Arena): Map<String, MemorySegment> {
         val libraries = listOf(program, standardLibrary).map { Library(Klib.load(it)) }
-        val module = ProgramLowering(libraries, checksCasts = level == OptimizationLevel.DEBUG).lower("app/main")
+        val module = ProgramLowering(libraries, checksCasts = level == OptimizationLevel.DEBUG, delaysFrames = level != OptimizationLevel.DEBUG).lower("app/main")
         val plan = if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.optimized(module)
         val packer = UnitPacker(plan)
         return plan.units.associate { it.name to packer.pack(it, arena) }

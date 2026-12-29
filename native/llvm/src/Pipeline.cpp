@@ -3,6 +3,7 @@
 #include "Allocations.h"
 #include "Conversions.h"
 #include "FailureOutlining.h"
+#include "Format.h"
 #include "FrameTables.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
@@ -19,6 +20,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/raw_ostream.h"
+#include "llvm/Transforms/IPO/AlwaysInliner.h"
 #include "llvm/Transforms/InstCombine/InstCombine.h"
 #include "llvm/Transforms/Scalar/EarlyCSE.h"
 #include "llvm/Transforms/Scalar/RewriteStatepointsForGC.h"
@@ -86,9 +88,23 @@ void separateSafepoints(llvm::Module& module) {
 
 void replaceObjects(llvm::FunctionPassManager& passes, llvm::OptimizationLevel) { passes.addPass(ScalarReplacementPass()); }
 
+struct ContextInliningPass : llvm::PassInfoMixin<ContextInliningPass> {
+    llvm::PreservedAnalyses run(llvm::Module& module, llvm::ModuleAnalysisManager&) {
+        for (auto& function : module) {
+            if (!function.hasFnAttribute(kContextName) || function.isDeclaration()) continue;
+            function.removeFnAttr(llvm::Attribute::OptimizeNone);
+            function.removeFnAttr(llvm::Attribute::NoInline);
+            function.addFnAttr(llvm::Attribute::AlwaysInline);
+        }
+        return llvm::PreservedAnalyses::none();
+    }
+};
+
 void placeAllocations(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {
     if (level == llvm::OptimizationLevel::O0) return;
     passes.addPass(llvm::createModuleToFunctionPassAdaptor(ScalarReplacementPass()));
+    passes.addPass(ContextInliningPass());
+    passes.addPass(llvm::AlwaysInlinerPass());
     passes.addPass(AllocationExpansionPass());
 }
 

@@ -2,6 +2,8 @@
 
 #include <map>
 
+#include "Contexts.h"
+#include "EscapeQueries.h"
 #include "Format.h"
 #include "PartialObject.h"
 #include "llvm/Analysis/BlockFrequencyInfo.h"
@@ -190,7 +192,7 @@ bool delayObjects(llvm::Function& function, llvm::FunctionAnalysisManager& analy
     auto& dominators = analyses.getResult<llvm::DominatorTreeAnalysis>(function);
     bool isChanged = false;
     for (auto* allocation : allocations) {
-        PartialObject object(*allocation);
+        PartialObject object(*allocation, dominators);
         if (!object.isWorthDelaying(frequencies)) continue;
         llvm::SmallVector<llvm::AllocaInst*, 16> slots;
         object.delay(slots);
@@ -211,15 +213,17 @@ llvm::PreservedAnalyses cfgPreserved() {
 llvm::PreservedAnalyses ScalarReplacementPass::run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
     auto* allocation = function.getParent()->getFunction(kNewName);
     if (!allocation || allocation->use_empty()) return llvm::PreservedAnalyses::all();
-    bool isChanged = false;
+    bool isChanged = separateChoices(function);
+    if (isChanged) analyses.invalidate(function, llvm::PreservedAnalyses::none());
     for (bool isActive = true; isActive;) {
-        bool isJoined = joinConversions(function) | joinAllocations(function);
+        bool isJoined = joinConversions(function) | joinAllocations(function) | forwardContexts(function);
         bool isReplaced = replaceObjects(function, analyses.getResult<llvm::DominatorTreeAnalysis>(function));
         if (!isReplaced) isReplaced = delayObjects(function, analyses);
         if (isJoined || isReplaced) analyses.invalidate(function, cfgPreserved());
         isActive = isReplaced;
         isChanged |= isActive || isJoined;
     }
+    isChanged |= confirmEscapes(function);
     if (!isChanged) return llvm::PreservedAnalyses::all();
     analyses.invalidate(function, llvm::PreservedAnalyses::none());
     llvm::FunctionPassManager cleanup;

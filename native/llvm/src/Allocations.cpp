@@ -1,5 +1,6 @@
 #include "Allocations.h"
 
+#include "EscapeQueries.h"
 #include "Format.h"
 #include "ThreadState.h"
 #include "llvm/IR/MDBuilder.h"
@@ -64,6 +65,15 @@ bool isCallTo(const llvm::Value& value, llvm::StringRef name) {
     return call && call->getCalledFunction() && call->getCalledFunction()->getName() == name;
 }
 
+void describeQuery(llvm::Module& module) {
+    auto* query = module.getFunction(kEscapedName);
+    if (!query) return;
+    query->setDoesNotThrow();
+    query->setWillReturn();
+    query->setMemoryEffects(llvm::MemoryEffects::inaccessibleMemOnly());
+    query->addParamAttr(0, llvm::Attribute::getWithCaptureInfo(module.getContext(), llvm::CaptureInfo::none()));
+}
+
 void describeAllocations(llvm::Module& module) {
     auto* function = module.getFunction(kNewName);
     if (!function) return;
@@ -77,9 +87,11 @@ void describeAllocations(llvm::Module& module) {
     function->addFnAttr(llvm::Attribute::getWithAllocSizeArgs(context, 1, std::nullopt));
     function->addFnAttr(llvm::Attribute::get(context, llvm::Attribute::AllocKind, static_cast<uint64_t>(llvm::AllocFnKind::Alloc)));
     function->addFnAttr("alloc-family", kFamily);
+    describeQuery(module);
 }
 
 void expandAllocations(llvm::Module& module) {
+    confirmEscapes(module);
     auto* function = module.getFunction(kNewName);
     if (!function) return;
     if (!function->use_empty()) {

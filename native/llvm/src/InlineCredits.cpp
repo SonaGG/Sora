@@ -1,5 +1,6 @@
 #include "InlineCredits.h"
 
+#include "Allocations.h"
 #include "Format.h"
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/IR/Instructions.h"
@@ -11,6 +12,7 @@ namespace {
 constexpr unsigned kCallCost = 25;
 constexpr unsigned kArgumentCost = 5;
 constexpr unsigned kLargestFailureCredit = 100;
+constexpr unsigned kFrameCredit = 250;
 
 bool isConversion(const llvm::CallBase& call) {
     auto* callee = call.getCalledFunction();
@@ -22,15 +24,17 @@ unsigned costOf(const llvm::CallBase& call) { return kCallCost + kArgumentCost *
 unsigned creditOf(const llvm::Function& function) {
     unsigned conversions = 0;
     unsigned failures = 0;
+    bool delaysFrames = false;
     for (auto& block : function) {
         bool isFailure = llvm::isa<llvm::UnreachableInst>(block.getTerminator());
         for (auto& instruction : block) {
             auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+            delaysFrames |= isCallTo(instruction, kEscapedName);
             if (call && isConversion(*call)) conversions += costOf(*call);
             else if (call && isFailure) failures += costOf(*call);
         }
     }
-    return conversions + std::min(failures, kLargestFailureCredit);
+    return conversions + std::min(failures, kLargestFailureCredit) + (delaysFrames ? kFrameCredit : 0);
 }
 
 }

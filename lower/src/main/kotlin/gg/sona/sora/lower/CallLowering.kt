@@ -28,7 +28,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun lower(node: Int, expected: Representation): Int {
         val own = function.representation(node)
         val name = context.source.name(context.symbol(node))
-        builtin(name, node)?.let { return function.coerce(it, own, expected) }
+        builtin(name, node, expected)?.let { return function.coerce(it, own, expected) }
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         special(node, callee)?.let { return function.coerce(it, own, expected) }
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee, expected)
@@ -47,9 +47,9 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         return function.casts.refine(value, result, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
     }
 
-    private fun builtin(name: String, node: Int): Int? {
+    private fun builtin(name: String, node: Int, expected: Representation): Int? {
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
-        if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
+        if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node, expected)
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
         ranges.contains(name, node)?.let { return it }
         function.lateness.isInitialized(name, node)?.let { return it }

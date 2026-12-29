@@ -47,7 +47,7 @@ object LoweringBenchmark {
         entry: String,
     ): MirModule {
         val libraries = klibs.indices.map { Library(klibs[it], components[it], { entries[it].value }) { indexes[it].value } }
-        return ProgramLowering(libraries, checksCasts = level == "DEBUG").lower(entry)
+        return ProgramLowering(libraries, checksCasts = level == "DEBUG", delaysFrames = level != "DEBUG").lower(entry)
     }
 
     private fun liveMegabytes(): Long {

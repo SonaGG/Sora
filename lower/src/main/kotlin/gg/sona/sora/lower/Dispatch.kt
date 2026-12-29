@@ -13,6 +13,8 @@ internal class Dispatch(private val program: ProgramLowering) {
     private val selectors = LinkedHashMap<Declaration, Selector>()
     private val index = InheritanceIndex(program.resolver)
     private val choices = HashMap<Pair<Selector, List<Int>>, Int>()
+    private val tests = SuspensionTests(program)
+    private val thunks = HashMap<Int, Selector>()
     private var acceptsUnsuspending = false
 
     val all: Collection<Selector> get() = selectors.values
@@ -24,10 +26,13 @@ internal class Dispatch(private val program: ProgramLowering) {
         program.identify(thunk, function.identity, function.source.unit)
         val selector = Selector(function, program.module.functions[thunk], thunk, signature)
         selectors[function] = selector
+        thunks[thunk] = selector
         index.add(selector)
         candidates(selector).forEach { connect(it, selector) }
         selector
     }
+
+    fun suspensionTest(function: Int): Int? = thunks[function]?.takeIf { it.declaration.isSuspend }?.let(tests::of)
 
     fun add(type: ClassInfo) {
         classes.add(type)
@@ -44,6 +49,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     }
 
     fun complete() {
+        tests.complete(selectors.values)
         val shared = ArrayList<Selector>()
         for (selector in selectors.values) {
             when (selector.targets.values.distinct().size) {

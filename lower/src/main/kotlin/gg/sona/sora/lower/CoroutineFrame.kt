@@ -7,7 +7,8 @@ internal class CoroutineFrame(
     private val info: ClassInfo,
     private val shape: ClassShape,
     private val completion: FieldSlot,
-    private val constructor: Int,
+    private val context: FieldSlot,
+    private val contextReader: Int,
     private val analysis: CoroutineAnalysis,
 ) {
     private val label = shape.find(LABEL)
@@ -15,9 +16,11 @@ internal class CoroutineFrame(
     val hasLabel: Boolean get() = label != null
 
     fun allocate(builder: MirBuilder, heap: HeapEmitter, suspension: Suspension, completion: Int, value: (Int) -> Int): Int {
+        val inherited = builder.call(contextReader, MirType.REF, completion)
         val frame = heap.allocate(info.typeInfo, shape.layout)
         fill(builder, heap, frame, suspension, value)
-        builder.call(constructor, MirType.VOID, frame, completion)
+        heap.initialize(frame, this.completion, completion)
+        heap.initialize(frame, context, inherited)
         return frame
     }
 

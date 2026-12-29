@@ -53,7 +53,7 @@ class Compiler(
         }
         if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, output) }) return report
         val libraries = opened.map(OpenKlib::library)
-        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts)
+        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
         val foreign = program.foreignLibraries
         val name = target.klibName

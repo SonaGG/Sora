@@ -37,6 +37,7 @@ class FunctionCloner(private val flow: ControlFlow, private val target: MirFunct
             op == MirOp.PHI -> phi(instruction)
             op == MirOp.RET -> append(instruction, optional(source.first[instruction]), 0, 0)
             op == MirOp.SWITCH -> switch(instruction)
+            op == MirOp.RESUME -> append(instruction, values[source.first[instruction]], values[source.second[instruction]], 0)
             op.isCall -> call(instruction, op)
             else -> append(instruction, field(instruction, op, 0), field(instruction, op, 1), field(instruction, op, 2))
         }

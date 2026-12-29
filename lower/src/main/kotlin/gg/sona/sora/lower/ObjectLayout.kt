@@ -18,13 +18,22 @@ class ObjectLayout(
 
     fun weak(): ObjectLayout = ObjectLayout(name, instanceSize, referenceOffsets, isWeak = true)
 
-    private fun traits(): Byte = ((if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0)).toByte()
+    private fun traits(neverSuspends: Boolean): Byte =
+        ((if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0) or (if (neverSuspends) NEVER_SUSPENDS else 0)).toByte()
 
-    fun typeInfo(id: Int = 0, methods: List<Int> = emptyList(), symbol: String? = null, nameObject: Int? = null, packageLength: Int = 0, instances: List<IntRange>? = null): MirGlobal {
+    fun typeInfo(
+        id: Int = 0,
+        methods: List<Int> = emptyList(),
+        symbol: String? = null,
+        nameObject: Int? = null,
+        packageLength: Int = 0,
+        instances: List<IntRange>? = null,
+        neverSuspends: Boolean = false,
+    ): MirGlobal {
         val words = methods.size + referenceOffsets.size + if (instances == null) 0 else 1 + 2 * instances.size
         val bytes = ByteBuffer.allocate(TABLE_OFFSET + words * Int.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         bytes.putInt(id).putInt(instanceSize)
-        bytes.put(elementSize.toByte()).put(traits()).putShort(packageLength.toShort())
+        bytes.put(elementSize.toByte()).put(traits(neverSuspends)).putShort(packageLength.toShort())
         bytes.putInt(referenceOffsets.size).putInt(methods.size).putInt(0)
         repeat(methods.size) { bytes.putInt(0) }
         referenceOffsets.forEach(bytes::putInt)
@@ -42,7 +51,9 @@ class ObjectLayout(
     companion object {
         const val ALIGNMENT = 8
         const val HEADER_SIZE = 8
+        const val TRAITS_OFFSET = 9
         const val TABLE_OFFSET = 24
+        const val NEVER_SUSPENDS = 4
         const val SMALLEST_OBJECT = 16
         private const val NAME_OFFSET = 20
         const val NO_METHOD = -1

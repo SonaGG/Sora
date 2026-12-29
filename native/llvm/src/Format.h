@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 15;
+constexpr uint32_t kFormatVersion = 16;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, I64I64, I64F64, F64I64, F64F64, Narrow, Count };
 
@@ -35,6 +35,7 @@ enum FunctionFlag : uint32_t {
     kShared = 1u << 10,
     kBackward = 1u << 11,
     kAvailable = 1u << 12,
+    kContext = 1u << 13,
 };
 
 enum MemoryFlag : uint32_t {
@@ -69,6 +70,7 @@ constexpr unsigned kNarrowAddressSpace = 270;
 constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
 constexpr char kNewName[] = "sora.new";
+constexpr char kEscapedName[] = "sora.escaped";
 constexpr char kRememberName[] = "sora_remember";
 constexpr char kRememberElementName[] = "sora_remember_element";
 constexpr char kEndInitializationName[] = "sora_end_initialization";
@@ -80,6 +82,7 @@ constexpr char kOwnName[] = "sora-own";
 constexpr char kCallbackName[] = "sora-callback";
 constexpr char kSharedName[] = "sora-shared";
 constexpr char kBackwardName[] = "sora-backward";
+constexpr char kContextName[] = "sora-context";
 constexpr char kLeafName[] = "gc-leaf-function";
 constexpr char kGcName[] = "sora";
 

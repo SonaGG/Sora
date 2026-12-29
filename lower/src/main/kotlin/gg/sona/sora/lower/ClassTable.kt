@@ -124,7 +124,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     private fun describe(type: ClassInfo, instances: List<IntRange>?) {
-        val typeInfo = type.layout.typeInfo(type.id, type.methods, type.symbol, nameObject(type.typeName), type.typeName.flags, instances)
+        val typeInfo = type.layout.typeInfo(type.id, type.methods, type.symbol, nameObject(type.typeName), type.typeName.flags, instances, type.neverSuspends)
         program.module.replace(type.typeInfo, typeInfo)
     }
 

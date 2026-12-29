@@ -16,6 +16,7 @@ class ProgramLowering(
     internal val abi: ForeignAbi = ForeignAbi.WINDOWS_X64,
     private val processorLimit: Int? = null,
     private val usesFieldFacts: Boolean = true,
+    internal val delaysFrames: Boolean = false,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -191,7 +192,7 @@ class ProgramLowering(
         val emission = emission(body)
         emission.completion = signature.parameters.lastIndex
         FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()
-        if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.split(body, function)
+        if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.lower(body, function)
     }
 
     private fun lowering(scope: Scope, function: Int, result: Representation) =

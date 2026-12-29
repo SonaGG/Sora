@@ -12,6 +12,7 @@ internal class ClassInfo(
 ) {
     var id = 0
     var symbol: String? = null
+    var neverSuspends = false
     val methods = ArrayList<Int>()
 
     fun setMethod(slot: Int, function: Int) {
