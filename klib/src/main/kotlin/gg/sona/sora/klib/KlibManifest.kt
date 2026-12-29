@@ -18,6 +18,12 @@ class KlibManifest internal constructor(text: String) {
 
     val isInterop: Boolean get() = properties["interop"] == "true"
 
+    fun enables(feature: String, since: AbiVersion): Boolean {
+        val features = words("language_features")
+        if ("-$feature" in features) return false
+        return "+$feature" in features || properties["metadata_version"]?.let { AbiVersion.parse(it) >= since } == true
+    }
+
     fun words(key: String): List<String> = properties[key].orEmpty().split(' ').filter { it.isNotEmpty() }
 
     private fun required(key: String): String = properties[key] ?: throw MalformedKlibException("Manifest has no $key")

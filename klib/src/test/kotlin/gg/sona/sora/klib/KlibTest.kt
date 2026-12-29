@@ -77,6 +77,19 @@ class KlibTest {
         assertFailsWith<MalformedKlibException> { AbiVersion.parse("2.x.0") }
     }
 
+    @Test
+    fun featuresFollowTheLanguageVersion() {
+        fun enables(vararg lines: String) = KlibManifest(lines.joinToString("\n")).enables("Inliner", AbiVersion(2, 4, 0))
+        assertEquals(false, enables("metadata_version=2.2.0"))
+        assertEquals(false, enables("metadata_version=2.3.0"))
+        assertEquals(true, enables("metadata_version=2.4.0"))
+        assertEquals(true, enables("metadata_version=2.5.0"))
+        assertEquals(true, enables("metadata_version=2.3.0", "language_features=+Other +Inliner"))
+        assertEquals(false, enables("metadata_version=2.4.0", "language_features=-Inliner +Other"))
+        assertEquals(false, enables("metadata_version=2.3.0", "language_features=+InlinerOfOthers"))
+        assertEquals(false, enables("abi_version=2.4.0"))
+    }
+
     private fun checkSample(klib: Klib) {
         assertEquals("sample", klib.manifest.uniqueName)
         assertEquals(AbiVersion(2, 4, 0), klib.manifest.abiVersion)

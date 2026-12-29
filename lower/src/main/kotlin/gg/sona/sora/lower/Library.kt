@@ -16,7 +16,7 @@ class Library(
 ) {
     val name: String = klib.manifest.uniqueName
     val isPlatform: Boolean = name.startsWith(PLATFORM)
-    internal val sharesVariables: Boolean = klib.manifest.abiVersion >= SHARING
+    internal val sharesVariables: Boolean = klib.manifest.abiVersion >= SHARING && klib.manifest.enables(INLINER, SHARING)
     internal val declarations = HashMap<Fingerprint, Declaration>()
     internal val entries by lazy(loadEntries)
     private val index by lazy(loadIndex)
@@ -50,5 +50,6 @@ class Library(
     private companion object {
         const val PLATFORM = "org.jetbrains.kotlin.native.platform."
         val SHARING = AbiVersion(2, 4, 0)
+        const val INLINER = "IrIntraModuleInlinerBeforeKlibSerialization"
     }
 }
