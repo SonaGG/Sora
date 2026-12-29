@@ -14,6 +14,7 @@ internal class ExternalLowering(
 ) {
     fun lower(name: String, arguments: IntArray): Int {
         ELEMENT_ADDRESSES[name]?.let { return builder.toPointer(builder.addressBits(elementAddress(it, arguments[0], arguments[1]))) }
+        ByteAccess.of(name)?.let { return bytes(it, arguments) }
         val [type, operation] = ARRAY_OPERATIONS[name.removeSuffix(UNCHECKED)] ?: return lowerOther(name, arguments)
         val array = arguments[0]
         if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
@@ -30,6 +31,19 @@ internal class ExternalLowering(
 
     private fun address(type: ArrayType, array: Int, index: Int): Int =
         builder.index(builder.offset(array, type.dataOffset, FieldTable.ELEMENTS), index, type.element.size)
+
+    private fun bytes(access: ByteAccess, arguments: IntArray): Int {
+        val array = arguments[0]
+        val last = builder.binary(MirOp.ADD, widen(arguments[1]), builder.const(MirType.I64, access.element.size - 1L))
+        checkIndex(last, widen(heap.arrayLength(array)), "ArrayIndexOutOfBoundsException")
+        val address = address(ArrayType.ByteArray, array, arguments[1])
+        val flags = AliasGroup.mask(AliasGroup.elements(ArrayType.ByteArray.element.kind))
+        if (!access.isStore) return builder.load(access.element.type, address, 1, flags)
+        builder.store(address, arguments[2], 1, flags)
+        return Flow.NONE
+    }
+
+    private fun widen(value: Int): Int = builder.convert(MirOp.ZEXT, value, MirType.I64)
 
     private fun lowerOther(name: String, arguments: IntArray): Int = when (name) {
         "Kotlin_Double_isNaN", "Kotlin_Float_isNaN" -> builder.compare(FloatPredicate.UNE, arguments[0], arguments[0])
@@ -87,6 +101,7 @@ internal class ExternalLowering(
             "Kotlin_Worker_invokeCFunction",
         )
 
-        fun isInline(name: String): Boolean = name.removeSuffix(UNCHECKED) in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS
+        fun isInline(name: String): Boolean =
+            name.removeSuffix(UNCHECKED) in ARRAY_OPERATIONS || name in ELEMENT_ADDRESSES || name in OTHERS || ByteAccess.of(name) != null
     }
 }
