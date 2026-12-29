@@ -1,3 +1,4 @@
+#include "Alias.h"
 #include "MemoryMoves.h"
 #include "VectorLevel.h"
 
@@ -90,7 +91,7 @@ __attribute__((no_builtin("memcpy", "memmove"))) void* memmove(void* destination
     return destination;
 }
 
-void* memcpy(void* target, const void* source, size_t size) __attribute__((alias("memmove")));
+SORA_ALIAS(void*, memcpy, (void* target, const void* source, size_t size), memmove);
 
 __attribute__((no_builtin("memset"))) void* memset(void* destination, int value, size_t size) {
     auto* target = static_cast<uint8_t*>(destination);

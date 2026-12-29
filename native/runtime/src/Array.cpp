@@ -1,3 +1,4 @@
+#include "Alias.h"
 #include "Array.h"
 #include "Exceptions.h"
 #include "Heap.h"
@@ -68,13 +69,13 @@ void Kotlin_ByteArray_copyImpl(sora::Array* source, int32_t from, sora::Array* t
                       size * elementSize);
 }
 
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_BooleanArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_CharArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_ShortArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_IntArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_LongArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_FloatArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
-[[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_DoubleArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
+SORA_ALIAS(void, Kotlin_BooleanArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_CharArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_ShortArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_IntArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_LongArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_FloatArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
+SORA_ALIAS(void, Kotlin_DoubleArray_copyImpl, (sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count), Kotlin_ByteArray_copyImpl);
 
 void Kotlin_Array_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count) {
     if (sora::isInside(target, to, count)) sora::beforeStore(target, static_cast<uint32_t>(to), static_cast<uint32_t>(count));

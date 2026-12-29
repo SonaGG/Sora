@@ -39,7 +39,7 @@ jobs:
         run: echo "sora.interop.klibs=build/interop-klibs" >> ~/.gradle/gradle.properties
       - name: Build the driver, the runtime and the test libraries
         shell: bash
-        run: ./gradlew :native:llvm:assemble :native:runtime:assemble :native:runtime:check testClasses :compiler:testInterop :compiler:testPrograms :compiler:testEdits
+        run: ./gradlew :native:llvm:assemble :native:runtime:assemble :native:runtime:check testClasses :compiler:testInterop :compiler:testPrograms :compiler:testEdits --continue
       - name: Download what the tests need
         shell: bash
         run: ./gradlew check --dry-run --quiet

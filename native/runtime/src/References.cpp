@@ -1,3 +1,4 @@
+#include "Alias.h"
 #include "Heap.h"
 
 extern "C" {
@@ -22,7 +23,7 @@ sora::Object* Kotlin_native_internal_ref_dereferenceExternalRCRef(sora::Referenc
     return slot->object;
 }
 
-[[gnu::alias("Kotlin_native_internal_ref_dereferenceExternalRCRef")]] sora::Object* Kotlin_native_internal_ref_dereferenceExternalRCRefOrNull(sora::ReferenceSlot* slot);
+SORA_ALIAS(sora::Object*, Kotlin_native_internal_ref_dereferenceExternalRCRefOrNull, (sora::ReferenceSlot* slot), Kotlin_native_internal_ref_dereferenceExternalRCRef);
 
 void Kotlin_native_internal_ref_retainExternalRCRef(sora::ReferenceSlot* slot) {
     if (!slot) return;
