@@ -179,6 +179,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun coroutines() = checkRecorded("coroutines")
 
     @Test
+    fun suspensions() = checkRecorded("suspensions")
+
+    @Test
     fun pointers() = checkRecorded("pointers")
 
     @Test

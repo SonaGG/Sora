@@ -1,0 +1,79 @@
+period 1
+6141080
+46 5.2725469212246 6.5 u false 1914 20 null [00, 01, 02]
+0 1;slow -1 2;2 3;3 4;slow -4 5;5 6;6 7;slow -7 8;8 9;9 10;
+-10 36
+n5n-n5nn5n-n5n
+7 7 7
+1275 2600 5250
+55 45 90 55
+IllegalArgumentException: slow -1
+780
+61
+allocating 000001fresh 111111fresh 222221fresh 333331fresh 444441fresh 555551fresh 666661fresh 777771fresh 888881fresh 999991fresh 10101010102fresh 11111111112fresh
+1129
+period 2
+6141080
+46 5.2725469212246 6.5 u false 1914 20 null [00, 01, 02]
+0 1;fast -1 2;2 3;3 4;slow -4 5;5 6;6 7;fast -7 8;8 9;9 10;
+-10 36
+n5n-n5nn5n-n5n
+4 4 4
+1275 2600 5250
+55 45 90 55
+IllegalArgumentException: slow -1
+780
+61
+allocating 000001fresh 111111fresh 222221fresh 333331fresh 444441fresh 555551fresh 666661fresh 777771fresh 888881fresh 999991fresh 10101010102fresh 11111111112fresh
+595
+period 3
+6141080
+46 5.2725469212246 6.5 u false 1914 20 null [00, 01, 02]
+0 1;fast -1 2;2 3;3 4;fast -4 5;5 6;6 7;slow -7 8;8 9;9 10;
+-10 36
+n5n-n5nn5n-n5n
+3 3 3
+1275 2600 5250
+55 45 90 55
+IllegalArgumentException: fast -1
+780
+61
+allocating 000001fresh 111111fresh 222221fresh 333331fresh 444441fresh 555551fresh 666661fresh 777771fresh 888881fresh 999991fresh 10101010102fresh 11111111112fresh
+377
+period 7
+6141080
+46 5.2725469212246 6.5 u false 1914 20 null [00, 01, 02]
+0 1;slow -1 2;2 3;3 4;slow -4 5;5 6;6 7;slow -7 8;8 9;9 10;
+-10 36
+n5n-n5nn5n-n5n
+2 2 2
+1275 2600 5250
+55 45 90 55
+IllegalArgumentException: fast -1
+780
+61
+allocating 000001fresh 111111fresh 222221fresh 333331fresh 444441fresh 555551fresh 666661fresh 777771fresh 888881fresh 999991fresh 10101010102fresh 11111111112fresh
+164
+period 1000000
+6141080
+46 5.2725469212246 6.5 u false 1914 20 null [00, 01, 02]
+0 1;fast -1 2;2 3;3 4;fast -4 5;5 6;6 7;fast -7 8;8 9;9 10;
+-10 36
+n5n-n5nn5n-n5n
+1 1 1
+1275 2600 5250
+55 45 90 55
+IllegalArgumentException: fast -1
+780
+61
+allocating 000001fresh 111111fresh 222221fresh 333331fresh 444441fresh 555551fresh 666661fresh 777771fresh 888881fresh 999991fresh 10101010102fresh 11111111112fresh
+0
+755
+kotlin.Unit
+[kotlin.Unit, discarded]
+kotlin.Unit
+[kotlin.Unit, discarded]
+kotlin.Unit
+-1017266752
+-28
+925 [0, 1, 2, 3, -3, 4, 5, 6, 7, -7, 8]

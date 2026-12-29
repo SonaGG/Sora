@@ -138,6 +138,35 @@ class NativeCodegenTest {
     }
 
     @Test
+    fun createsFramesOnlyForSuspensions() {
+        for (module in listOf(FrameModules.rarelySuspending(), FrameModules.sometimesPassed())) {
+            val code = ir(module)
+            val body = code.substringAfter("i64 @run(").substringBefore("\n}")
+            val entry = body.substringBefore("\n\n")
+            assertFalse("@getter" in entry || "@sora_thread" in entry, code)
+            assertContains(code, "@sora_allocate")
+            assertContains(code, "@resume(")
+            assertContains(code, Regex("""mul i64 %\d+, 77"""))
+            assertTrue(body.lastIndexOf("@getter") in 0..<body.indexOf("@sora_allocate"), code)
+        }
+    }
+
+    @Test
+    fun keepsOneContinuationWhenFramesAlwaysEscape() {
+        val code = ir(FrameModules.alwaysSuspending())
+        assertContains(code, "@sora_allocate")
+        assertContains(code, "@resume(")
+        assertFalse(", 77" in code, code)
+    }
+
+    @Test
+    fun readsTheContextWithoutTheFrame() {
+        val code = ir(FrameModules.readingContext())
+        assertContains(code, "@getter")
+        assertFalse("sora_allocate" in code, code)
+    }
+
+    @Test
     fun keepsAllocationsOutOfOpenBarriers() {
         val code = ir(BarrierModules.storeAfterBranches())
         val body = code.substringAfter("define").substringBefore("\n}")
