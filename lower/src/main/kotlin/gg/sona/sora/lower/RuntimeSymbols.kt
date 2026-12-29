@@ -30,7 +30,8 @@ class RuntimeSymbols(private val module: MirModule) {
     val castMessage by lazy { module.add(MirFunction("sora_cast_message", MirType.REF, listOf(MirType.REF, MirType.REF), 0)) }
     val describe by lazy { module.add(MirFunction("sora_describe", MirType.REF, listOf(MirType.REF, MirType.REF), 0)) }
     val findEntry by lazy { module.add(MirFunction("sora_find_enum_entry", MirType.REF, listOf(MirType.REF, MirType.REF, MirType.I32), 0)) }
-    val copyArray by lazy { module.add(MirFunction("sora_copy_array", MirType.REF, listOf(MirType.REF), 0)) }
+    private val copying = lazy { module.add(MirFunction("sora_copy_array", MirType.REF, listOf(MirType.REF), 0)) }
+    val copyArray by copying
     val copyElements by lazy {
         module.add(
             MirFunction("sora_copy_elements", MirType.VOID, listOf(MirType.REF, MirType.REF, MirType.I32), FunctionFlag.NO_SAFEPOINT.mask),
@@ -49,6 +50,8 @@ class RuntimeSymbols(private val module: MirModule) {
     private val throwing = lazy { module.add(MirFunction("sora_throw", MirType.VOID, listOf(MirType.REF), FAILURE)) }
     val throwException by throwing
     val reportUncaught by lazy { module.add(MirFunction("sora_report_uncaught", MirType.VOID, listOf(MirType.REF), FAILURE)) }
+
+    val copyFunction: Int? get() = if (copying.isInitialized()) copyArray else null
 
     val throwsExceptions: Boolean get() = throwing.isInitialized()
 

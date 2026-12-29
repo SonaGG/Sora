@@ -9,14 +9,18 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     private val targets = IntBuffer()
     private val nexts = IntBuffer()
     private val pending = ArrayDeque<Int>()
-    private val exact = HashMap<Int, Int>()
+    private val exact = PairTable()
 
     val unknown = fixed(TypeSet.UNKNOWN, acceptsNull = true)
     val nothing = fixed(TypeSet.EMPTY, acceptsNull = true)
 
     fun node(): Int = create(TypeSet.EMPTY, 0)
 
-    fun nodeOf(type: Int): Int = exact.getOrPut(type) { fixed(TypeSet.of(type), acceptsNull = false) }
+    fun nodeOf(type: Int): Int {
+        val known = exact[0, type]
+        if (known != PairTable.NONE) return known
+        return fixed(TypeSet.of(type, contexts.isContext(type)), acceptsNull = false).also { exact[0, type] = it }
+    }
 
     fun types(node: Int): TypeSet = types[node]
 
@@ -55,15 +59,20 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     }
 
     private fun add(node: Int, added: TypeSet, acceptsNull: Boolean) {
-        val leaving = ArrayList<Int>(0)
-        val merged = types[node].join(added, contexts, leaving::add)
+        val old = types[node]
+        val merged = old.join(added, contexts)
         val state = if (acceptsNull) states[node] or ACCEPTS_NULL else states[node]
-        if (merged !== types[node] || state != states[node]) {
+        if (merged !== old || state != states[node]) {
             types[node] = merged
             states[node] = state or QUEUED
             if (state and QUEUED == 0) pending.addLast(node)
         }
-        leaving.forEach(leave)
+        if (added.hasContexts) release(added, merged)
+        if (old.hasContexts && merged !== old) release(old, merged)
+    }
+
+    private fun release(from: TypeSet, kept: TypeSet) {
+        for (index in 0..<from.size) if (contexts.isContext(from[index]) && from[index] !in kept) leave(from[index])
     }
 
     private fun link(source: Int, target: Int) {

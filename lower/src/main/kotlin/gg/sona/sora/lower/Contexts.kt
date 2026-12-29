@@ -3,8 +3,9 @@ package gg.sona.sora.lower
 import gg.sona.sora.mir.IntBuffer
 
 internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM) {
-    private val sites = HashMap<Long, Int>()
-    private val known = HashMap<Long, Int>()
+    private val sites = PairTable()
+    private val known = PairTable()
+    private var siteCount = 0
     private val origins = IntBuffer()
     private val parents = IntBuffer()
     private val depths = IntBuffer()
@@ -19,8 +20,11 @@ internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM)
     fun special(type: Int): Int = create(NONE, NONE, type)
 
     fun of(function: Int, instruction: Int, parent: Int, type: Int = NONE): Int {
-        val site = sites.getOrPut(pack(function, instruction)) { sites.size }
-        return known.getOrPut(pack(site, parent)) { ancestor(site, parent) ?: extend(site, parent, type) }
+        if (sites[function, instruction] == NONE) sites[function, instruction] = siteCount++
+        val site = sites[function, instruction]
+        val existing = known[site, parent]
+        if (existing != NONE) return existing
+        return (ancestor(site, parent) ?: extend(site, parent, type)).also { known[site, parent] = it }
     }
 
     private fun ancestor(site: Int, parent: Int): Int? {
@@ -42,10 +46,8 @@ internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM)
     }
 
     companion object {
-        fun pack(high: Int, low: Int): Long = high.toLong() shl Int.SIZE_BITS or (low.toLong() and 0xFFFF_FFFFL)
-
         const val NONE = -1
-        private const val DEEPEST = 5
+        private const val DEEPEST = 2
         private const val MAXIMUM = 200_000
     }
 }

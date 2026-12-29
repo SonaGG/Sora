@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.mir.IntBuffer
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
@@ -15,18 +16,37 @@ internal class FunctionReader(
     private val runtime = program.runtime
     private val array = program.arrays.typeInfo
     private val allocator = program.arrays.allocatorOf(ArrayType.Array)
+    private val outlines = HashMap<Int, IntArray>()
+    private val copy = program.runtime.copyFunction
     private val effects = ExternalEffects(graph, flow::watch)
 
     fun follow(instance: FunctionInstance) {
         val function = functions[instance.function]
-        val nodes = IntArray(function.heads.size) { NONE }
+        val nodes = IntArray(function.heads.size)
+        nodes.fill(NONE)
         instance.values = nodes
-        for (instruction in nodes.indices) {
+        val outline = outlines.getOrPut(instance.function) { outline(function) }
+        for (instruction in outline) {
             val op = function.op(instruction)
             if (op == MirOp.FUNCTION_ADDRESS) flow.open(function.first[instruction])
             if (isReference(function.type(instruction))) nodes[instruction] = node(instance, function, instruction, nodes)
         }
-        for (instruction in nodes.indices) constrain(instance, function, instruction, nodes)
+        for (instruction in outline) constrain(instance, function, instruction, nodes)
+    }
+
+    private fun outline(function: MirFunction): IntArray {
+        val result = IntBuffer(function.heads.size)
+        for (instruction in 0..<function.heads.size) if (matters(function, instruction)) result.add(instruction)
+        result.trim()
+        return result.array()
+    }
+
+    private fun matters(function: MirFunction, instruction: Int): Boolean = when (function.op(instruction)) {
+        MirOp.CONST, MirOp.ICMP, MirOp.BR, MirOp.COND_BR -> false
+        MirOp.STORE -> isReference(function.type(function.second[instruction]))
+        MirOp.RET -> function.returnType == MirType.REF
+        MirOp.LOAD, MirOp.PHI, MirOp.SELECT, MirOp.OFFSET, MirOp.INDEX -> isReference(function.type(instruction))
+        else -> true
     }
 
     private fun node(instance: FunctionInstance, function: MirFunction, instruction: Int, nodes: IntArray): Int {
@@ -52,13 +72,16 @@ internal class FunctionReader(
                 if (function.op(argument) == MirOp.GLOBAL_ADDRESS) function.first[argument] else return graph.unknown
             }
             allocator -> array ?: return graph.unknown
-            else -> return if (array != null && functions[callee].name == COPY) graph.nodeOf(identify(instance, call, array)) else null
+            else -> return if (array != null && callee == copy) graph.nodeOf(identify(instance, call, array)) else null
         }
         return graph.nodeOf(identify(instance, call, type))
     }
 
-    private fun identify(instance: FunctionInstance, call: Int, type: Int): Int =
-        if (fields.isActive && (type == array || program.fields.hasIdentity(type))) contexts.of(instance.function, call, instance.context, type) else type
+    private fun identify(instance: FunctionInstance, call: Int, type: Int): Int = when {
+        !fields.isActive || type != array && !program.fields.hasIdentity(type) -> type
+        type == array && instance.context != NONE && contexts.typeOf(instance.context) == array -> instance.context
+        else -> contexts.of(instance.function, call, instance.context, type)
+    }
 
     private fun fieldAt(function: MirFunction, address: Int): Int = when (function.op(address)) {
         MirOp.OFFSET -> function.third[address]
@@ -108,7 +131,7 @@ internal class FunctionReader(
         val arguments = IntArray(function.third[instruction]) { index -> function.extra[function.second[instruction] + index].let { if (isReference(function.type(it))) known(nodes, it) else graph.nothing } }
         val result = nodes[instruction]
         when {
-            functions[callee].name == COPY -> effects.copy(arguments[0], result)
+            callee == copy -> effects.copy(arguments[0], result)
             functions[callee].isDeclaration -> {
                 if (result != NONE) graph.connect(graph.unknown, result)
                 effects.apply(functions[callee].name, arguments)
@@ -123,6 +146,5 @@ internal class FunctionReader(
 
     private companion object {
         const val NONE = -1
-        const val COPY = "sora_copy_array"
     }
 }

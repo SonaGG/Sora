@@ -4,15 +4,30 @@ import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class InertParameters(private val functions: List<MirFunction>) {
-    private val known = HashMap<Int, BooleanArray>()
+internal class InertParameters(private val functions: List<MirFunction>, private val isDispatch: (Int) -> Boolean) {
+    private val known = arrayOfNulls<BooleanArray>(functions.size)
 
-    fun isInert(function: Int, parameter: Int): Boolean = known.getOrPut(function) { of(functions[function]) }[parameter]
+    fun isInert(function: Int, parameter: Int): Boolean = of(function)[parameter]
 
-    private fun of(function: MirFunction): BooleanArray {
+    fun areInert(function: Int): Boolean {
+        val types = functions[function].parameterTypes
+        return types.indices.all { types[it] != MirType.REF || isInert(function, it) }
+    }
+
+    private fun of(index: Int): BooleanArray = known[index] ?: run {
+        val function = functions[index]
         val result = BooleanArray(function.parameterTypes.size)
-        if (function.isDeclaration) return result
-        for (index in result.indices) result[index] = function.parameterTypes[index] == MirType.REF
+        known[index] = result
+        if (function.isDeclaration || isDispatch(index)) {
+            if (function.name in ExternalEffects.HARMLESS) result.fill(true)
+            return result
+        }
+        analyze(function).also { known[index] = it }
+    }
+
+    private fun analyze(function: MirFunction): BooleanArray {
+        val result = BooleanArray(function.parameterTypes.size) { function.parameterTypes[it] == MirType.REF }
+        if (true !in result) return result
         val origins = IntArray(function.heads.size) { NONE }
         for (instruction in origins.indices) {
             when (function.op(instruction)) {
@@ -24,7 +39,12 @@ internal class InertParameters(private val functions: List<MirFunction>) {
                     spoil(result, origins[function.second[instruction]])
                     if (isReference(function.type(function.second[instruction]))) spoil(result, origins[function.first[instruction]])
                 }
-                else -> function.forEachOperand(instruction) { if (it < instruction) spoil(result, origins[it]) }
+                MirOp.CALL, MirOp.INVOKE -> repeat(function.third[instruction]) { argument ->
+                    val origin = origins[function.extra[function.second[instruction] + argument]]
+                    if (origin != NONE && result[origin] && !isInert(function.first[instruction], argument)) spoil(result, origin)
+                }
+                MirOp.PHI -> function.forEachOperand(instruction) { operand -> origins.getOrNull(operand)?.let { spoil(result, it) } }
+                else -> function.forEachOperand(instruction) { spoil(result, origins[it]) }
             }
         }
         return result

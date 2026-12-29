@@ -7,7 +7,7 @@ import gg.sona.sora.mir.MirType
 internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int) -> Boolean)?) {
     private val module = program.module
     private val functions = module.functions
-    private val dispatches = program.dispatch.all.associateBy { it.index }
+    private val dispatches = arrayOfNulls<Selector>(functions.size).also { all -> program.dispatch.all.forEach { all[it.index] = it } }
     private val targets = program.dispatch.all.associate { selector -> selector.index to selector.targets.mapKeys { it.key.typeInfo } }
     private val contexts = Contexts(module.globals.size)
     private val graph: FlowGraph = FlowGraph(contexts, { fields.leave(it) }, ::visit)
@@ -16,11 +16,13 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     private val empty = program.arrays.emptyObject
     private val emptyArray = if (array == null) graph.unknown else graph.nodeOf(fields.hollow(array))
     private val instances = arrayOfNulls<ArrayList<FunctionInstance>>(functions.size)
-    private val contextual = HashMap<Long, FunctionInstance>()
+    private val shared = arrayOfNulls<FunctionInstance>(functions.size)
+    private val contextual = PairTable()
     private val sites = ArrayList<FlowSite>()
-    private val shared = HashMap<Int, CallSite>()
+    private val opened = HashMap<Int, CallSite>()
+    private val scopes = arrayOfNulls<FunctionScope>(functions.size)
     private val reached = ArrayDeque<FunctionInstance>()
-    private val inert = InertParameters(functions)
+    private val inert = InertParameters(functions) { dispatches[it] != null }
     private val reader = FunctionReader(program, graph, contexts, fields, this)
 
     fun run() {
@@ -40,7 +42,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
             val node = nodeOf(instance, value)
             if (node == NONE || graph.types(node).isUnknown) return TypeSet.UNKNOWN
             val types = graph.types(node)
-            for (index in 0..<types.size) result = result.join(TypeSet.of(contexts.typeOf(types[index])), contexts) {}
+            for (index in 0..<types.size) result = result.join(TypeSet.of(contexts.typeOf(types[index])), contexts)
         }
         return result
     }
@@ -68,21 +70,20 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     fun instance(index: Int, context: Int = Contexts.NONE): FunctionInstance {
         val function = functions[index]
         val isShared = context == Contexts.NONE || function.isDeclaration
-        val known = if (isShared) instances[index]?.firstOrNull { it.context == Contexts.NONE } else contextual[Contexts.pack(index, context)]
-        if (known != null) return known
-        val result = FunctionInstance(index, if (isShared) Contexts.NONE else context, IntArray(function.parameterTypes.size + 1) { graph.node() })
-        if (function.isDeclaration) {
-            graph.connect(graph.unknown, result.interfaces.last())
-            if (function.name !in ExternalEffects.HARMLESS) for (parameter in function.parameterTypes.indices) graph.connect(result.interfaces[parameter], graph.unknown)
-        }
-        for (parameter in function.parameterTypes.indices) if (inert.isInert(index, parameter)) graph.connect(graph.unknown, result.interfaces[parameter])
-        if (isShared) (instances[index] ?: ArrayList<FunctionInstance>(1).also { instances[index] = it }).add(0, result)
-        else {
-            contextual[Contexts.pack(index, context)] = result
-            (instances[index] ?: ArrayList<FunctionInstance>(1).also { instances[index] = it }).add(result)
-        }
-        if (!function.isDeclaration && index !in dispatches) reached.addLast(result)
+        val all = instances[index] ?: ArrayList<FunctionInstance>(1).also { instances[index] = it }
+        if (isShared) shared[index]?.let { return it }
+        else contextual[index, context].let { if (it != PairTable.NONE) return all[it] }
+        val result = FunctionInstance(index, if (isShared) Contexts.NONE else context, interfaces(index, function))
+        if (isShared) shared[index] = result else contextual[index, context] = all.size
+        all.add(result)
+        if (!function.isDeclaration && dispatches[index] == null) reached.addLast(result)
         return result
+    }
+
+    private fun interfaces(index: Int, function: MirFunction): IntArray = IntArray(function.parameterTypes.size + 1) { position ->
+        val type = if (position == function.parameterTypes.size) function.returnType else function.parameterTypes[position]
+        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isInert(index, position))
+        if (isKnown) graph.node() else graph.unknown
     }
 
     fun open(index: Int) {
@@ -99,7 +100,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     fun call(callee: Int, arguments: IntArray, result: Int, fallback: () -> Int) {
         val selector = dispatches[callee]
-        val scope = if (fields.isActive) program.scopes[callee] ?: FunctionScope.PROGRAM else FunctionScope.PROGRAM
+        val scope = if (fields.isActive) scopes[callee] ?: scopeOf(callee).also { scopes[callee] = it } else FunctionScope.PROGRAM
         val takesReceiver = functions[callee].parameterTypes.firstOrNull() == MirType.REF
         when {
             selector != null -> watch(CallSite(selector, arguments, result))
@@ -107,6 +108,12 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
             !takesReceiver -> enter(instance(callee, fallback()), arguments, result, 0)
             else -> watch(ContextSite(callee, arguments, result, if (scope == FunctionScope.CALL) fallback else SHARED))
         }
+    }
+
+    private fun scopeOf(function: Int): FunctionScope = when (val scope = program.scopes[function]) {
+        null -> FunctionScope.PROGRAM
+        FunctionScope.RECEIVER -> if (functions[function].parameterTypes.firstOrNull() == MirType.REF && inert.isInert(function, 0)) FunctionScope.PROGRAM else scope
+        else -> if (functions[function].returnType != MirType.REF && inert.areInert(function)) FunctionScope.PROGRAM else scope
     }
 
     private fun visit(index: Int) {
@@ -131,17 +138,17 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         if (site.result != NONE) graph.connect(common.result, site.result)
     }
 
-    private fun open(selector: Selector): CallSite = shared[selector.index] ?: run {
+    private fun open(selector: Selector): CallSite = opened[selector.index] ?: run {
         val nodes = instance(selector.index).interfaces
         val arguments = IntArray(nodes.size - 1) { if (selector.thunk.parameterTypes[it] == MirType.REF) nodes[it] else NONE }
         val site = CallSite(selector, arguments, if (selector.thunk.returnType == MirType.REF) nodes.last() else NONE)
-        shared[selector.index] = site
+        opened[selector.index] = site
         for ((type, target) in targets.getValue(selector.index)) enter(site, type, target)
         site
     }
 
     private fun enter(site: CallSite, type: Int, target: Int) {
-        val context = if (contexts.isContext(type)) type else Contexts.NONE
+        val context = if (contexts.isContext(type) && !inert.isInert(target, 0)) type else Contexts.NONE
         val instance = instance(target, context)
         pass(graph.nodeOf(type), instance, 0)
         enter(instance, site.arguments, site.result, 1)
