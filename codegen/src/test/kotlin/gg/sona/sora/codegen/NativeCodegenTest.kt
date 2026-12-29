@@ -147,6 +147,12 @@ class NativeCodegenTest {
     @Test
     fun joinsScalarOperations() = assertContains(ir(SampleModules.fourSums()), "fadd <4 x float>")
 
+    @Test
+    fun choosesConstantsFromTables() {
+        for (target in Target.entries) codegen.compile(SampleModules.chosenConstants(), CompileOptions(target, OptimizationLevel.RELEASE))
+        assertContains(ir(SampleModules.chosenConstants()), "@switch.table.chosen")
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 

@@ -67,6 +67,30 @@ internal object SampleModules {
         builder.setIncoming(sum, 1, loop, nextSum)
     }
 
+    fun chosenConstants(): MirModule {
+        val module = MirModule("sample")
+        val constants = List(6) { module.add(MirGlobal("constant$it", ByteArray(32) { _ -> it.toByte() }, 8, isConstant = true, isExported = false, isObject = true)) }
+        val function = MirFunction("chosen", MirType.REF, listOf(MirType.I32), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(function)
+        val builder = MirBuilder(function)
+        val entry = builder.startBlock()
+        val last = constants.size + 1
+        val otherwise = builder.nullRef()
+        builder.switch(builder.parameter(0), last, IntArray(constants.size) { it }, IntArray(constants.size) { it + 1 })
+        val chosen = constants.map { constant ->
+            val block = builder.startBlock()
+            val value = builder.objectAddress(constant)
+            builder.branch(last)
+            block to value
+        }
+        builder.startBlock()
+        val result = builder.phi(MirType.REF, constants.size + 1)
+        builder.setIncoming(result, 0, entry, otherwise)
+        chosen.forEachIndexed { index, (block, value) -> builder.setIncoming(result, index + 1, block, value) }
+        builder.ret(result)
+        return module
+    }
+
     fun unreachable(): MirModule = module { _, builder ->
         builder.startBlock()
         builder.unreachable()

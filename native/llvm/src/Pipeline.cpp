@@ -15,6 +15,7 @@
 #include "SafepointVerifier.h"
 #include "WideLoops.h"
 #include "llvm/IR/InstIterator.h"
+#include "llvm/IR/PassInstrumentation.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/raw_ostream.h"
@@ -28,6 +29,8 @@
 namespace sora {
 
 namespace {
+
+constexpr llvm::StringLiteral kRelativeTables = "RelLookupTableConverterPass";
 
 llvm::OptimizationLevel levelOf(unsigned level) {
     switch (level) {
@@ -116,7 +119,9 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     llvm::PipelineTuningOptions tuning;
     tuning.MergeFunctions = level != 0;
     tuning.SLPVectorization = level != 0;
-    llvm::PassBuilder builder(&machine, tuning);
+    llvm::PassInstrumentationCallbacks callbacks;
+    callbacks.registerShouldRunOptionalPassCallback([](llvm::StringRef pass, llvm::Any) { return pass != kRelativeTables; });
+    llvm::PassBuilder builder(&machine, tuning, std::nullopt, &callbacks);
     builder.registerModuleAnalyses(modules);
     builder.registerCGSCCAnalyses(components);
     builder.registerFunctionAnalyses(functions);
