@@ -1,5 +1,6 @@
 #include <array>
 
+#include "llvm/ADT/ArrayRef.h"
 #include "llvm/Support/CRC.h"
 
 namespace llvm {

@@ -61,7 +61,7 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
         val compiler = listOf("-DCMAKE_CXX_COMPILER=${llvmHome.get()}/bin/clang++", "-DCMAKE_CXX_FLAGS=$flags") + linkers
         val tools = listOf("ar" to "AR", "ranlib" to "RANLIB").map { (tool, name) -> "-DCMAKE_$name=${llvmHome.get()}/bin/llvm-$tool" }
         processes.exec { commandLine(listOf("cmake") + configuration() + compiler + tools) }
-        processes.exec { commandLine("cmake", "--build", intermediate) }
+        processes.exec { commandLine("cmake", "--build", intermediate, "--", "-k", "0") }
     }
 
     private val intermediate: String get() = temporaryDir.resolve("cmake").invariantSeparatorsPath
