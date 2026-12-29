@@ -54,7 +54,7 @@ enum class RuntimePlatform(
 
     fun toolchainFlags(dependencies: String): List<String> = listOfNotNull(toolchain?.let { "--gcc-toolchain=$dependencies/$it" })
 
-    fun hostFlags(dependencies: String): List<String> = toolchainFlags(dependencies) + listOf("--sysroot=$dependencies/$sysroot", "-fuse-ld=lld")
+    fun hostFlags(dependencies: String): List<String> = toolchainFlags(dependencies) + listOf("--sysroot=$dependencies/$sysroot")
 
     fun compilerFlags(dependencies: String): List<String> = COMMON_FLAGS + flags + toolchainFlags(dependencies)
 
