@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirOp
@@ -30,6 +31,8 @@ internal class ProgressionLowering(private val program: ProgramLowering, private
     companion object {
         private const val FUNCTION = "kotlin.internal/getProgressionLastElement"
         private val REPRESENTATIONS = setOf(Representation.INT, Representation.LONG)
+
+        fun flags(function: Declaration): Int = if (function.name == FUNCTION) FunctionFlag.ALWAYS_INLINE.mask else 0
 
         fun replaces(function: Declaration, signature: Signature): Boolean = function.name == FUNCTION && signature.result in REPRESENTATIONS
     }
