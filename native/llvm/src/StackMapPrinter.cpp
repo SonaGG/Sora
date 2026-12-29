@@ -89,6 +89,7 @@ private:
             if (holdsReference(value) && slotOf(value) != slotOf(base)) derived.insert({slotOf(value), slotOf(base)});
         }
         if (bases.empty()) return std::nullopt;
+        derived.remove_if([&](auto& entry) { return bases.contains(entry.first); });
         std::string bytes;
         llvm::raw_string_ostream stream(bytes);
         llvm::encodeULEB128(bases.size() << 1 | !derived.empty(), stream);
