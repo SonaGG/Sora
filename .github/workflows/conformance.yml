@@ -60,6 +60,12 @@ jobs:
           path: conformance/out/box-tests
           key: box-tests-2.4.21
           enableCrossOsArchive: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            conformance/out/klibs
+            !conformance/out/klibs/*/src
+          key: box-klibs-${{ matrix.host.host }}-2.4.21-${{ hashFiles('conformance/src/main/**') }}
       - name: Run the box tests
         shell: bash
         env:

@@ -4,6 +4,9 @@ inputs:
   host:
     description: Machine that runs the build, such as linux-x64
     required: true
+  saves-gradle:
+    description: Whether to save the Gradle caches for later runs
+    default: "false"
 runs:
   using: composite
   steps:
@@ -33,4 +36,4 @@ runs:
         key: ${{ steps.toolchain.outputs.cache-primary-key }}
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
-        cache-read-only: ${{ github.event_name == 'pull_request' }}
+        cache-read-only: ${{ inputs.saves-gradle != 'true' }}

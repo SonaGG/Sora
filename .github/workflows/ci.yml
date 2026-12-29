@@ -19,8 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
-      required: ${{ steps.hosts.outputs.required }}
-      experimental: ${{ steps.hosts.outputs.experimental }}
+      hosts: ${{ steps.hosts.outputs.hosts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,13 +30,11 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci' }}
       - run: ./gradlew codeRules
       - run: python3 ci/test_version.py
       - id: hosts
-        run: |
-          echo "required=$(jq -c 'map(select(.required))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
-          echo "experimental=$(jq -c 'map(select(.required | not))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+        run: echo "hosts=$(jq -c 'map(select(.required))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
 
   interop:
     name: C library tests for arm64
@@ -62,14 +59,7 @@ jobs:
     needs: [rules, interop]
     uses: ./.github/workflows/test.yml
     with:
-      hosts: ${{ needs.rules.outputs.required }}
-
-  experimental:
-    name: Allowed to fail
-    needs: [rules, interop]
-    uses: ./.github/workflows/test.yml
-    with:
-      hosts: ${{ needs.rules.outputs.experimental }}
+      hosts: ${{ needs.rules.outputs.hosts }}
 
   release:
     name: Release
