@@ -1,18 +1,12 @@
 .intel_syntax noprefix
-.text
+#include "Assembly.h"
 
-.section .text.sora_throw, "ax", @progbits
-.globl sora_throw
-.hidden sora_throw
-sora_throw:
+function sora_throw
     mov rsi, rdi
-    lea rdi, [rip + sora_unwind]
-    jmp sora_capture
+    address rdi, sora_unwind
+    jump sora_capture
 
-.section .text.sora_capture, "ax", @progbits
-.globl sora_capture
-.hidden sora_capture
-sora_capture:
+function sora_capture
     .cfi_startproc
     push rbx
     .cfi_def_cfa_offset 16
@@ -47,10 +41,7 @@ sora_capture:
     ret
     .cfi_endproc
 
-.section .text.sora_resume, "ax", @progbits
-.globl sora_resume
-.hidden sora_resume
-sora_resume:
+function sora_resume
     mov r15, [rdi]
     mov r14, [rdi + 8]
     mov r13, [rdi + 16]
@@ -60,5 +51,3 @@ sora_resume:
     mov rax, [rdi + 48]
     mov rsp, rsi
     jmp rax
-
-.section .note.GNU-stack, "", @progbits

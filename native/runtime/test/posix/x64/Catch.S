@@ -1,9 +1,7 @@
 .intel_syntax noprefix
-.text
+#include "Assembly.h"
 
-.globl sora_test_run
-.p2align 4
-sora_test_run:
+function sora_test_run
     .cfi_startproc
     push rbx
     .cfi_def_cfa_offset 16
@@ -25,7 +23,8 @@ sora_test_run:
     .cfi_offset r15, -56
     sub rsp, 8
     .cfi_def_cfa_offset 64
-    mov [rip + sora_test_stack], rsp
+    address rax, sora_test_stack
+    mov [rax], rsp
     mov rax, rdi
     mov rdi, rsi
     call rax
@@ -40,15 +39,9 @@ sora_test_leave:
     ret
     .cfi_endproc
 
-.globl sora_test_abandon
-.p2align 4
-sora_test_abandon:
-    mov rsp, [rip + sora_test_stack]
+function sora_test_abandon
+    address rax, sora_test_stack
+    mov rsp, [rax]
     jmp sora_test_leave
 
-.bss
-.p2align 3
-sora_test_stack:
-    .quad 0
-
-.section .note.GNU-stack, "", @progbits
+storage sora_test_stack

@@ -42,7 +42,7 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
     fun test() {
         val program = executable.get().asFile
         link(program)
-        if (platform.get() == HostPlatform.current.runtime) return run(program, listOf(program.path))
+        if (platform.get() == HostPlatform.current.runtime || platform.get().isMac && HostPlatform.current.isMac) return run(program, listOf(program.path))
         if (!platform.get().isLinux || !HostPlatform.current.isWindows) return logger.warn("Skipped the ${platform.get()} runtime test on ${HostPlatform.current}")
         val host = LinuxHost(linuxDistribution.get())
         if (host.isAvailable()) return run(program, host.command(program.parentFile, "./${program.name}"))

@@ -76,10 +76,11 @@ fun archive(host: String, driver: Any, runtimes: List<Any>): TaskProvider<out Ab
 
 val hosts = providers.gradleProperty("sora.hosts").map { HostFiles(file(it)) }.orNull
 val testedRuntimes = hosts?.names.orEmpty().map { host -> fileTree(hosts!!.libraries(host)) { include("$host/**") } }
-val packed = hosts?.names?.map { archive(it, hosts.driver(it), testedRuntimes) }
-    ?: listOf(archive(toolchain.host.runtime.directory, driverPath, listOf(runtimePath)))
-archives.configure { dependsOn(packed) }
+val packed = hosts?.names?.associateWith { archive(it, hosts.driver(it), testedRuntimes) }
+    ?: toolchain.host.runtime.directory.let { mapOf(it to archive(it, driverPath, listOf(runtimePath))) }
+archives.configure { dependsOn(packed.values) }
 
-publishing.publications.register<MavenPublication>("distribution") {
-    packed.forEach { artifact(it) }
+val published = packed.entries.groupBy({ if (it.key.startsWith("macos")) "distribution-macos" else "distribution" }, { it.value })
+for ((name, files) in published) {
+    publishing.publications.register<MavenPublication>(name) { files.forEach { artifact(it) } }
 }

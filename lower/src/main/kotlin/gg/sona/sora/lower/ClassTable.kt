@@ -152,6 +152,7 @@ internal class ClassTable(private val program: ProgramLowering) {
         MirGlobal(name, bytes, ObjectLayout.ALIGNMENT, isConstant = true, isExported = false, relocations, isObject = true)
 
     private fun plain(type: Declaration): ClassInfo {
+        if (program.resolver.ancestors(type).any { it.name == OBJECTIVE }) throw UnsupportedFeatureException("Objective-C class ${type.name}")
         val shape = program.shapes.of(type)
         if (type.name == PINNED || program.types.isUnboxed(type)) program.fields.hide(shape)
         return create(type, shape.layout).also {
@@ -175,6 +176,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     private companion object {
         const val STRING = "kotlin/String"
         const val WEAK_REFERENCE = "kotlin.native.ref/RegularWeakReferenceImpl"
+        const val OBJECTIVE = "kotlinx.cinterop/ObjCObject"
         const val PINNED = "kotlinx.cinterop/Pinned"
         const val STRING_SYMBOL = "sora_string_type"
         const val BOX_SIZE = 16

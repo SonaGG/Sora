@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 class SharedLibraryTest : ProgramTest(ProgramHost.current) {
     @Test
     fun javaThreadsShareTheLibrary() {
-        assumeTrue(host != ProgramHost.MACOS_ARM64, "shared libraries for macOS are not supported")
+        assumeTrue(host != ProgramHost.MACOS_ARM64 && host != ProgramHost.MACOS_X64, "shared libraries for macOS are not supported")
         for ((level, collectsAlways) in CONFIGURATIONS) {
             val library = SharedLibrary(compileShared(level, collectsAlways))
             Executors.newFixedThreadPool(THREADS).use { threads ->

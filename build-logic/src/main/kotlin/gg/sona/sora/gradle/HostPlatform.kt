@@ -5,11 +5,13 @@ enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, 
     LINUX_X64(RuntimePlatform.LINUX_X64, "linux-x86_64", "llvm-21-x86_64-linux-dev-116"),
     LINUX_ARM64(RuntimePlatform.LINUX_ARM64, "linux-x86_64", "llvm-21.1.8-aarch64-linux"),
     MACOS_ARM64(RuntimePlatform.MACOS_ARM64, "macos-aarch64", "llvm-21-aarch64-macos-dev-97"),
+    MACOS_X64(RuntimePlatform.MACOS_X64, "macos-x86_64", "llvm-21-x86_64-macos-dev-83"),
     ;
 
     val isWindows: Boolean get() = name.startsWith("WINDOWS")
     val isLinux: Boolean get() = name.startsWith("LINUX")
     val isMac: Boolean get() = name.startsWith("MACOS")
+    val macArchitecture: String get() = if (name.endsWith("ARM64")) "arm64" else "x86_64"
 
     val stockCompilerArguments: List<String> get() = if (name.endsWith("ARM64") && !name.startsWith("MACOS")) listOf("-Dos.arch=amd64") else emptyList()
 

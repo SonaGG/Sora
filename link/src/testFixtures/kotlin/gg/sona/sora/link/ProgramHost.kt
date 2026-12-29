@@ -12,6 +12,7 @@ enum class ProgramHost(val target: Target) {
     LINUX(Target.LINUX_X64),
     LINUX_ARM64(Target.LINUX_ARM64),
     MACOS_ARM64(Target.MACOS_ARM64),
+    MACOS_X64(Target.MACOS_X64),
     ;
 
     val failureCode: Int = if (target.isWindows) 3 else 134

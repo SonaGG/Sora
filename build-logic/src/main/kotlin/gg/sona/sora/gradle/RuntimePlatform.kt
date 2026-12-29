@@ -2,6 +2,8 @@ package gg.sona.sora.gradle
 
 private val ARRAYS = listOf("", "boolean_", "byte_", "char_", "short_", "int_", "long_", "float_", "double_", "native_ptr_").map { "${it}array_type" }
 private val OPTIONAL_SYMBOLS = (ARRAYS + listOf("string_type", "static_objects", "static_references")).map { "sora_$it" }.plus("Kotlin_Internal_GC_GCInfoBuilder_setSweepStats").flatMap { listOf("-U", "_$it") }
+private val MAC_FLAGS = listOf("-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables")
+private val MAC_LINKER_ARGUMENTS = listOf("-platform_version", "macos", "12.0", "12.0", "-dead_strip") + OPTIONAL_SYMBOLS
 
 enum class RuntimePlatform(
     val directory: String,
@@ -73,8 +75,20 @@ enum class RuntimePlatform(
         sysroot = "",
         toolchain = null,
         sources = listOf("posix", "posix/arm64", "macos", "macos/arm64"),
-        flags = listOf("-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables"),
-        linkerArguments = listOf("-arch", "arm64", "-platform_version", "macos", "12.0", "12.0", "-dead_strip") + OPTIONAL_SYMBOLS,
+        flags = MAC_FLAGS,
+        linkerArguments = listOf("-arch", "arm64") + MAC_LINKER_ARGUMENTS,
+        libraryDirectories = emptyList(),
+        libraries = listOf("-lSystem"),
+    ),
+    MACOS_X64(
+        directory = "macos-x64",
+        klibName = "macos_x64",
+        triple = "x86_64-apple-macosx12.0.0",
+        sysroot = "",
+        toolchain = null,
+        sources = listOf("posix", "posix/x64", "macos", "macos/x64"),
+        flags = MAC_FLAGS,
+        linkerArguments = listOf("-arch", "x86_64") + MAC_LINKER_ARGUMENTS,
         libraryDirectories = emptyList(),
         libraries = listOf("-lSystem"),
     ),

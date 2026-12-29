@@ -39,10 +39,10 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
         ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
-        private val SUPPORTED = setOf("program", "dynamic")
         private val SHARED = setOf("dynamic", "static")
         private val HOST = HostTarget.name
-        private val TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64")
+        private val PROGRAM_TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64", "macos_arm64", "macos_x64")
+        private val LIBRARY_TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64")
 
         fun obstacle(arguments: List<String>): String? {
             val kind = arguments.zipWithNext().lastOrNull { it.first in PRODUCES }?.second ?: "program"
@@ -75,7 +75,11 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             return if (isSupported(kind, target) && hasProgram) ProgramRequest(arguments, sources) else null
         }
 
-        private fun isSupported(kind: String, target: String): Boolean = kind in SUPPORTED && target in TARGETS
+        private fun isSupported(kind: String, target: String): Boolean = when (kind) {
+            "program" -> target in PROGRAM_TARGETS
+            "dynamic" -> target in LIBRARY_TARGETS
+            else -> false
+        }
 
         private fun needsStockLinking(argument: String): Boolean =
             argument in LINKED || LINKED_PREFIXES.any(argument::startsWith) || argument.startsWith(OVERRIDES) && !isTuning(argument)

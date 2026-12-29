@@ -30,6 +30,13 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
     abstract val llvmHome: Property<String>
 
     @get:Input
+    abstract val compilerHome: Property<String>
+
+    @get:Input
+    @get:Optional
+    abstract val macArchitecture: Property<String>
+
+    @get:Input
     @get:Optional
     abstract val visualStudioHome: Property<String>
 
@@ -61,10 +68,15 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
         val flags = compilerFlags.get().joinToString(" ")
         val linker = if (HostPlatform.current.isMac) "--ld-path=/usr/bin/ld" else "-fuse-ld=lld"
         val linkers = listOf("EXE", "SHARED").map { "-DCMAKE_${it}_LINKER_FLAGS=$linker" }
-        val compiler = listOf("-DCMAKE_CXX_COMPILER=${llvmHome.get()}/bin/clang++", "-DCMAKE_CXX_FLAGS=$flags") + linkers
-        val tools = listOf("ar" to "AR", "ranlib" to "RANLIB").map { (tool, name) -> "-DCMAKE_$name=${llvmHome.get()}/bin/llvm-$tool" }
-        processes.exec { commandLine(listOf("cmake") + configuration() + compiler + tools) }
+        val compiler = listOf("-DCMAKE_CXX_COMPILER=${compilerHome.get()}/bin/clang++", "-DCMAKE_CXX_FLAGS=$flags") + linkers
+        val tools = listOf("ar" to "AR", "ranlib" to "RANLIB").map { (tool, name) -> "-DCMAKE_$name=${compilerHome.get()}/bin/llvm-$tool" }
+        processes.exec { commandLine(listOf("cmake") + configuration() + compiler + tools + macOptions()) }
         processes.exec { commandLine("cmake", "--build", intermediate, "--", "-k", "0") }
+    }
+
+    private fun macOptions(): List<String> {
+        val architecture = macArchitecture.orNull ?: return emptyList()
+        return listOf("-DCMAKE_OSX_ARCHITECTURES=$architecture", "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0")
     }
 
     private val intermediate: String get() = temporaryDir.resolve("cmake").invariantSeparatorsPath
