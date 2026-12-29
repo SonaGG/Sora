@@ -122,7 +122,7 @@ internal class TailCallLowering(
     }
 
     private fun isSelfCall(node: Int): Boolean {
-        if (tree[node, Slot.SUPER] != IrTree.NONE || context.resolve(node) !== target) return false
+        if (tree[node, Slot.SUPER] != IrTree.NONE || calls.isBuiltin(node) || context.resolve(node) !== target) return false
         val nodes = context.children(node, Slot.ARGUMENTS)
         val isProvided = target.parameters.withIndex().all { (index, parameter) ->
             !isMissing(nodes, index) || target.tree[parameter, Slot.INITIALIZER] != IrTree.NONE || calls.omittedVararg(target, parameter) != null

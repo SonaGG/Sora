@@ -47,6 +47,10 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         return function.casts.refine(value, result, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
     }
 
+    fun isBuiltin(node: Int): Boolean = context.source.name(context.symbol(node)).let {
+        it.startsWith(BUILTIN_PACKAGE) || it in SuspendLowering.INTRINSICS || it == SuspendLowering.COMMON_SUSPEND
+    }
+
     private fun builtin(name: String, node: Int, expected: Representation): Int? {
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node, expected)
