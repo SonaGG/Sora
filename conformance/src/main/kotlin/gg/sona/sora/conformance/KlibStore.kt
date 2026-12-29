@@ -8,9 +8,9 @@ import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-class KlibStore(private val directory: Path, private val compiler: StockCompiler, private val compilerVersion: String, private val format: OlderFormat?) {
+class KlibStore(private val directory: Path, private val compiler: StockCompiler, private val compilerVersion: String, private val variant: KlibVariant?) {
     fun produce(job: KlibJob): KlibResult {
-        val target = directory.resolve(job.key(listOfNotNull(compilerVersion, format?.version).joinToString("-klib-")))
+        val target = directory.resolve(job.key(compilerVersion + variant?.name.orEmpty()))
         if (!target.resolve(FINISHED).exists()) {
             target.createDirectories()
             target.resolve(FAILURE).deleteIfExists()
@@ -35,7 +35,7 @@ class KlibStore(private val directory: Path, private val compiler: StockCompiler
     private fun arguments(job: KlibJob, unit: KlibUnit, sourceDirectory: Path, output: Path, index: Int): List<String> = buildList {
         addAll(listOf("-p", "library", "-nowarn", "-no-default-libs", "-module-name", unit.name, "-o", klib(output, index).toString()))
         addAll(job.arguments)
-        format?.let { addAll(it.arguments) }
+        variant?.let { addAll(it.arguments) }
         unit.dependencies.forEach { addAll(listOf("-l", klib(output, it).toString())) }
         if (unit.friends.isNotEmpty()) add("-friend-modules=${unit.friends.joinToString(";") { klib(output, it).toString() }}")
         val isFragmented = unit.fragments.size > 1

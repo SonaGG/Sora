@@ -6,8 +6,12 @@ class Harness(private val home: Path, private val kotlinHome: Path, private val 
     private val originals = selection.applicable.associateBy(PreparedTest::id)
     private val parallel = Parallel(options.workers)
     private val standardLibrary = kotlinHome.resolve("klib/common/stdlib")
-    private val format = options.abi?.let { OlderFormat(it, standardLibrary, home.resolve("out")) }
-    private val compilation = TestCompilation(KlibStore(home.resolve("out/klibs"), StockCompiler(kotlinHome), kotlinHome.fileName.toString(), format))
+    private val variant = when {
+        options.abi != null -> KlibVariant("-klib-${options.abi}") { OlderFormat(options.abi, standardLibrary, home.resolve("out")).arguments }
+        options.language != null -> KlibVariant("-language-${options.language}") { KlibVariant.language(options.language) }
+        else -> null
+    }
+    private val compilation = TestCompilation(KlibStore(home.resolve("out/klibs"), StockCompiler(kotlinHome), kotlinHome.fileName.toString(), variant))
 
     fun run(): Report {
         val chosen = options.shard?.choose(selection.choose(options)) ?: selection.choose(options)

@@ -7,7 +7,7 @@ import kotlin.io.path.writeLines
 
 class OlderFormat(val version: String, private val standardLibrary: Path, private val directory: Path) {
     val arguments: List<String> by lazy {
-        listOf("-nostdlib", "-l", relabelled().toString(), "-XXLanguage:+ExportKlibToOlderAbiVersion", "-language-version", version, "-api-version", version)
+        listOf("-nostdlib", "-l", relabelled().toString(), "-XXLanguage:+ExportKlibToOlderAbiVersion") + KlibVariant.language(version)
     }
 
     private fun relabelled(): Path {
