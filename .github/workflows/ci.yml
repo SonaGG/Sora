@@ -64,9 +64,13 @@ jobs:
   test:
     name: Test
     needs: [rules, interop]
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.rules.outputs.hosts) }}
     uses: ./.github/workflows/test.yml
     with:
-      hosts: ${{ needs.rules.outputs.hosts }}
+      hosts: ${{ format('[{0}]', toJSON(matrix.host)) }}
 
   release:
     name: Release
