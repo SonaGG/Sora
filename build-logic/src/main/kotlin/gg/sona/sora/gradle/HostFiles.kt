@@ -7,7 +7,7 @@ class HostFiles(private val root: File) {
 
     fun driver(host: String): File = root.resolve("$PREFIX$host/llvm/build/native")
 
-    fun runtimes(): List<File> = names.map { root.resolve("$PREFIX$it/runtime/build/libraries") }
+    fun libraries(host: String): File = root.resolve("$PREFIX$host/runtime/build/libraries")
 
     private companion object {
         const val PREFIX = "host-"

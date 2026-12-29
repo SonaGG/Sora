@@ -75,7 +75,8 @@ fun archive(host: String, driver: Any, runtimes: List<Any>): TaskProvider<out Ab
 }
 
 val hosts = providers.gradleProperty("sora.hosts").map { HostFiles(file(it)) }.orNull
-val packed = hosts?.names?.map { archive(it, hosts.driver(it), hosts.runtimes()) }
+val testedRuntimes = hosts?.names.orEmpty().map { host -> fileTree(hosts!!.libraries(host)) { include("$host/**") } }
+val packed = hosts?.names?.map { archive(it, hosts.driver(it), testedRuntimes) }
     ?: listOf(archive(toolchain.host.runtime.directory, driverPath, listOf(runtimePath)))
 archives.configure { dependsOn(packed) }
 

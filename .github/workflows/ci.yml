@@ -57,6 +57,7 @@ jobs:
   test:
     name: ${{ matrix.host }}${{ !matrix.required && ' (allowed to fail)' || '' }}
     needs: [rules, interop]
+    if: ${{ !cancelled() && needs.rules.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     continue-on-error: ${{ !matrix.required }}
     timeout-minutes: 90
@@ -78,7 +79,7 @@ jobs:
           path: build/interop-klibs
       - if: endsWith(matrix.host, '-arm64') && !startsWith(matrix.host, 'macos')
         shell: bash
-        run: echo "GRADLE_OPTS=-Dorg.gradle.project.sora.interop.klibs=build/interop-klibs" >> "$GITHUB_ENV"
+        run: echo "sora.interop.klibs=build/interop-klibs" >> ~/.gradle/gradle.properties
       - name: Build the driver and the runtime
         shell: bash
         run: ./gradlew :native:llvm:assemble :native:runtime:check
