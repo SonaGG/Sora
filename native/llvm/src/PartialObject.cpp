@@ -33,7 +33,7 @@ bool PartialObject::isWorthDelaying(const llvm::BlockFrequencyInfo& frequencies)
     uint64_t created = 0;
     for (auto* point : points_) created = llvm::SaturatingAdd(created, frequencies.getBlockFreq(point->getParent()).getFrequency());
     uint64_t original = frequencies.getBlockFreq(origin_).getFrequency();
-    return created <= original - original / kSavedShare && original != 0;
+    return created < original - original / kSavedShare;
 }
 
 bool PartialObject::collect() {
