@@ -7,12 +7,11 @@
 
 LLD_HAS_DRIVER(mingw)
 LLD_HAS_DRIVER(elf)
-LLD_HAS_DRIVER(macho)
 
 void sora_link(const char* const* arguments, uint32_t count, SoraArtifact* result) {
     static std::mutex linking;
     std::lock_guard<std::mutex> lock(linking);
-    constexpr lld::DriverDef drivers[] = {{lld::MinGW, &lld::mingw::link}, {lld::Gnu, &lld::elf::link}, {lld::Darwin, &lld::macho::link}};
+    constexpr lld::DriverDef drivers[] = {{lld::MinGW, &lld::mingw::link}, {lld::Gnu, &lld::elf::link}};
     std::string messages;
     llvm::raw_string_ostream stream(messages);
     auto status = lld::lldMain({arguments, count}, stream, stream, drivers);

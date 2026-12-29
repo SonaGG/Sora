@@ -1,5 +1,6 @@
 package gg.sona.sora.link
 
+import gg.sona.sora.codegen.CodegenException
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.Target
 import java.nio.file.Path
@@ -9,9 +10,15 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
 
     override val toolchain: String get() = "macosx-$SYSTEM_VERSION"
 
+    override fun run(arguments: List<String>) {
+        val process = ProcessBuilder(arguments).redirectErrorStream(true).start()
+        val output = process.inputReader().use { it.readText().trim() }
+        if (process.waitFor() != 0) throw CodegenException(output)
+    }
+
     override fun arguments(request: LinkRequest): List<String> = buildList {
-        addAll(listOf("ld64.lld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
-        addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs", "-O2"))
+        addAll(listOf("/usr/bin/ld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
+        addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs"))
         OPTIONAL_SYMBOLS.forEach { addAll(listOf("-U", "_sora_$it")) }
         if (!request.keepsSymbols) addAll(listOf("-S", "-x"))
         if (request.objectCount > 1) add("-force_load")

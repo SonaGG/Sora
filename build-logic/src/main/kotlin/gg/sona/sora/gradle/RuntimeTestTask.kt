@@ -67,7 +67,7 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
 
     private fun linkForMac(program: File, platform: RuntimePlatform) {
         processes.exec {
-            executable = "${llvmHome.get()}/bin/ld64.lld"
+            executable = "/usr/bin/ld"
             args(platform.linkerArguments)
             args("-o", program.path, "-syslibroot", sysroot.get())
             tests.asFileTree.files.forEach { args("-force_load", it.path) }

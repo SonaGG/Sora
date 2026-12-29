@@ -33,13 +33,15 @@ abstract class ProgramLinker internal constructor(
             inputs.add(program)
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
             val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
-            if (exports.isEmpty()) return codegen.link(arguments(request))
+            if (exports.isEmpty()) return run(arguments(request))
             val definitions = temporary(".def", ByteBuffer.wrap(exportList(exports).encodeToByteArray())).also(inputs::add)
-            codegen.link(sharedArguments(request, definitions))
+            run(sharedArguments(request, definitions))
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
     }
+
+    internal open fun run(arguments: List<String>) = codegen.link(arguments)
 
     internal abstract fun arguments(request: LinkRequest): List<String>
 
