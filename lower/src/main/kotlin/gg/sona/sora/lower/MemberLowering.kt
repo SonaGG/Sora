@@ -22,6 +22,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
             return convert(immediate(field, constant), field, node)
         }
         if (!isStatic && program.types.isUnboxed(checkNotNull(field.owner))) return underlying(field, node)
+        program.storages.constantOf(field)?.let { return constant(it, field, node) }
         val holder = holder(field, node)
         if (!flow.isReachable) return Flow.NONE
         return convert(function.lateness.check(field, load(holder, slot(field), isVolatile(field))), field, node)
@@ -105,6 +106,17 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         val owner = program.types.ofValueClass(checkNotNull(field.owner))
         val value = function.lower(tree[node, Slot.RECEIVER], owner)
         return convert(value, field, node)
+    }
+
+    private fun constant(value: StaticValue, field: Declaration, node: Int): Int {
+        if (!field.field.isStatic) function.lower(tree[node, Slot.RECEIVER], Representation.REFERENCE)
+        if (!flow.isReachable) return Flow.NONE
+        val result = when {
+            value.isNull -> builder.nullRef()
+            value.kind == ValueKind.REFERENCE -> builder.objectAddress(value.bits.toInt())
+            else -> builder.const(value.kind.type, value.bits)
+        }
+        return convert(result, field, node)
     }
 
     private fun isVolatile(field: Declaration): Boolean = Annotations.has(field, VOLATILE)

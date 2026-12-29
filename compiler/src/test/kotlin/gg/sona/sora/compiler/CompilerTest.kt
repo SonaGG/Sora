@@ -42,10 +42,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun helloWorld() = check("hello", "Hello, world!")
 
     @Test
-    fun text() = check(
-        "text", "Hello, Kotlin!", "Hello, null!", "Grüße, 世界 🎉", "é世", "", "", "null", "true", "false", "3", "b",
-        "lone \uFFFD surrogate", "first\r\nsecond",
-    )
+    fun text() = checkRecorded("text")
 
     @Test
     fun numbers() = checkRecorded("numbers")
@@ -186,6 +183,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @Test
     fun replacement() = checkRecorded("replacement")
+
+    @Test
+    fun prebuilt() = checkRecorded("prebuilt")
 
     @Test
     fun transitions() = checkRecorded("transitions")

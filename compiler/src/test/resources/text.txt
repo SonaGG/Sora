@@ -1,0 +1,14 @@
+Hello, Kotlin!
+Hello, null!
+Grüße, 世界 🎉
+é世
+
+
+null
+true
+false
+3
+b
+lone � surrogate
+first
+second

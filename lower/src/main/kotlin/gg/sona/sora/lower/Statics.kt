@@ -10,7 +10,14 @@ internal class Statics(private val program: ProgramLowering) {
     private val roots = ArrayList<Int>()
     private val references = ArrayList<Relocation>()
 
-    fun instance(name: String, typeInfo: Int, shape: ClassShape, values: Map<FieldSlot, StaticValue> = emptyMap(), storesConstants: Boolean = true): Int {
+    fun instance(
+        name: String,
+        typeInfo: Int,
+        shape: ClassShape,
+        values: Map<FieldSlot, StaticValue> = emptyMap(),
+        storesConstants: Boolean = true,
+        isFrozen: Boolean = false,
+    ): Int {
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
         if (storesConstants) for (slot in shape.all) {
@@ -18,8 +25,8 @@ internal class Statics(private val program: ProgramLowering) {
             if (constant.isStorable(slot.representation)) store(bytes, slot, constant.bits)
         }
         for ((slot, value) in values) if (!slot.representation.isReference) store(bytes, slot, value.bits)
-        val targets = values.filterKeys { it.representation.isReference }.map { (slot, value) -> slot.offset to value.bits.toInt() }
-        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), shape.all.isEmpty() && targets.isEmpty())
+        val targets = values.filter { (slot, value) -> slot.representation.isReference && !value.isNull }.map { (slot, value) -> slot.offset to value.bits.toInt() }
+        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), isFrozen || shape.all.isEmpty() && targets.isEmpty(), isFrozen)
     }
 
     fun array(name: String, elements: List<Int?>): Int {
@@ -56,12 +63,13 @@ internal class Statics(private val program: ProgramLowering) {
         targets: List<Pair<Int, Int>>,
         holdsReferences: Boolean,
         isConstant: Boolean,
+        hasIdentity: Boolean = false,
     ): Int {
         if (holdsReferences) bytes.putInt(Int.SIZE_BYTES, UNLOGGED)
         val fields = targets.sortedBy { it.first }.map { (offset, target) -> Relocation(offset, target, RelocationKind.GLOBAL_32) }
         val relocations = listOf(Relocation(0, typeInfo, RelocationKind.GLOBAL_32)) + fields
         val index = program.module.add(
-            MirGlobal(name, bytes.array(), ObjectLayout.ALIGNMENT, isConstant, isExported = false, relocations, isObject = true),
+            MirGlobal(name, bytes.array(), ObjectLayout.ALIGNMENT, isConstant, isExported = false, relocations, isObject = true, hasIdentity),
         )
         if (holdsReferences) roots.add(index)
         targets.mapTo(references) { (offset, _) -> Relocation(offset, index) }

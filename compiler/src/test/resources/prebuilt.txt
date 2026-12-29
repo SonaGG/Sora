@@ -1,0 +1,13 @@
+Vector(x=0.0, y=0.0) Vector(x=1.0, y=-1.0) true false true
+11 1 null 22 false
+Vector(x=4.0, y=3.0) true 1
+Vector(x=2.0, y=3.0) null 1.5
+before
+traced 1
+traced 2
+3
+loud companion
+4
+1 2 3 4
+Vector(x=1.0, y=7.0) 6 shared 9 10
+true 1 Vector(x=1.0, y=7.0)
