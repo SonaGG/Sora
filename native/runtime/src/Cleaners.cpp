@@ -55,6 +55,7 @@ void Cleaners::startCollected() {
 void Cleaners::run(void* argument) {
     auto& cleaners = *static_cast<Cleaners*>(argument);
     world.attach();
+    __atomic_store_n(&cleaners.runner_, &sora_thread, __ATOMIC_RELAXED);
     for (;;) {
         auto signal = __atomic_load_n(&cleaners.signal_, __ATOMIC_ACQUIRE);
         cleaners.mutex_.lock();
@@ -70,6 +71,7 @@ void Cleaners::run(void* argument) {
 }
 
 void Cleaners::awaitCompletion() {
+    if (__atomic_load_n(&runner_, __ATOMIC_RELAXED) == &sora_thread) return;
     outside([this] {
         while (auto pending = __atomic_load_n(&pending_, __ATOMIC_ACQUIRE)) waitWhileEqual(&pending_, pending, kForever);
     });

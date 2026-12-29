@@ -129,6 +129,11 @@ void Heap::collectFully() {
     }
 }
 
+void Heap::requestMarking() {
+    __atomic_store_n(&markingRequested_, true, __ATOMIC_RELEASE);
+    collect();
+}
+
 void Heap::visitRoots() {
     auto& tracer = tracing_.leader();
     auto& record = log_.current();

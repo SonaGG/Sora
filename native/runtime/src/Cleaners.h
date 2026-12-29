@@ -6,6 +6,7 @@
 namespace sora {
 
 class Heap;
+struct Thread;
 
 struct Cleaner : Object {
     ReferenceSlot* action;
@@ -15,7 +16,6 @@ class Cleaners {
 public:
     void add(Object* cleaner);
     void awaitCompletion();
-
 
 private:
     static void run(void* cleaners);
@@ -36,6 +36,7 @@ private:
     uint32_t fresh_;
     uint32_t pending_;
     uint32_t signal_;
+    const Thread* runner_;
     bool isStarted_;
 };
 

@@ -10,6 +10,7 @@ public:
 
     void initialize(ChunkSpace& space) { space_ = &space; }
     bool isActive() const { return isActive_; }
+    bool isIdle() const { return __atomic_load_n(&idle_, __ATOMIC_RELAXED) == workerCount_; }
     void begin();
     void add(Object* object);
     void addReferences(Object* object);

@@ -9,9 +9,10 @@ void CollectionLog::begin(size_t usedBytes) {
     isOpen_ = true;
 }
 
-void CollectionLog::finish(size_t usedBytes, size_t markedObjects) {
+void CollectionLog::finish(size_t usedBytes, int64_t markedObjects, int64_t objectsBefore) {
     current_.bytesAfter = static_cast<int64_t>(usedBytes);
-    current_.markedObjects = static_cast<int64_t>(markedObjects);
+    current_.markedObjects = markedObjects;
+    current_.sweptObjects = objectsBefore > markedObjects ? objectsBefore - markedObjects : 0;
     isComplete_ = true;
 }
 

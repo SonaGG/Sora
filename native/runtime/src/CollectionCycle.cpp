@@ -4,7 +4,15 @@
 #include "StaticObjects.h"
 #include "World.h"
 
+extern "C" [[gnu::weak]] void Kotlin_Internal_GC_GCInfoBuilder_setSweepStats(sora::Object* builder, const char* name, int64_t kept, int64_t swept);
+
 namespace sora {
+
+namespace {
+
+bool countsObjects() { return &Kotlin_Internal_GC_GCInfoBuilder_setSweepStats != nullptr; }
+
+}
 
 bool Heap::shouldCompact() const {
     if (fullRequested_ || (stress_ && youngCollections_ % 8 == 7)) return true;
@@ -16,15 +24,23 @@ void Heap::collectStopped() {
     full_ = shouldCompact();
     if (full_) prepareFull();
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
+    auto scannedBefore = countsObjects() ? tracing_.scannedObjects() : 0;
+    auto rescanned = remembered_.size();
     tracing_.begin();
     pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
     visitRoots();
     tracing_.run();
+    if (countsObjects() && !full_) countSurvivors(scannedBefore, rescanned);
     examine();
     collectNursery();
     ++youngCollections_;
     if (full_) finishFull();
     else advanceMarking();
+}
+
+void Heap::countSurvivors(size_t scannedBefore, size_t rescanned) {
+    auto scanned = tracing_.scannedObjects() - scannedBefore;
+    if (scanned > rescanned) oldObjects_ += static_cast<int64_t>(scanned - rescanned);
 }
 
 void Heap::examine() {
@@ -51,11 +67,17 @@ void Heap::finishFull() {
     old_.finishFullCollection();
     resetThreshold();
     ++fullCollections_;
-    log_.finish(old_.usedBytes(), tracing_.scannedObjects());
+    auto marked = static_cast<int64_t>(tracing_.scannedObjects()) - log_.current().staticObjects;
+    log_.finish(old_.usedBytes(), marked, oldObjects_);
+    oldObjects_ = marked;
     __atomic_fetch_add(&compactions_, 1, __ATOMIC_RELAXED);
 }
 
 void Heap::resetThreshold() {
+    if (growth_) {
+        fullThreshold_ = growth_(old_.usedBytes());
+        return;
+    }
     auto doubled = old_.usedBytes() * 2;
     fullThreshold_ = doubled > kMinimumFullThreshold ? doubled : kMinimumFullThreshold;
 }
@@ -79,14 +101,16 @@ void Heap::collectNursery() {
 void Heap::advanceMarking() {
     if (marker_.isActive()) {
         if (marker_.finish()) finishMarking();
-    } else if (old_.usedBytes() > fullThreshold_ || (stress_ && youngCollections_ % 8 == 1)) {
+    } else if (old_.usedBytes() > fullThreshold_ || markingRequested_ || (stress_ && youngCollections_ % 8 == 1)) {
         startMarking();
     }
 }
 
 void Heap::startMarking() {
+    markingRequested_ = false;
     log_.begin(old_.usedBytes());
     auto& record = log_.current();
+    record.objectsBefore = oldObjects_;
     old_.beginMarking();
     tracing_.abandonChunks();
     marker_.begin();
@@ -123,7 +147,8 @@ void Heap::finishMarking() {
     old_.finishMarking();
     resetThreshold();
     ++fullCollections_;
-    log_.finish(old_.usedBytes(), marker_.markedObjects());
+    log_.finish(old_.usedBytes(), static_cast<int64_t>(marker_.markedObjects()), log_.current().objectsBefore);
+    oldObjects_ -= log_.current().sweptObjects;
     if (old_.reservedBytes() > old_.usedBytes() * 4 + kMinimumFullThreshold) fullRequested_ = true;
 }
 
