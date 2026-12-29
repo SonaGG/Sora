@@ -8,6 +8,6 @@
 namespace sora {
 
 void initializeTargets();
-llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& error);
+llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots, std::string& error);
 
 }

@@ -3,6 +3,7 @@
 #include "ForeignLinker.h"
 #include "ForeignTransitions.h"
 #include "Format.h"
+#include "FrameEstimate.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
 #include "Target.h"
@@ -37,7 +38,7 @@ template <typename Load>
 void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     initializeTargets();
     std::string error;
-    auto* machine = targetMachine(options, error);
+    auto* machine = targetMachine(options, false, error);
     if (!machine) return publish(result, error, true);
     llvm::LLVMContext context;
     auto module = load(context, *machine, error);
@@ -45,6 +46,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     llvm::SmallVector<char, 0> output;
     auto kind = static_cast<OutputKind>(options.outputKind);
     error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift);
+    if (options.optimizationLevel == 0 && needsSharedSlots(*module)) machine = targetMachine(options, true, error);
     if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
     if (!error.empty()) return publish(result, error, true);
     publish(result, {output.data(), output.size()}, false);

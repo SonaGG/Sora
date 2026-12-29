@@ -12,8 +12,8 @@ namespace sora {
 
 namespace {
 
-llvm::CodeGenOptLevel codegenLevel(uint32_t level, const llvm::Triple& triple) {
-    if (level == 0) return triple.isOSBinFormatELF() ? llvm::CodeGenOptLevel::Less : llvm::CodeGenOptLevel::None;
+llvm::CodeGenOptLevel codegenLevel(uint32_t level, bool sharesSlots) {
+    if (level == 0) return sharesSlots ? llvm::CodeGenOptLevel::Less : llvm::CodeGenOptLevel::None;
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
 }
 
@@ -21,10 +21,10 @@ llvm::Reloc::Model relocationModel(const llvm::Triple& triple) {
     return triple.isOSBinFormatELF() ? llvm::Reloc::Static : llvm::Reloc::PIC_;
 }
 
-std::string cacheKey(const SoraOptions& options) {
+std::string cacheKey(const SoraOptions& options, bool sharesSlots) {
     std::string key = options.triple;
     key.append("|").append(options.cpu).append("|").append(options.features);
-    return key.append("|").append(std::to_string(options.optimizationLevel));
+    return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|shared" : "");
 }
 
 template <typename Value>
@@ -55,9 +55,9 @@ void initializeTargets() {
     });
 }
 
-llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& error) {
+llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots, std::string& error) {
     thread_local std::unordered_map<std::string, std::unique_ptr<llvm::TargetMachine>> machines;
-    auto& machine = machines[cacheKey(options)];
+    auto& machine = machines[cacheKey(options, sharesSlots)];
     if (!machine) {
         llvm::Triple triple(options.triple);
         auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
@@ -69,7 +69,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, std::string& erro
         settings.TrapUnreachable = triple.isOSBinFormatELF();
         settings.NoTrapAfterNoreturn = true;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
-                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, triple)));
+                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, sharesSlots || triple.isOSBinFormatELF())));
     }
     return machine.get();
 }
