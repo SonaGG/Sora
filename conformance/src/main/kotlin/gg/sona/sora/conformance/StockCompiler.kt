@@ -1,5 +1,6 @@
 package gg.sona.sora.conformance
 
+import gg.sona.sora.codegen.Target
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.net.URLClassLoader
@@ -7,6 +8,7 @@ import java.nio.file.Path
 
 class StockCompiler(home: Path) {
     private val compilerClass by lazy {
+        if (Target.host == Target.LINUX_ARM64 || Target.host == Target.WINDOWS_ARM64) System.setProperty("os.arch", "amd64")
         System.setProperty("konan.home", home.toString())
         System.setProperty("kotlinc.test.allow.testonly.language.features", "true")
         val jar = home.resolve("konan/lib/kotlin-native-compiler-embeddable.jar")

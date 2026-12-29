@@ -3,10 +3,13 @@ package gg.sona.sora.gradle
 enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, val llvm: String) {
     WINDOWS_X64(RuntimePlatform.WINDOWS_X64, "windows-x86_64", "llvm-21-x86_64-windows-dev-150"),
     LINUX_X64(RuntimePlatform.LINUX_X64, "linux-x86_64", "llvm-21-x86_64-linux-dev-116"),
+    LINUX_ARM64(RuntimePlatform.LINUX_ARM64, "linux-x86_64", "llvm-21.1.8-aarch64-linux"),
     ;
 
     val isWindows: Boolean get() = name.startsWith("WINDOWS")
     val isLinux: Boolean get() = name.startsWith("LINUX")
+
+    val stockCompilerArguments: List<String> get() = if (name.endsWith("ARM64") && !name.startsWith("MACOS")) listOf("-Dos.arch=amd64") else emptyList()
 
     val kotlinNativeDirectory: String get() = "kotlin-native-prebuilt-$kotlinNative-$KOTLIN_VERSION"
 

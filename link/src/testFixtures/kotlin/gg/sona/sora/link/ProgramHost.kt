@@ -10,19 +10,22 @@ import kotlin.io.path.readText
 enum class ProgramHost(val target: Target) {
     WINDOWS(Target.WINDOWS_X64),
     LINUX(Target.LINUX_X64),
+    LINUX_ARM64(Target.LINUX_ARM64),
     ;
 
     val lineEnding: String = if (target.isWindows) "\r\n" else "\n"
 
-    val isAvailable: Boolean by lazy { target == Target.host || usesSubsystem && LinuxSubsystem.isAvailable }
+    val isAvailable: Boolean by lazy { target == Target.host || emulator != null || usesSubsystem && LinuxSubsystem.isAvailable }
 
     private val usesSubsystem: Boolean get() = target == Target.LINUX_X64 && Target.host == Target.WINDOWS_X64
+
+    private val emulator: List<String>? = System.getProperty("sora.emulator.${target.klibName}")?.split(' ')
 
     fun executable(directory: Path, name: String): Path = directory.resolve(if (target.isWindows) "$name.exe" else name)
 
     fun run(executable: Path, vararg arguments: String): ProgramResult {
         val log = Files.createTempFile("sora", ".txt")
-        val command = if (usesSubsystem) LinuxSubsystem.command(executable) else listOf(executable.toString())
+        val command = if (usesSubsystem) LinuxSubsystem.command(executable) else emulator.orEmpty() + executable.toString()
         val process = ProcessBuilder(command + arguments)
             .directory(executable.parent.toFile())
             .redirectErrorStream(true)

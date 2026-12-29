@@ -20,9 +20,13 @@ class SoraToolchain(private val providers: ProviderFactory) {
         .map { names -> names.split(',').map { RuntimePlatform.valueOf(it.trim().uppercase().replace('-', '_')) } }
         .orElse(host.defaultTargets)
 
+    val interopKlibs: Provider<String> = providers.gradleProperty("sora.interop.klibs")
+
     val linuxDistribution: Provider<String> = providers.gradleProperty("sora.wsl.distribution").orElse("Ubuntu")
 
-    fun properties(): List<String> = listOf(
+    private val emulators: Provider<Map<String, String>> = providers.gradlePropertiesPrefixedBy("sora.emulator.")
+
+    fun properties(): List<String> = emulators.get().map { (name, command) -> "-D$name=$command" } + listOf(
         "-Dsora.dependencies=${dependencies.get()}",
         "-Dsora.kotlin.home=${kotlinNative.get()}",
         "-Dsora.llvm.home=${llvm.get()}",

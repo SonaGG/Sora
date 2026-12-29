@@ -40,9 +40,11 @@ for (platform in toolchain.targets.get()) {
         outputDirectory.set(layout.buildDirectory.dir("interop/${platform.directory}"))
     }
 
+    val interopKlibs = toolchain.interopKlibs.orNull?.let { fileTree(layout.settingsDirectory.dir("$it/${platform.klibName}")) } ?: files(interop).asFileTree
+
     val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
         sources.from(fileTree("src/test/programs") { if (platform.isLinux) exclude("windows/**") })
-        libraries.from(interop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
+        libraries.from(interopKlibs.matching { include("*.klib") })
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
@@ -77,7 +79,7 @@ for (platform in toolchain.targets.get()) {
         testEdits.configure { into("${platform.klibName}/$edit") { from(library) } }
     }
 
-    testInterop.configure { into(platform.klibName) { from(interop) } }
+    testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
     testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms) } }
 }
 
