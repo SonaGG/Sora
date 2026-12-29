@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+task=publishAllPublicationsToSonaRepository
+if [ "$MODE" = macos ]; then task=:server:publishDistribution-macosPublicationToSonaRepository; fi
+
 skip() {
     echo "::notice title=Maven::Skipped publishing: $1"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "Skipped publishing to Maven: $1" >> "$GITHUB_STEP_SUMMARY"; fi
     exit 0
 }
 
-publish() { ./gradlew publishAllPublicationsToSonaRepository "-Psora.version=$1" "-Psora.hosts=$PWD/build/hosts" --no-configuration-cache "${@:2}"; }
+publish() { ./gradlew "$task" "-Psora.version=$1" "-Psora.hosts=$PWD/build/hosts" --no-configuration-cache "${@:2}"; }
 
 resolve() { ./gradlew -p ci/consumer run "-Psora.version=$1" "-Psora.repository=$2" --no-configuration-cache; }
 

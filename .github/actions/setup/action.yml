@@ -4,6 +4,9 @@ inputs:
   host:
     description: Machine that runs the build, such as linux-x64
     required: true
+  second-host:
+    description: Another machine whose toolchain the build needs
+    default: ""
   saves-gradle:
     description: Whether to save the Gradle caches for later runs
     default: "false"
@@ -21,12 +24,12 @@ runs:
         path: |
           ~/.konan/kotlin-native-prebuilt-*
           ~/.konan/dependencies
-        key: toolchain-${{ inputs.host }}-${{ hashFiles('ci/toolchain.py', 'ci/toolchain.sha256') }}
+        key: toolchain-${{ inputs.host }}${{ inputs.second-host }}-${{ hashFiles('ci/toolchain.py', 'ci/toolchain.sha256') }}
     - if: steps.toolchain.outputs.cache-hit != 'true'
       shell: bash
       run: |
         python="$(command -v python3 || command -v python)"
-        "$python" ci/toolchain.py ${{ inputs.host }} ~/.konan
+        "$python" ci/toolchain.py ~/.konan ${{ inputs.host }} ${{ inputs.second-host }}
     - if: steps.toolchain.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

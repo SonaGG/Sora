@@ -175,16 +175,20 @@ def install(url, target, decide, host):
     print(f"Installed {target.name}", flush=True)
 
 
-def main(host, konan):
-    konan = pathlib.Path(konan).expanduser()
+def install_host(host, konan):
     dependencies = konan / "dependencies"
     name, url = LLVM[host]
     install(url, dependencies / name, keep_llvm, host)
     platform, extension = KOTLIN[host]
     install(f"{MAVEN}-{platform}.{extension}", konan / f"kotlin-native-prebuilt-{platform}-2.4.21", keep_kotlin, host)
-    for name in (LINUX_X64, LINUX_ARM64, MINGW):
+    for name in () if host.startswith("macos") else (LINUX_X64, LINUX_ARM64, MINGW):
         install(f"{JETBRAINS}/{name}.tar.gz", dependencies / name, keep_all, host)
         mark_extracted(dependencies, name)
+
+
+def main(konan, *hosts):
+    for host in hosts:
+        install_host(host, pathlib.Path(konan).expanduser())
 
 
 if __name__ == "__main__":
