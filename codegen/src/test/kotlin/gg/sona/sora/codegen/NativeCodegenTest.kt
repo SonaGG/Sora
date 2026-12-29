@@ -84,7 +84,8 @@ class NativeCodegenTest {
             assertContains(ir, "@__mingw_vfprintf")
             assertFalse(Regex("declare .*knifunptr").containsMatchIn(ir), ir)
         }
-        assertFailsWith<CodegenException> { codegen.compile(SampleModules.foreignCalls(), IR) }
+        val direct = codegen.compile(SampleModules.foreignCalls(), IR).decodeToString()
+        assertContains(direct, Regex("declare .*knifunptr"))
     }
 
     private fun assembly(module: MirModule, target: Target): String =
