@@ -5,12 +5,12 @@ internal class FieldTable {
     private val declaring = HashMap<Int, ClassShape>()
     private val tracked = HashSet<Int>()
     private val hidden = HashSet<Int>()
-    private val mutableContents = ArrayList<StaticContent>()
+    private val filled = LinkedHashMap<Int, List<StaticContent>>()
 
     private val distinctTypes = HashSet<Int>()
     private val distinct = HashSet<Int>()
 
-    val contents: List<StaticContent> get() = mutableContents
+    val contents: Map<Int, List<StaticContent>> get() = filled
 
     var count = ELEMENTS
         private set
@@ -42,10 +42,8 @@ internal class FieldTable {
 
     fun isTracked(number: Int): Boolean = number in tracked && number !in hidden
 
-    fun store(shape: ClassShape, values: Map<FieldSlot, StaticValue>) {
-        for (slot in shape.all) {
-            if (slot.representation.isReference) mutableContents.add(StaticContent(slot, values[slot]?.takeUnless { it.isNull }?.bits?.toInt()))
-        }
+    fun store(global: Int, shape: ClassShape, targets: Map<Int, Int>) {
+        filled[global] = shape.all.filter { it.representation.isReference }.map { StaticContent(it, targets[it.offset]) }
     }
 
     companion object {

@@ -6,7 +6,7 @@ import gg.sona.sora.mir.MirOp
 internal class FieldStores(private val module: MirModule, fields: FieldTable) {
     private val stores = HashMap<Int, ArrayList<FieldStore>>()
     private val unclear = HashSet<Int>()
-    private val initial = fields.contents.groupBy({ it.slot.number }, { it.target })
+    private val initial = fields.contents.values.flatten().groupBy({ it.slot.number }, { it.target })
 
     init {
         module.functions.forEachIndexed { index, function ->

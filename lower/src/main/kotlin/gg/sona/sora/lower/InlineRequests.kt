@@ -12,6 +12,7 @@ internal class InlineRequests(private val module: MirModule, private val isOptim
 
     fun flags(declaration: Declaration): Int {
         if (Annotations.has(declaration, NEVER)) return FunctionFlag.NO_INLINE.mask
+        if (isOptimized && ProgressionLowering.flags(declaration) != 0) return ProgressionLowering.flags(declaration)
         if (!isOptimized || !Annotations.has(declaration, FORCE)) return 0
         if (!declaration.isSuspend) return FunctionFlag.ALWAYS_INLINE.mask
         found.add("${declaration.name} is not inlined because it suspends")

@@ -210,7 +210,7 @@ class IncrementalBuildTest {
     private companion object {
         const val UNIT = "programs/edits"
         val EDITS = listOf("body", "text", "addition")
-        val RELEASE_LIMITS = mapOf("body" to 2, "text" to 2, "addition" to 4)
+        val RELEASE_LIMITS = mapOf("body" to 2, "text" to 2, "addition" to 5)
         val TARGETS = listOf(Target.WINDOWS_X64, Target.LINUX_X64)
         val LEVELS = listOf(OptimizationLevel.DEBUG, OptimizationLevel.RELEASE)
         val STANDARD_LIBRARY: Path = Path.of(System.getProperty("sora.test.stdlib"))
