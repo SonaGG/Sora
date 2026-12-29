@@ -69,6 +69,16 @@ void forgetReturnedArguments(llvm::Module& module) {
     }
 }
 
+void separateSafepoints(llvm::Module& module) {
+    unsigned next = 0;
+    for (auto& function : module) {
+        for (auto& instruction : llvm::instructions(function)) {
+            auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+            if (call && call->hasFnAttr(llvm::Attribute::NoMerge)) call->addFnAttr(llvm::Attribute::get(module.getContext(), "statepoint-id", std::to_string(++next)));
+        }
+    }
+}
+
 std::string verify(llvm::Module& module) {
     std::string message;
     llvm::raw_string_ostream stream(message);
@@ -109,6 +119,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     if (auto message = verifySafepoints(module); !message.empty()) return message;
 
     forgetReturnedArguments(module);
+    separateSafepoints(module);
     llvm::ModulePassManager lowering;
     lowering.addPass(llvm::RewriteStatepointsForGC());
     lowering.addPass(ConversionLoweringPass(compressedShift));
