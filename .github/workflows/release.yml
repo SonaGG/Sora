@@ -45,7 +45,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tested="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[].name' | jq -Rnc '[inputs]')"
-          echo "hosts=$(jq -c --argjson tested "$tested" 'map(select("host-" + .host | IN($tested[])))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+          echo "hosts=$(jq -c --argjson tested "$tested" 'map(select("host-" + .name | IN($tested[])))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
