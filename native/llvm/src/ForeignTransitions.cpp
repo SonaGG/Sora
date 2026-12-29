@@ -27,8 +27,9 @@ void ForeignTransitions::place() {
 }
 
 bool ForeignTransitions::isForeign(const llvm::CallBase& call) const {
+    if (call.hasFnAttr(kForeignName)) return true;
     auto* callee = call.getCalledFunction();
-    if (!callee) return call.hasFnAttr(kForeignName);
+    if (!callee) return false;
     return !callee->isIntrinsic() && !callee->hasFnAttribute(kOwnName);
 }
 

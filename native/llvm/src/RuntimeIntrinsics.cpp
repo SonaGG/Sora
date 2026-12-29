@@ -1,6 +1,8 @@
 #include "RuntimeIntrinsics.h"
 
+#include "Format.h"
 #include "llvm/IR/IRBuilder.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/Transforms/Utils/Local.h"
 
@@ -60,7 +62,16 @@ llvm::Value* elementOf(llvm::IRBuilder<>& builder, llvm::CallInst& call) {
     return builder.CreateExtractElement(elements, call.getArgOperand(1));
 }
 
+llvm::Value* keep(llvm::IRBuilder<>& builder, llvm::CallInst& call) {
+    auto* type = llvm::FunctionType::get(builder.getVoidTy(), {call.getArgOperand(0)->getType()}, false);
+    auto* result = builder.CreateCall(llvm::InlineAsm::get(type, "", "r", true), call.getArgOperand(0));
+    result->addFnAttr(llvm::Attribute::get(builder.getContext(), kLeafName));
+    result->setDoesNotThrow();
+    return result;
+}
+
 constexpr std::pair<const char*, Expansion> kExpansions[] = {
+    {"sora.keep", keep},
     {"Kotlin_Interop_Vector4f_of", vectorOf},
     {"Kotlin_Interop_Vector4i32_of", vectorOf},
     {"sora.element.I8", elementOf},

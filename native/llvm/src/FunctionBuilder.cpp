@@ -185,7 +185,9 @@ llvm::Value* FunctionBuilder::emitCall(uint32_t index) {
     } else {
         llvm::SmallVector<llvm::Type*, 8> types;
         for (auto* argument : arguments) types.push_back(argument->getType());
-        callee = {llvm::FunctionType::get(typeOf(index), types, false), first(index)};
+        uint32_t fixed = record_.detail(index) >> kFixedCountShift;
+        if (fixed) types.truncate(fixed - 1);
+        callee = {llvm::FunctionType::get(typeOf(index), types, fixed != 0), first(index)};
     }
     bool returns = op == Op::Call || op == Op::CallIndirect;
     auto* call = returns ? builder_.CreateCall(callee, arguments) : emitInvoke(index, callee, arguments);

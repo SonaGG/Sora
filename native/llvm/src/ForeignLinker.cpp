@@ -12,8 +12,22 @@ namespace sora {
 namespace {
 
 constexpr char kPrefix[] = "foreign:";
+constexpr char kProtocolPrefix[] = "kniprot_";
 
 llvm::StringRef symbolOf(const llvm::Function& placeholder) { return placeholder.getName().split('#').first; }
+
+llvm::Function* findTarget(llvm::Module& library, llvm::StringRef symbol) {
+    auto* pointer = library.getNamedGlobal(symbol);
+    if (!pointer) pointer = library.getNamedGlobal(("\1" + symbol).str());
+    if (!pointer) return symbol.starts_with(kProtocolPrefix) ? library.getFunction(symbol) : nullptr;
+    return pointer->hasInitializer() ? llvm::dyn_cast<llvm::Function>(pointer->getInitializer()->stripPointerCasts()) : nullptr;
+}
+
+void forgetUsed(llvm::Module& library) {
+    for (auto* name : {"llvm.used", "llvm.compiler.used"}) {
+        if (auto* list = library.getNamedGlobal(name)) list->eraseFromParent();
+    }
+}
 
 bool callsVariadic(llvm::Function& function) {
     return llvm::any_of(llvm::instructions(function), [](llvm::Instruction& instruction) {
@@ -87,12 +101,11 @@ std::string ForeignLinker::linkLibrary(const SoraBitcode& library) {
     auto& source = **parsed;
     source.setTargetTriple(module_.getTargetTriple());
     source.setDataLayout(module_.getDataLayout());
+    if (module_.getTargetTriple().isOSBinFormatMachO()) forgetUsed(source);
     std::vector<std::pair<Binding*, std::string>> found;
     for (auto& binding : bindings_) {
         auto symbol = symbolOf(*binding.placeholder);
-        auto* pointer = source.getNamedGlobal(symbol);
-        if (!pointer || !pointer->hasInitializer()) continue;
-        auto* target = llvm::dyn_cast<llvm::Function>(pointer->getInitializer()->stripPointerCasts());
+        auto* target = findTarget(source, symbol);
         if (!target) continue;
         if (!target->isDeclaration() && !target->getName().starts_with(kPrefix)) {
             target->setName(kPrefix + symbol);

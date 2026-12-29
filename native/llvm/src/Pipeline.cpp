@@ -11,6 +11,7 @@
 #include "InlineCredits.h"
 #include "JumpSplitting.h"
 #include "LengthHoisting.h"
+#include "ObjectiveReferences.h"
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
 #include "RecursionInlining.h"
@@ -132,6 +133,7 @@ std::string verify(llvm::Module& module) {
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
+    expandObjectiveReferences(module);
     if (level == 0) {
         expandAllocations(module);
     } else {

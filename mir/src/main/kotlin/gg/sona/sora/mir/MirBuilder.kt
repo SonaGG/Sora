@@ -77,7 +77,10 @@ class MirBuilder(private val function: MirFunction) {
         function.append(MirOp.CALL_INDIRECT, returnType, 0, target, addAll(arguments), arguments.size)
 
     fun callForeign(target: Int, returnType: MirType, vararg arguments: Int): Int =
-        function.append(MirOp.CALL_INDIRECT, returnType, 1, target, addAll(arguments), arguments.size)
+        function.append(MirOp.CALL_INDIRECT, returnType, FOREIGN_CALL, target, addAll(arguments), arguments.size)
+
+    fun callVariadic(target: Int, fixedCount: Int, returnType: MirType, vararg arguments: Int): Int =
+        function.append(MirOp.CALL_INDIRECT, returnType, FOREIGN_CALL or (fixedCount + 1 shl 1), target, addAll(arguments), arguments.size)
 
     fun invoke(callee: Int, returnType: MirType, vararg arguments: Int): Int =
         function.append(MirOp.INVOKE, returnType, 0, callee, addWithTargets(arguments), arguments.size)
@@ -157,5 +160,9 @@ class MirBuilder(private val function: MirFunction) {
         val start = function.extra.size
         for (value in values) function.extra.add(value)
         return start
+    }
+
+    private companion object {
+        const val FOREIGN_CALL = 1
     }
 }
