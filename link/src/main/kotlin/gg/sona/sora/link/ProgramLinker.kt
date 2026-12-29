@@ -64,6 +64,9 @@ abstract class ProgramLinker internal constructor(
     companion object {
         private const val RUNTIME = "libsora.a"
 
+        fun writingObjects(target: Target, codegen: NativeCodegen, runtimeDirectory: Path): ProgramLinker =
+            ObjectWriter(codegen, runtimeDirectory, target)
+
         fun of(target: Target, codegen: NativeCodegen, runtimeDirectory: Path, dependencies: Path): ProgramLinker = when (target) {
             Target.WINDOWS_X64 -> WindowsLinker(codegen, runtimeDirectory, dependencies)
             Target.LINUX_X64, Target.LINUX_ARM64 -> LinuxLinker(codegen, runtimeDirectory, dependencies, target)

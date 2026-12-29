@@ -43,6 +43,9 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
     @get:Input
     abstract val compilerFlags: ListProperty<String>
 
+    @get:Input
+    abstract val keepsSymbols: Property<Boolean>
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -86,6 +89,7 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
         "-B", intermediate,
         "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=Release",
+        "-DSORA_SYMBOLS=${if (keepsSymbols.get()) "ON" else "OFF"}",
         "-DSORA_LLVM_HOME=${llvmHome.get()}",
         "-DSORA_OUTPUT=${outputDirectory.get().asFile.invariantSeparatorsPath}",
     )

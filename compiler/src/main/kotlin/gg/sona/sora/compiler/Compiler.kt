@@ -88,11 +88,14 @@ class Compiler(
             cache: ObjectCache? = null,
             smallestSplit: Long = UnitPlan.SMALLEST_SPLIT,
             largestUnit: Int = UnitPlan.LARGEST_UNIT,
+            writesObjects: Boolean = false,
         ): Compiler {
             val codegen = NativeCodegen(directory("sora.native.dir"))
             val runtime = directory("sora.runtime.dir")
             val dependencies = directory("sora.dependencies")
-            val linkers = { target: Target -> ProgramLinker.of(target, codegen, runtime, dependencies) }
+            val linkers = { target: Target ->
+                if (writesObjects) ProgramLinker.writingObjects(target, codegen, runtime) else ProgramLinker.of(target, codegen, runtime, dependencies)
+            }
             return Compiler(codegen, linkers, cache = cache, smallestSplit = smallestSplit, largestUnit = largestUnit)
         }
 

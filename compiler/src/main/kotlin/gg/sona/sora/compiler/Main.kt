@@ -12,7 +12,7 @@ object Main {
         if ("--version" in arguments) return println("Sora ${SoraVersion.name}")
         val (flags, values) = arguments.partition { it.startsWith("-") }
         if (values.size < 3) {
-            System.err.println("Usage: sora --version | sora [-g] [-debug] [-stress] [-no-field-facts] [-shared] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
+            System.err.println("Usage: sora --version | sora [-g] [-debug] [-stress] [-no-field-facts] [-shared] [-objects] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)
@@ -21,8 +21,9 @@ object Main {
         val level = if ("-debug" in flags) OptimizationLevel.DEBUG else OptimizationLevel.RELEASE
         val vectors = vectorLevel(flags, VECTORS) ?: VectorLevel.AVX2
         val limit = vectorLevel(flags, PROCESSOR_LIMIT)
-        val cache = ObjectCache()
-        val compiler = Compiler.fromSystemProperties(cache)
+        val writesObjects = "-objects" in flags
+        val cache = if (writesObjects) null else ObjectCache()
+        val compiler = Compiler.fromSystemProperties(cache, writesObjects = writesObjects)
         val report = compiler.compile(
             klibs, values[1], Path.of(values[0]), target, level,
             collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
@@ -30,7 +31,7 @@ object Main {
             exporting = if ("-shared" in flags) setOf(klibs.first()) else emptySet(),
         )
         report.warnings.forEach { System.err.println("warning: $it") }
-        cache.finish()
+        cache?.finish()
     }
 
     private fun vectorLevel(flags: List<String>, option: String): VectorLevel? =

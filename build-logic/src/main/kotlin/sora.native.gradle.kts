@@ -15,6 +15,7 @@ tasks.withType<NativeBuildTask>().configureEach {
     })
     sourceDirectory.set(layout.projectDirectory)
     compilerHome.set(toolchain.llvm)
+    keepsSymbols.set(providers.gradleProperty("sora.symbols").map(String::toBoolean).orElse(false))
     visualStudioHome.set(providers.gradleProperty("sora.vs.home"))
     if (!toolchain.host.isWindows) compilerFlags.set(toolchain.compilerFlags(toolchain.host.runtime))
 }

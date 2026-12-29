@@ -61,6 +61,32 @@ jobs:
           path: compiler/build/test-interop
           if-no-files-found: error
 
+  macos:
+    name: Compile for ${{ matrix.target }} on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos_arm64, macos_x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: linux-x64
+      - run: ./gradlew :native:llvm:assemble :native:runtime:assemble :compiler:classes -Psora.symbols=true
+      - run: ci/mac-objects.sh "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: objects-${{ matrix.target }}
+          path: build/mac-objects
+          retention-days: 3
+
   test:
     name: Test
     needs: [rules, interop]
