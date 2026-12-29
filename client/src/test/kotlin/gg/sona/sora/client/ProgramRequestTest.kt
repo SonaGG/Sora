@@ -25,6 +25,20 @@ class ProgramRequestTest {
     }
 
     @Test
+    fun acceptsTuningOfTheStockBackend() {
+        val tuning = "-Xoverride-konan-properties=llvmInlineThreshold=600;llvmInlineThreshold.mingw_x64=600;targetCpu.mingw_x64=x86-64-v3"
+        assertNotNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", tuning)))
+        assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "$tuning;linker.mingw_x64=other")))
+    }
+
+    @Test
+    fun namesTheOptionThatNeedsTheStockCompiler() {
+        assertEquals("-include-binary", ProgramRequest.obstacle(program + listOf("-Xinclude=main.klib", "-include-binary", "native.a")))
+        assertNull(ProgramRequest.obstacle(program + "-Xinclude=main.klib"))
+        assertNull(ProgramRequest.obstacle(listOf("-target", "mingw_x64", "-produce", "library", "-include-binary", "native.a", "main.kt")))
+    }
+
+    @Test
     fun splitsSourceCompilationIntoLibraryAndProgram() {
         val request = assertNotNull(ProgramRequest.of(program + listOf("main.kt", "-library", "a.klib", "-opt", "-entry", "main")))
         val library = File("temporary.klib")

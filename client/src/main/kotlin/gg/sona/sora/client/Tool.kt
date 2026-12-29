@@ -7,7 +7,10 @@ class Tool(private val installation: Installation, private val stock: StockCompi
         val isCompiler = arguments.firstOrNull() == COMPILER
         val expanded = if (isCompiler) ArgumentFiles.expand(arguments.drop(1)) else emptyList()
         val request = if (isCompiler && !isDisabled()) ProgramRequest.of(expanded) else null
-        if (request == null) return stock.run(arguments)
+        if (request == null) {
+            if (isCompiler && !isDisabled()) ProgramRequest.obstacle(expanded)?.let(::reportStock)
+            return stock.run(arguments)
+        }
         if (request.sources.isEmpty()) return compile(expanded, arguments)
         val library = File.createTempFile("sora", ".klib")
         try {
@@ -25,6 +28,9 @@ class Tool(private val installation: Installation, private val stock: StockCompi
             else -> throw ProgramCompilationException("Sora could not compile the program (exit code $code)")
         }
     }
+
+    private fun reportStock(argument: String) =
+        System.err.println("warning: Sora does not support $argument yet and uses the stock compiler instead")
 
     private fun isDisabled(): Boolean = System.getProperty("sora.enabled") == "false" || System.getenv("SORA_ENABLED") == "false"
 

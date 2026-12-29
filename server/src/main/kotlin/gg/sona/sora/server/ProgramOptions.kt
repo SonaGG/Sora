@@ -19,7 +19,7 @@ class ProgramOptions(
 ) {
     companion object {
         private const val INCLUDE = "-Xinclude="
-        private const val BINARY = "-Xbinary="
+        private val IGNORED = listOf("-Xbinary=", "-Xoverride-konan-properties=")
         private const val TARGET = "-target"
         private val LIBRARIES = setOf("-library", "-l")
         private val OUTPUTS = setOf("-output", "-o")
@@ -75,7 +75,7 @@ class ProgramOptions(
                 usesPlatform = flags.none(WITHOUT_PLATFORM::contains),
                 checksAssertions = flags.any(ASSERTIONS::contains),
                 debuggable = "-g" in flags,
-                ignored = flags.filter { it.startsWith(BINARY) },
+                ignored = flags.filter { flag -> IGNORED.any(flag::startsWith) },
             )
         }
     }
