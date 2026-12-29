@@ -115,8 +115,10 @@ class IncrementalBuildTest {
 
     @Test
     fun unchangedBuildsKeepTheExecutable() {
-        val compiler = Compiler.fromSystemProperties(ObjectCache(store))
+        val cache = ObjectCache(store)
+        val compiler = Compiler.fromSystemProperties(cache)
         val output = build(compiler, "original").first
+        cache.finish()
         val written = FileTime.fromMillis(1_000_000_000_000)
         output.setLastModifiedTime(written)
         build(compiler, "original")
