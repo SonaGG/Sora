@@ -19,11 +19,16 @@ public:
     }
 
     void append(String* string) {
-        size_t length = string->length();
+        append([string] { return string; });
+    }
+
+    template <typename Text>
+    auto append(Text text) -> decltype(text()->length(), void()) {
+        size_t length = text()->length();
         for (size_t index = 0; index < length; ++index) {
-            uint32_t unit = string->at(index);
-            if (isHighSurrogate(unit) && index + 1 < length && isLowSurrogate(string->at(index + 1))) {
-                unit = 0x10000 + ((unit - 0xD800) << 10) + (string->at(++index) - 0xDC00u);
+            uint32_t unit = text()->at(index);
+            if (isHighSurrogate(unit) && index + 1 < length && isLowSurrogate(text()->at(index + 1))) {
+                unit = 0x10000 + ((unit - 0xD800) << 10) + (text()->at(++index) - 0xDC00u);
             } else if (isHighSurrogate(unit) || isLowSurrogate(unit)) {
                 unit = 0xFFFD;
             }
