@@ -48,6 +48,25 @@ enum class RuntimePlatform(
         libraries = listOf("--as-needed", "-lpthread", "-lc", "-lm"),
         isLinux = true,
     ),
+    LINUX_ARM64(
+        directory = "linux-arm64",
+        klibName = "linux_arm64",
+        triple = "aarch64-unknown-linux-gnu",
+        sysroot = "aarch64-unknown-linux-gnu-gcc-8.3.0-glibc-2.25-kernel-4.9-2/aarch64-unknown-linux-gnu/sysroot",
+        toolchain = "aarch64-unknown-linux-gnu-gcc-8.3.0-glibc-2.25-kernel-4.9-2",
+        sources = listOf("posix", "posix/arm64", "linux", "linux/arm64"),
+        flags = listOf(
+            "-fno-pic", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
+            "-D_GNU_SOURCE",
+        ),
+        linkerArguments = listOf(
+            "-m", "aarch64linux", "--entry=sora_entry", "--dynamic-linker=/lib/ld-linux-aarch64.so.1", "--eh-frame-hdr", "--gc-sections",
+            "-z", "nostart-stop-gc", "--icf=safe",
+        ),
+        libraryDirectories = listOf("lib64", "usr/lib"),
+        libraries = listOf("--as-needed", "-lpthread", "-lc", "-lm"),
+        isLinux = true,
+    ),
     ;
 
     val taskSuffix: String = name.split('_').joinToString("") { it.lowercase().replaceFirstChar(Char::uppercase) }

@@ -10,10 +10,10 @@ using sora::store;
 using Narrow = sora::VectorMove<16>;
 using Wide = sora::VectorMove<32>;
 
+#ifdef __x86_64__
 constexpr size_t kWideMinimum = 256;
 constexpr size_t kStringInstructionSize = 2048;
 
-#ifdef __x86_64__
 [[gnu::always_inline]] inline void copyLarge(void* target, const void* source, size_t size) {
     __asm__ volatile("rep movsb" : "+D"(target), "+S"(source), "+c"(size) : : "memory");
 }

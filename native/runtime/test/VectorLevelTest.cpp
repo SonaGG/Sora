@@ -1,3 +1,5 @@
+#ifdef __x86_64__
+
 #include "../src/VectorLevel.h"
 
 #include "TestSupport.h"
@@ -37,3 +39,5 @@ void testVectorLevels() {
 }
 
 }
+
+#endif

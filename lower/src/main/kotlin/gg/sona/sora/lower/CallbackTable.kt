@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirType
+import gg.sona.sora.mir.ParameterCopy
 
 internal class CallbackTable(private val program: ProgramLowering) {
     private val callbacks = HashMap<Declaration, Int>()
@@ -11,11 +12,20 @@ internal class CallbackTable(private val program: ProgramLowering) {
         val types = program.foreignTypes.of(target)
         val name = "callback:${callbacks.size}:${target.name}"
         val passing = program.abi.convention.passing(types.parameters, types.result)
-        val function = MirFunction(name, returned(passing, types.result), passing.parameterTypes(), FLAGS, passing.copies(types.parameters))
+        val function = MirFunction(name, returned(passing, types.result), passing.parameterTypes(), FLAGS, copies(passing, types))
         program.lowered(function, target.scope) { thunks.callback(target, program.signature(target), types, passing) }
     }
 
+    private fun marksTarget(passing: ForeignPassing): Boolean = passing.hasTarget && program.abi.convention.marksTarget
+
+    private fun copies(passing: ForeignPassing, types: ForeignSignature): List<ParameterCopy> {
+        val copies = passing.copies(types.parameters)
+        if (!marksTarget(passing)) return copies
+        return copies + ParameterCopy(0, Math.toIntExact(checkNotNull(types.result.layout).size), ParameterCopy.RESULT_TARGET)
+    }
+
     private fun returned(passing: ForeignPassing, result: ForeignType): MirType {
+        if (marksTarget(passing)) return MirType.VOID
         val type = passing.result.returned
         val isNarrow = result.layout == null && (type == MirType.I8 || type == MirType.I16)
         return if (isNarrow && program.abi.convention.extendsIntegers) MirType.I32 else type

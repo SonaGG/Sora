@@ -19,6 +19,17 @@ Frame::Frame(CapturedRegisters& captured) : Frame(captured.returnAddress, captur
     }
 }
 
+Frame Frame::anchored(uintptr_t instructionPointer, uintptr_t anchor) {
+#ifdef __aarch64__
+    auto* registers = reinterpret_cast<uintptr_t*>(anchor);
+    Frame frame(instructionPointer, registers[1]);
+    frame.saved_[registerIndex(kFramePointer)] = registers;
+    return frame;
+#else
+    return Frame(instructionPointer, anchor);
+#endif
+}
+
 void Frame::locate() {
     auto address = callAddress();
     const UnwindSection* section = &program_;
@@ -60,7 +71,7 @@ bool Frame::step() {
         }
     }
     __builtin_memcpy(saved_, saved, sizeof(saved_));
-    instructionPointer_ = *saved_[returnIndex];
+    instructionPointer_ = withoutSignature(*saved_[returnIndex]);
     stackPointer_ = frame;
     return instructionPointer_ != 0;
 }

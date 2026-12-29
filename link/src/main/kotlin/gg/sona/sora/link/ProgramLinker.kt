@@ -57,7 +57,7 @@ abstract class ProgramLinker internal constructor(
 
         fun of(target: Target, codegen: NativeCodegen, runtimeDirectory: Path, dependencies: Path): ProgramLinker = when (target) {
             Target.WINDOWS_X64 -> WindowsLinker(codegen, runtimeDirectory, dependencies)
-            Target.LINUX_X64 -> LinuxLinker(codegen, runtimeDirectory, dependencies)
+            Target.LINUX_X64, Target.LINUX_ARM64 -> LinuxLinker(codegen, runtimeDirectory, dependencies, target)
             else -> throw IllegalArgumentException("Sora can not link programs for $target yet")
         }
     }

@@ -38,7 +38,9 @@ void runAll() {
     testForeignStack();
     testReferenceTable();
     testThreads();
+#ifdef __x86_64__
     testVectorLevels();
+#endif
 }
 
 }

@@ -9,7 +9,8 @@ namespace sora {
 class Frame {
 public:
     explicit Frame(CapturedRegisters& captured);
-    Frame(uintptr_t instructionPointer, uintptr_t stackPointer);
+
+    static Frame anchored(uintptr_t instructionPointer, uintptr_t anchor);
 
     template <typename Visit>
     static void capture(Visit visit) {
@@ -35,6 +36,8 @@ public:
     [[noreturn]] void resume(uintptr_t landingPad);
 
 private:
+    Frame(uintptr_t instructionPointer, uintptr_t stackPointer);
+
     uintptr_t callAddress() const { return instructionPointer_ - 1; }
     uintptr_t valueOf(uint64_t number) const;
 

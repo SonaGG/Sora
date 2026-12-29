@@ -70,6 +70,8 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         settings.NoTrapAfterNoreturn = true;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
                                                   llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, sharesSlots || triple.isOSBinFormatELF())));
+        machine->setGlobalISel(false);
+        if (triple.isAArch64() && options.optimizationLevel == 0) machine->setFastISel(true);
     }
     return machine.get();
 }

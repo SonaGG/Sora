@@ -52,7 +52,7 @@ void walkStack(const StackMapTable& table, const Thread& thread, RootVisitor vis
         Frame frame = *thread.frame;
         walk(frame);
     } else if (thread.anchorStack) {
-        Frame frame(thread.anchorAddress, thread.anchorStack);
+        Frame frame = Frame::anchored(thread.anchorAddress, thread.anchorStack);
         walk(frame);
     }
 }
