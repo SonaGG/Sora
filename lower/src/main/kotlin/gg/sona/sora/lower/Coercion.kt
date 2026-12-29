@@ -35,7 +35,8 @@ internal class Coercion(context: LoweringContext) {
     private fun box(value: Int, representation: Representation): Int {
         if (representation == Representation.BOOLEAN) {
             val offset = builder.binary(MirOp.MUL, builder.convert(MirOp.ZEXT, value, MirType.I64), builder.const(MirType.I64, BoxTable.BOX_SIZE.toLong()))
-            return builder.toReference(builder.binary(MirOp.ADD, builder.addressBits(builder.globalAddress(program.boxes.booleans)), offset))
+            val address = builder.binary(MirOp.ADD, builder.addressBits(builder.globalAddress(program.boxes.booleans)), offset)
+            return builder.toReference(address, program.classes.box(representation).typeInfo)
         }
         program.boxes.function(representation)?.let { return builder.call(it, MirType.REF, value) }
         val type = program.classes.box(representation)
