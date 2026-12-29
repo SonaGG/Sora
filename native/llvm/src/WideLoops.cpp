@@ -19,7 +19,7 @@ namespace sora {
 namespace {
 
 constexpr char kLevelName[] = "sora_vector_level";
-constexpr uint64_t kFewestTrips = 32;
+constexpr uint64_t kFewestTrips = 96;
 constexpr unsigned kTripCountBudget = 4;
 
 struct Version {
@@ -119,7 +119,9 @@ private:
         preheader->getTerminator()->eraseFromParent();
         llvm::IRBuilder<> builder(preheader);
         auto* type = builder.getInt32Ty();
-        auto* level = builder.CreateLoad(type, function_.getParent()->getOrInsertGlobal(kLevelName, type));
+        auto* variable = llvm::cast<llvm::GlobalVariable>(function_.getParent()->getOrInsertGlobal(kLevelName, type));
+        variable->setDSOLocal(true);
+        auto* level = builder.CreateLoad(type, variable);
         auto supports = [&](llvm::IRBuilder<>& position, unsigned required) { return position.CreateICmpUGE(level, position.getInt32(required)); };
         llvm::BasicBlock* target = nullptr;
         for (auto [required, version] : wide.versions) {
@@ -150,7 +152,7 @@ llvm::PreservedAnalyses WideLoopsPass::run(llvm::Module& module, llvm::ModuleAna
     auto& functions = analyses.getResult<llvm::FunctionAnalysisManagerModuleProxy>(module).getManager();
     std::vector<llvm::Function*> managed;
     for (auto& function : module) {
-        if (function.hasGC() && !function.isDeclaration() && !function.hasFnAttribute(llvm::Attribute::Cold)) managed.push_back(&function);
+        if (function.hasGC() && !function.isDeclaration()) managed.push_back(&function);
     }
     for (auto* function : managed) {
         if (WideLoops(*function, functions, largestLevel_).run()) functions.invalidate(*function, llvm::PreservedAnalyses::none());
