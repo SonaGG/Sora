@@ -39,6 +39,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
         ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
+        private val SUPPORTED = setOf("program", "dynamic")
         private val SHARED = setOf("dynamic", "static")
         private val HOST = HostTarget.name
         private val TARGETS = setOf("mingw_x64", "linux_x64")
@@ -74,7 +75,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             return if (isSupported(kind, target) && hasProgram) ProgramRequest(arguments, sources) else null
         }
 
-        private fun isSupported(kind: String, target: String): Boolean = kind == "program" && target in TARGETS || kind == "dynamic" && target == "mingw_x64"
+        private fun isSupported(kind: String, target: String): Boolean = kind in SUPPORTED && target in TARGETS
 
         private fun needsStockLinking(argument: String): Boolean =
             argument in LINKED || LINKED_PREFIXES.any(argument::startsWith) || argument.startsWith(OVERRIDES) && !isTuning(argument)

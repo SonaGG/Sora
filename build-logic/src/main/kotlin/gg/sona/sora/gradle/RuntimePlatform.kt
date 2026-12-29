@@ -38,7 +38,7 @@ enum class RuntimePlatform(
         toolchain = "x86_64-unknown-linux-gnu-gcc-8.3.0-glibc-2.19-kernel-4.9-2",
         sources = listOf("posix", "posix/x64", "linux", "linux/x64"),
         flags = listOf(
-            "-fno-pic", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
+            "-fPIC", "-ftls-model=initial-exec", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
             "-D_GNU_SOURCE",
         ),
         linkerArguments = listOf(
@@ -56,7 +56,7 @@ enum class RuntimePlatform(
         toolchain = "aarch64-unknown-linux-gnu-gcc-8.3.0-glibc-2.25-kernel-4.9-2",
         sources = listOf("posix", "posix/arm64", "linux", "linux/arm64"),
         flags = listOf(
-            "-fno-pic", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
+            "-fPIC", "-ftls-model=initial-exec", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
             "-D_GNU_SOURCE",
         ),
         linkerArguments = listOf(

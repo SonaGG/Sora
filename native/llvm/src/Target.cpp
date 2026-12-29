@@ -17,14 +17,14 @@ llvm::CodeGenOptLevel codegenLevel(uint32_t level, bool sharesSlots) {
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
 }
 
-llvm::Reloc::Model relocationModel(const llvm::Triple& triple) {
-    return triple.isOSBinFormatELF() ? llvm::Reloc::Static : llvm::Reloc::PIC_;
+llvm::Reloc::Model relocationModel(const llvm::Triple& triple, bool shared) {
+    return triple.isOSBinFormatELF() && !shared ? llvm::Reloc::Static : llvm::Reloc::PIC_;
 }
 
 std::string cacheKey(const SoraOptions& options, bool sharesSlots) {
     std::string key = options.triple;
     key.append("|").append(options.cpu).append("|").append(options.features);
-    return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|shared" : "");
+    return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|slots" : "").append(options.shared ? "|shared" : "");
 }
 
 template <typename Value>
@@ -68,7 +68,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         settings.EmulatedTLS = false;
         settings.TrapUnreachable = triple.isOSBinFormatELF();
         settings.NoTrapAfterNoreturn = true;
-        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple),
+        machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple, options.shared),
                                                   llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, sharesSlots || triple.isOSBinFormatELF())));
         machine->setGlobalISel(false);
         if (triple.isAArch64() && options.optimizationLevel == 0) machine->setFastISel(true);

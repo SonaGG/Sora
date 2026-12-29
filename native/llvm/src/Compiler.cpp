@@ -4,8 +4,10 @@
 #include "ForeignTransitions.h"
 #include "Format.h"
 #include "FrameEstimate.h"
+#include "ImageAddresses.h"
 #include "ModuleBuilder.h"
 #include "Pipeline.h"
+#include "SharedLibrary.h"
 #include "Target.h"
 #include "sora_llvm.h"
 #include "llvm/Bitcode/BitcodeReader.h"
@@ -34,10 +36,6 @@ std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind 
     return {};
 }
 
-void findThreadState(llvm::Module& module) {
-    if (auto* thread = module.getNamedGlobal(kThreadName)) thread->setThreadLocalMode(llvm::GlobalValue::InitialExecTLSModel);
-}
-
 template <typename Load>
 void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     initializeTargets();
@@ -51,7 +49,10 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     auto kind = static_cast<OutputKind>(options.outputKind);
     error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift, options.vectorLevel);
     if (options.optimizationLevel == 0 && needsSharedSlots(*module)) machine = targetMachine(options, true, error);
-    if (options.shared) findThreadState(*module);
+    if (error.empty() && kind != OutputKind::Bitcode) {
+        relocateImageAddresses(*module, options.shared);
+        if (options.shared) prepareSharedLibrary(*module);
+    }
     if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
     if (!error.empty()) return publish(result, error, true);
     publish(result, {output.data(), output.size()}, false);

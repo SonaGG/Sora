@@ -2,6 +2,7 @@
 
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/Operator.h"
+#include "llvm/Transforms/Utils/ModuleUtils.h"
 
 namespace sora {
 
@@ -9,8 +10,10 @@ namespace {
 
 constexpr uint64_t kImageBase = uint64_t{1} << 32;
 constexpr char kHeader[] = "_mh_execute_header";
-constexpr char kAddresses[] = "sora_addresses";
+constexpr char kAddresses[] = "image_addresses";
 constexpr char kSection[] = "__DATA,__addresses,regular,live_support";
+
+constexpr char kSharedSection[] = "sora_addresses";
 
 bool isRelocated(const llvm::Module& module) { return module.getTargetTriple().isOSBinFormatMachO(); }
 
@@ -23,7 +26,7 @@ public:
     void run() {
         llvm::SmallVector<llvm::GlobalVariable*> globals;
         for (auto& global : module_.globals()) {
-            if (global.hasInitializer()) globals.push_back(&global);
+            if (global.hasInitializer() && !global.hasAvailableExternallyLinkage()) globals.push_back(&global);
         }
         for (auto* global : globals) rewrite(*global);
     }
@@ -31,6 +34,7 @@ public:
 private:
     void rewrite(llvm::GlobalVariable& global) {
         positions_.clear();
+        global_ = &global;
         auto* contents = rewrite(global.getInitializer(), 0);
         if (positions_.empty()) return;
         global.setInitializer(contents);
@@ -42,7 +46,7 @@ private:
     llvm::Constant* rewrite(llvm::Constant* value, uint64_t position) {
         if (auto* address = addressOf(value)) {
             positions_.push_back(position);
-            return difference(address, header());
+            return difference(address, isRelocated(module_) ? header() : at(*global_, position));
         }
         if (!llvm::isa<llvm::ConstantStruct, llvm::ConstantArray>(value)) return value;
         auto* structure = llvm::dyn_cast<llvm::StructType>(value->getType());
@@ -97,7 +101,9 @@ private:
             entries.push_back(difference(target, at(*table, entries.size() * 4)));
         }
         table->setInitializer(llvm::ConstantArray::get(type, entries));
-        table->setSection(kSection);
+        table->setSection(isRelocated(module_) ? kSection : kSharedSection);
+        if (!isRelocated(module_)) table->setMetadata(llvm::LLVMContext::MD_associated, llvm::MDNode::get(module_.getContext(), llvm::ValueAsMetadata::get(&global)));
+        llvm::appendToCompilerUsed(module_, {table});
         table->setAlignment(llvm::Align(4));
     }
 
@@ -105,6 +111,7 @@ private:
     const llvm::DataLayout& layout_;
     llvm::Type* short_;
     llvm::Type* long_;
+    llvm::GlobalVariable* global_ = nullptr;
     llvm::SmallVector<uint64_t> positions_;
 };
 
@@ -121,8 +128,8 @@ llvm::Value* typeWord(llvm::IRBuilderBase& builder, llvm::Value* type) {
     return builder.CreateZExt(builder.CreatePtrToInt(type, builder.getInt32Ty()), builder.getInt64Ty());
 }
 
-void relocateImageAddresses(llvm::Module& module) {
-    if (isRelocated(module)) AddressRewriter(module).run();
+void relocateImageAddresses(llvm::Module& module, bool shared) {
+    if (isRelocated(module) || (shared && module.getTargetTriple().isOSBinFormatELF())) AddressRewriter(module).run();
 }
 
 }

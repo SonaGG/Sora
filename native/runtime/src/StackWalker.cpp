@@ -1,6 +1,6 @@
 #include "StackWalker.h"
 
-#include "Frame.h"
+#include "FrameWalk.h"
 
 namespace sora {
 
@@ -42,9 +42,10 @@ void visitFrame(const Frame& frame, const uint8_t* map, RootVisitor visit, void*
 
 void walkStack(StackMapTable& table, const Thread& thread, RootVisitor visit, void* context) {
     auto walk = [&](Frame& frame) {
-        while (frame.unwind()) {
-            if (auto* map = table.find(frame.instructionPointer())) visitFrame(frame, map, visit, context);
-        }
+        walkFrames(thread, frame, [&](const Frame& current) {
+            if (auto* map = table.find(current.instructionPointer())) visitFrame(current, map, visit, context);
+            return true;
+        });
     };
     if (&thread == &sora_thread) {
         Frame::capture(walk);

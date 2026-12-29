@@ -12,11 +12,12 @@ internal class LibraryExports(private val program: ProgramLowering, private val 
         val name = Annotations.argument(function, ANNOTATION)?.ifEmpty { null } ?: return null
         if (function.isSuspend) throw UnsupportedFeatureException("Suspending function $name with a @CName")
         val types = program.foreignTypes.of(function)
-        program.callbacks.export(function, name)
+        program.callbacks.export(function, "$PREFIX$name")
         return ExportedFunction(name, HeaderTypes.result(types.result), types.parameters.map(HeaderTypes::of))
     }
 
     companion object {
+        private const val PREFIX = "export:"
         const val ANNOTATION = "kotlin.native/CName"
     }
 }

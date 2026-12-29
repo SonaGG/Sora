@@ -32,14 +32,14 @@ void writeAll(int target, const char* text, size_t length) {
     }
 }
 
+}
+
 bool reserveAt(uintptr_t address, size_t size) {
     auto* wanted = reinterpret_cast<void*>(address);
     auto* memory = mmap(wanted, size, PROT_NONE, kReserved | kFixedWithoutReplacing, -1, 0);
     if (memory == wanted) return true;
     if (memory != MAP_FAILED) munmap(memory, size);
     return false;
-}
-
 }
 
 void* reserve(size_t size) {

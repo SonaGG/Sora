@@ -6,7 +6,6 @@
 #include "FailureOutlining.h"
 #include "Format.h"
 #include "FrameTables.h"
-#include "ImageAddresses.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
@@ -189,7 +188,6 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     }
     lowering.run(module, modules);
     requireFrameTables(module);
-    relocateImageAddresses(module);
     return verify(module);
 }
 

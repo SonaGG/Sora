@@ -7,6 +7,7 @@ namespace sora {
 
 void* reserve(size_t size);
 void* reserveLow(size_t size, uintptr_t limit);
+bool reserveAt(uintptr_t address, size_t size);
 bool commit(void* address, size_t size);
 void decommit(void* address, size_t size);
 void writeOutput(const char* text, size_t length);

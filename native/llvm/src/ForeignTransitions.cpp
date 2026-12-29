@@ -121,7 +121,7 @@ void ForeignTransitions::wrapCallback(llvm::Function& function) {
     });
     function.setLinkage(llvm::GlobalValue::InternalLinkage);
     llvm::IRBuilder<> builder(llvm::BasicBlock::Create(module_.getContext(), "", entry));
-    auto* saved = builder.CreateAlloca(llvm::ArrayType::get(builder.getInt64Ty(), 4));
+    auto* saved = builder.CreateAlloca(llvm::ArrayType::get(builder.getInt64Ty(), 5));
     llvm::SmallVector<llvm::Value*, 8> arguments;
     for (auto& argument : entry->args()) arguments.push_back(&argument);
     builder.CreateCall(state_.runtimeFunction("sora_enter_callback", builder.getPtrTy()), saved);

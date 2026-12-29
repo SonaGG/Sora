@@ -1,0 +1,41 @@
+#include "SharedLibrary.h"
+
+#include "Format.h"
+#include "llvm/IR/IRBuilder.h"
+
+namespace sora {
+
+namespace {
+
+constexpr llvm::StringLiteral kExport("export:");
+
+llvm::Function* resolver(llvm::Module& module, llvm::Function& function, llvm::StringRef name) {
+    auto* pointer = llvm::PointerType::get(module.getContext(), 0);
+    auto publish = module.getOrInsertFunction("sora_publish", pointer, pointer);
+    llvm::cast<llvm::GlobalValue>(publish.getCallee())->setDSOLocal(true);
+    auto* type = llvm::FunctionType::get(pointer, false);
+    auto* result = llvm::Function::Create(type, llvm::GlobalValue::InternalLinkage, "resolve:" + name, module);
+    result->setDoesNotThrow();
+    llvm::IRBuilder<> builder(llvm::BasicBlock::Create(module.getContext(), "", result));
+    builder.CreateRet(builder.CreateCall(publish, {&function}));
+    return result;
+}
+
+void publish(llvm::Module& module, llvm::Function& function) {
+    auto name = function.getName().drop_front(kExport.size()).str();
+    if (!module.getTargetTriple().isOSBinFormatELF()) return function.setName(name);
+    llvm::GlobalIFunc::create(function.getFunctionType(), 0, llvm::GlobalValue::ExternalLinkage, name, resolver(module, function, name), &module);
+}
+
+}
+
+void prepareSharedLibrary(llvm::Module& module) {
+    if (auto* thread = module.getNamedGlobal(kThreadName)) thread->setThreadLocalMode(llvm::GlobalValue::InitialExecTLSModel);
+    llvm::SmallVector<llvm::Function*> exports;
+    for (auto& function : module) {
+        if (!function.isDeclaration() && function.getName().starts_with(kExport)) exports.push_back(&function);
+    }
+    for (auto* function : exports) publish(module, *function);
+}
+
+}

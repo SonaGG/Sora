@@ -8,6 +8,7 @@ namespace sora {
 struct Object;
 struct RootScope;
 struct ForeignChunk;
+struct Interruption;
 class Frame;
 struct Worker;
 
@@ -35,6 +36,7 @@ struct alignas(kThreadAlignment) Thread {
     uint8_t* foreignTop;
     ForeignChunk* foreignChunk;
     const Frame* frame;
+    const Interruption* interruption;
     Thread* next;
     Worker* worker;
     void (*beforeDetach)();

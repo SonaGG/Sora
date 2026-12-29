@@ -34,7 +34,7 @@ abstract class ProgramLinker internal constructor(
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
             val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
             if (exports.isEmpty()) return codegen.link(arguments(request))
-            val definitions = temporary(".def", ByteBuffer.wrap(exports.joinToString("\n", "EXPORTS\n").encodeToByteArray())).also(inputs::add)
+            val definitions = temporary(".def", ByteBuffer.wrap(exportList(exports).encodeToByteArray())).also(inputs::add)
             codegen.link(sharedArguments(request, definitions))
         } finally {
             inputs.forEach(Path::deleteIfExists)
@@ -42,6 +42,8 @@ abstract class ProgramLinker internal constructor(
     }
 
     internal abstract fun arguments(request: LinkRequest): List<String>
+
+    internal open fun exportList(names: List<String>): String = names.joinToString("\n", "EXPORTS\n")
 
     internal open fun sharedArguments(request: LinkRequest, definitions: Path): List<String> =
         throw IllegalArgumentException("Sora can not link shared libraries for this platform yet")
