@@ -1,7 +1,7 @@
 #include "PartialObject.h"
 
 #include "Allocations.h"
-#include "BarrierWindows.h"
+#include "CollectionPoints.h"
 #include "Format.h"
 #include "llvm/IR/CFG.h"
 #include "llvm/IR/Instructions.h"
@@ -123,8 +123,10 @@ bool PartialObject::findPoints() {
         findRealBlocks();
         findEntries();
         if (points_.size() > kMostPoints) return false;
-    } while (closeBarriers());
-    return llvm::all_of(places_, [&](llvm::Instruction* place) { return live_.contains(place->getParent()); });
+    } while (advance());
+    auto isSafe = [&](llvm::Instruction* point) { return mayCollectAt(*point, &allocation_); };
+    auto isLive = [&](llvm::Instruction* place) { return live_.contains(place->getParent()); };
+    return llvm::all_of(points_, isSafe) && llvm::all_of(places_, isLive);
 }
 
 void PartialObject::findRealBlocks() {
@@ -156,10 +158,11 @@ void PartialObject::findEntries() {
     }
 }
 
-bool PartialObject::closeBarriers() {
+bool PartialObject::advance() {
     bool isChanged = false;
     for (auto* point : points_) {
-        for (auto* barrier : openBarriers(*point, derived_)) isChanged |= places_.insert(barrier);
+        if (mayCollectAt(*point, &allocation_)) continue;
+        for (auto* boundary : boundariesBefore(*point)) isChanged |= places_.insert(boundary);
     }
     return isChanged;
 }

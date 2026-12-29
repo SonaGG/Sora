@@ -1,5 +1,5 @@
 #include "Allocations.h"
-#include "BarrierWindows.h"
+#include "CollectionPoints.h"
 #include "Format.h"
 #include "llvm/ADT/SetVector.h"
 #include "llvm/IR/InstIterator.h"
@@ -26,7 +26,7 @@ bool join(llvm::PHINode& phi) {
     auto isSame = [&](llvm::CallInst* other) { return llvm::equal(first->args(), other->args()); };
     auto place = phi.getParent()->getFirstInsertionPt();
     if (place == phi.getParent()->end() || !llvm::all_of(allocations, isSame)) return false;
-    if (!openBarriers(*place).empty()) return false;
+    if (!mayCollectAt(*place, &phi)) return false;
     auto* joined = first->clone();
     joined->insertBefore(place);
     phi.replaceAllUsesWith(joined);

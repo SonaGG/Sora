@@ -42,7 +42,7 @@ private:
     bool findPoints();
     void findRealBlocks();
     void findEntries();
-    bool closeBarriers();
+    bool advance();
     bool isReal(const llvm::Instruction& place) const;
     void create(llvm::Instruction& point);
     void rewrite(const Reference& reference);
