@@ -66,7 +66,55 @@ fun merged() {
     println(fails { sum(bytes, 6) })
 }
 
+fun multiply(a: FloatArray, b: FloatArray, out: FloatArray) {
+    for (column in 0 until 4) for (row in 0 until 4) {
+        out[column * 4 + row] = a[row] * b[column * 4] + a[4 + row] * b[column * 4 + 1] + a[8 + row] * b[column * 4 + 2] + a[12 + row] * b[column * 4 + 3]
+    }
+}
+
+fun rotate(matrix: IntArray, points: IntArray, at: Int) {
+    val x = points[at]
+    val y = points[at + 1]
+    val z = points[at + 2]
+    points[at] = matrix[0] * x + matrix[3] * y + matrix[6] * z
+    points[at + 1] = matrix[1] * x + matrix[4] * y + matrix[7] * z
+    points[at + 2] = matrix[2] * x + matrix[5] * y + matrix[8] * z
+}
+
+fun swap(values: LongArray, at: Long) {
+    val first = values[(at - 2).toInt()]
+    values[(at - 2).toInt()] = values[(at + 1).toInt()]
+    values[(at + 1).toInt()] = values[(at - 1).toInt()]
+    values[(at - 1).toInt()] = first
+}
+
+fun countDown(values: IntArray, at: Int) {
+    values[at] = 30
+    values[at - 1] = 20
+    values[at - 2] = 10
+}
+
+fun mixed() {
+    for (at in listOf(3, 2, 1, 0, 4, Int.MIN_VALUE)) {
+        val values = IntArray(4)
+        println("$at ${fails { countDown(values, at) }} ${values.joinToString()}")
+    }
+    for (sizes in listOf(listOf(16, 16, 16), listOf(16, 16, 11), listOf(13, 16, 16), listOf(16, 9, 16), listOf(0, 0, 0))) {
+        val arrays = sizes.map { size -> FloatArray(size) { it + 1f } }
+        println("${fails { multiply(arrays[0], arrays[1], arrays[2]) }} ${arrays[2].joinToString()}")
+    }
+    for (size in listOf(9, 8, 7, 3, 0)) for (at in listOf(0, 3, 4, -1, Int.MAX_VALUE)) {
+        val points = IntArray(6) { it + 1 }
+        println("$size $at ${fails { rotate(IntArray(size) { it }, points, at) }} ${points.joinToString()}")
+    }
+    for (at in listOf(2L, 3L, 4L, 1L, 0L, Long.MIN_VALUE)) {
+        val values = LongArray(5) { it + 1L }
+        println("$at ${fails { swap(values, at) }} ${values.joinToString()}")
+    }
+}
+
 fun main() {
     direct()
     merged()
+    mixed()
 }

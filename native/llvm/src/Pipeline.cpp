@@ -46,6 +46,12 @@ llvm::OptimizationLevel levelOf(unsigned level) {
     }
 }
 
+void groupChecks(llvm::FunctionPassManager& passes, bool isLast) {
+    passes.addPass(CheckGroupingPass(isLast));
+    passes.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(llvm::AggressiveInstCombinePass());
+}
+
 void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel level) {
     bool isFast = !level.isOptimizingForSize() && level.getSpeedupLevel() >= 2;
     passes.addPass(InitializationChecksPass(isFast));
@@ -54,9 +60,7 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());
-    passes.addPass(CheckGroupingPass());
-    passes.addPass(llvm::SimplifyCFGPass());
-    passes.addPass(llvm::AggressiveInstCombinePass());
+    groupChecks(passes, false);
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
 }
@@ -150,6 +154,9 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.crossRegisterProxies(loops, functions, components, modules);
 
     builder.registerScalarOptimizerLateEPCallback(replaceObjects);
+    builder.registerVectorizerEndEPCallback([](llvm::FunctionPassManager& passes, llvm::OptimizationLevel speed) {
+        if (speed == llvm::OptimizationLevel::O2 || speed == llvm::OptimizationLevel::O3) groupChecks(passes, true);
+    });
     builder.registerOptimizerEarlyEPCallback(placeAllocations);
     builder.registerOptimizerEarlyEPCallback(unrollRecursion);
     builder.registerOptimizerEarlyEPCallback([vectorLevel](llvm::ModulePassManager& passes, llvm::OptimizationLevel speed, llvm::ThinOrFullLTOPhase) {

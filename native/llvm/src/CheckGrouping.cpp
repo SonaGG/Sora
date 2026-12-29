@@ -4,12 +4,15 @@
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/Analysis/LoopInfo.h"
+#include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/Analysis/ValueTracking.h"
+#include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/Transforms/Utils/Cloning.h"
+#include "llvm/Transforms/Utils/LoopUtils.h"
 #include "llvm/Transforms/Utils/SSAUpdater.h"
 
 namespace sora {
@@ -17,7 +20,8 @@ namespace sora {
 namespace {
 
 constexpr char kClonedLoop[] = "loop_constrainer.loop.clone";
-constexpr size_t kFewestChecks = 3;
+constexpr size_t kFewestSaved = 2;
+constexpr size_t kMostSpans = 4;
 constexpr unsigned kMostInstructions = 160;
 constexpr unsigned kLongestTail = 40;
 constexpr uint32_t kLikely = 1 << 20;
@@ -29,56 +33,118 @@ bool isPlain(const llvm::Instruction& instruction) {
 
 bool isShared(const llvm::BasicBlock& block) { return !block.getSinglePredecessor() || block.hasAddressTaken(); }
 
+struct Span {
+    llvm::Value* base;
+    llvm::Value* length;
+    int64_t lowest;
+    int64_t highest;
+
+    llvm::Value* contains(llvm::IRBuilder<>& builder) const {
+        auto* type = length->getType();
+        if (!base) return builder.CreateICmpUGT(length, llvm::ConstantInt::getSigned(type, highest));
+        auto* start = builder.CreateAdd(base, llvm::ConstantInt::getSigned(type, lowest));
+        auto* limit = builder.CreateBinaryIntrinsic(llvm::Intrinsic::usub_sat, length, llvm::ConstantInt::getSigned(type, highest - lowest));
+        return builder.CreateICmpULT(start, limit);
+    }
+};
+
 class Group {
 public:
-    explicit Group(const RangeCheck& first) : first_(first), lowest_(first.offset), highest_(first.offset) { checks_.push_back(first); }
+    Group(const RangeCheck& first, const llvm::DominatorTree& dominators) : first_(first), dominators_(dominators) {
+        cover(first);
+        while (extend()) {}
+    }
 
-    void extend() {
-        unsigned size = 0;
-        for (;;) {
-            auto& last = checks_.back();
-            if (isShared(*last.inside)) return;
-            auto next = RangeCheck::of(*last.inside);
-            if (!next || !next->isBeside(first_)) return;
-            for (auto& instruction : *last.inside) {
-                if (&instruction == next->branch) break;
-                if (!isPlain(instruction)) return;
-                ++size;
-                writes_ |= instruction.mayWriteToMemory();
-            }
-            if (size > kMostInstructions) return;
-            checks_.push_back(*next);
-            lowest_ = std::min(lowest_, next->offset);
-            highest_ = std::max(highest_, next->offset);
+    bool isWorthwhile() {
+        needsCopy_ = writes_ || !failsAlone();
+        size_t saved = checks_.size() - spans_.size();
+        return needsCopy_ ? saved >= kFewestSaved && !isShared(*end()) : saved > 0;
+    }
+
+    void apply() {
+        if (needsCopy_) copy();
+        else merge();
+    }
+
+    llvm::BasicBlock* end() const { return checks_.back().inside; }
+
+private:
+    bool extend() {
+        auto& block = *end();
+        if (isShared(block)) return false;
+        auto next = RangeCheck::of(block);
+        if (!next) return false;
+        for (auto& instruction : block) {
+            if (&instruction == next->branch) break;
+            if (!isPlain(instruction) || ++size_ > kMostInstructions) return false;
         }
+        if (!cover(*next)) return false;
+        writes_ |= llvm::any_of(block, [](const llvm::Instruction& instruction) { return instruction.mayWriteToMemory(); });
+        return true;
     }
 
-    bool isWorthwhile() const {
-        return checks_.size() >= kFewestChecks && highest_ - lowest_ <= INT32_MAX && !isShared(*checks_.back().inside) &&
-               (first_.base || lowest_ >= 0);
+    bool isReady(const llvm::Value* value) const {
+        auto* instruction = llvm::dyn_cast_or_null<llvm::Instruction>(value);
+        return !instruction || dominators_.dominates(instruction, first_.branch);
     }
 
-    bool failsAlike() const {
-        return !writes_ && llvm::all_of(checks_, [&](const RangeCheck& check) { return check.outside == first_.outside; }) &&
-               !llvm::isa<llvm::PHINode>(first_.outside->front());
+    bool cover(const RangeCheck& check) {
+        auto* span = llvm::find_if(spans_, [&](const Span& known) { return known.base == check.base && known.length == check.length; });
+        if (span == spans_.end()) {
+            if (check.followsPrevious || spans_.size() == kMostSpans || !isReady(check.base) || !isReady(check.length)) return false;
+            if (!check.base && check.offset < 0) return false;
+            spans_.push_back({check.base, check.length, check.offset, check.offset});
+        } else {
+            auto lowest = std::min(span->lowest, check.offset);
+            auto highest = std::max(span->highest, check.offset);
+            if (check.followsPrevious && span->highest != check.offset - 1) return false;
+            if (highest - lowest > INT32_MAX || (!check.base && lowest < 0)) return false;
+            span->lowest = lowest;
+            span->highest = highest;
+        }
+        checks_.push_back(check);
+        return true;
+    }
+
+    bool failsAlone() const {
+        llvm::SmallPtrSet<const llvm::BasicBlock*, 8> chain;
+        for (auto& check : llvm::drop_begin(checks_)) chain.insert(check.branch->getParent());
+        return llvm::all_of(chain, [&](const llvm::BasicBlock* block) {
+            return llvm::all_of(*block, [&](const llvm::Instruction& instruction) {
+                return llvm::all_of(instruction.uses(), [&](const llvm::Use& use) {
+                    auto* user = llvm::cast<llvm::Instruction>(use.getUser());
+                    auto* phi = llvm::dyn_cast<llvm::PHINode>(user);
+                    auto* place = phi ? phi->getIncomingBlock(use) : user->getParent();
+                    return chain.contains(place) || dominators_.dominates(end(), place);
+                });
+            });
+        }) && llvm::none_of(checks_, [](const RangeCheck& check) { return llvm::isa<llvm::PHINode>(check.outside->front()); });
     }
 
     llvm::Value* test(llvm::IRBuilder<>& builder) const {
-        auto* length = first_.length;
-        if (!first_.base) return builder.CreateICmpUGT(length, llvm::ConstantInt::getSigned(length->getType(), highest_));
-        auto* wide = builder.getInt64Ty();
-        auto* start = builder.CreateAdd(first_.base, llvm::ConstantInt::getSigned(length->getType(), lowest_));
-        auto* end = builder.CreateNUWAdd(builder.CreateZExt(start, wide), builder.getInt64(static_cast<uint64_t>(highest_ - lowest_)));
-        return builder.CreateICmpULT(end, builder.CreateZExt(length, wide));
+        auto* result = spans_.front().contains(builder);
+        for (auto& span : llvm::drop_begin(spans_)) result = builder.CreateAnd(result, span.contains(builder));
+        return result;
     }
 
     void merge() {
+        auto* origin = first_.branch->getParent();
+        auto* failure = checks_.back().outside;
+        for (auto& check : llvm::reverse(llvm::drop_end(checks_))) {
+            auto* block = llvm::BasicBlock::Create(origin->getContext(), "", origin->getParent(), check.outside);
+            llvm::IRBuilder<> builder(block);
+            builder.SetCurrentDebugLocation(check.branch->getDebugLoc());
+            auto* index = llvm::ConstantInt::getSigned(check.length->getType(), check.offset);
+            auto* position = check.base ? builder.CreateAdd(check.base, index) : index;
+            builder.CreateCondBr(builder.CreateICmpULT(position, check.length), failure, check.outside);
+            failure = block;
+        }
         llvm::IRBuilder<> builder(first_.branch);
-        auto* condition = test(builder);
-        first_.branch->setCondition(first_.branch->getSuccessor(0) == first_.inside ? condition : builder.CreateNot(condition));
+        auto* weights = llvm::MDBuilder(origin->getContext()).createBranchWeights(kLikely, 1);
+        builder.CreateCondBr(test(builder), first_.inside, failure, weights);
+        first_.branch->eraseFromParent();
         for (auto& check : llvm::drop_begin(checks_)) {
-            first_.outside->removePredecessor(check.branch->getParent());
-            llvm::BranchInst::Create(check.inside, check.branch->getIterator());
+            llvm::BranchInst::Create(check.inside, check.branch->getIterator())->setDebugLoc(check.branch->getDebugLoc());
             check.branch->eraseFromParent();
         }
     }
@@ -112,13 +178,10 @@ public:
         for (auto* original : originals) join(*original, *values[original], *fast);
     }
 
-    llvm::BasicBlock* end() const { return checks_.back().inside; }
-
-private:
     void nameIndexes(llvm::BasicBlock& fast, llvm::ValueToValueMapTy& values) const {
-        if (!first_.base || !llvm::isKnownNonNegative(first_.length, fast.getDataLayout())) return;
         llvm::IRBuilder<> builder(&fast);
         for (auto& check : checks_) {
+            if (!check.base || !llvm::isKnownNonNegative(check.length, fast.getDataLayout())) continue;
             if (check.index == check.base || check.offset < 0 || values.count(check.index)) continue;
             auto* offset = llvm::ConstantInt::getSigned(check.index->getType(), check.offset);
             values[check.index] = builder.CreateNSWAdd(check.base, offset);
@@ -148,42 +211,53 @@ private:
 
     RangeCheck first_;
     llvm::SmallVector<RangeCheck, 8> checks_;
-    int64_t lowest_;
-    int64_t highest_;
+    llvm::SmallVector<Span, 4> spans_;
+    const llvm::DominatorTree& dominators_;
+    unsigned size_ = 0;
     bool writes_ = false;
+    bool needsCopy_ = false;
 };
 
-llvm::SmallPtrSet<llvm::BasicBlock*, 16> remainders(llvm::LoopInfo& loops) {
-    llvm::SmallPtrSet<llvm::BasicBlock*, 16> blocks;
-    for (auto* loop : loops.getLoopsInPreorder()) {
-        auto* latch = loop->getLoopLatch();
-        if (latch && latch->getTerminator()->getMetadata(kClonedLoop)) blocks.insert_range(loop->blocks());
-    }
-    return blocks;
+bool isMarked(const llvm::Loop& loop) {
+    auto* latch = loop.getLoopLatch();
+    return (latch && latch->getTerminator()->getMetadata(kClonedLoop)) || llvm::getBooleanLoopAttribute(&loop, "llvm.loop.isvectorized");
+}
+
+bool mayBecomeVector(const llvm::Loop& loop, llvm::ScalarEvolution& evolution) {
+    if (!loop.isInnermost()) return false;
+    llvm::SmallVector<llvm::BasicBlock*, 8> exiting;
+    loop.getExitingBlocks(exiting);
+    if (!llvm::all_of(exiting, [&](auto* block) { return !llvm::isa<llvm::SCEVCouldNotCompute>(evolution.getExitCount(&loop, block)); })) return false;
+    return llvm::all_of(loop.blocks(), [](const llvm::BasicBlock* block) {
+        return llvm::all_of(*block, [](const llvm::Instruction& instruction) {
+            return !llvm::isa<llvm::CallBase>(instruction) || llvm::isa<llvm::IntrinsicInst>(instruction);
+        });
+    });
 }
 
 }
 
 llvm::PreservedAnalyses CheckGroupingPass::run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
-    auto rare = remainders(analyses.getResult<llvm::LoopAnalysis>(function));
+    auto& evolution = analyses.getResult<llvm::ScalarEvolutionAnalysis>(function);
+    llvm::SmallPtrSet<llvm::BasicBlock*, 16> skipped;
+    for (auto* loop : analyses.getResult<llvm::LoopAnalysis>(function).getLoopsInPreorder()) {
+        if (isMarked(*loop) || (!isLast_ && mayBecomeVector(*loop, evolution))) skipped.insert_range(loop->blocks());
+    }
+    auto& dominators = analyses.getResult<llvm::DominatorTreeAnalysis>(function);
     llvm::SmallPtrSet<llvm::BasicBlock*, 16> covered;
     llvm::SmallVector<Group, 8> groups;
     llvm::ReversePostOrderTraversal<llvm::Function*> order(&function);
     for (auto* block : order) {
-        if (rare.contains(block) || covered.contains(block)) continue;
+        if (skipped.contains(block) || covered.contains(block)) continue;
         auto check = RangeCheck::of(*block);
-        if (!check) continue;
-        Group group(*check);
-        group.extend();
+        if (!check || check->followsPrevious) continue;
+        Group group(*check, dominators);
         if (!group.isWorthwhile()) continue;
         for (auto* next = block; next != group.end(); next = RangeCheck::of(*next)->inside) covered.insert(next);
         groups.push_back(std::move(group));
     }
     if (groups.empty()) return llvm::PreservedAnalyses::all();
-    for (auto& group : llvm::reverse(groups)) {
-        if (group.failsAlike()) group.merge();
-        else group.copy();
-    }
+    for (auto& group : llvm::reverse(groups)) group.apply();
     return llvm::PreservedAnalyses::none();
 }
 
