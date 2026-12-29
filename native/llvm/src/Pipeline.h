@@ -7,6 +7,6 @@
 
 namespace sora {
 
-std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift);
+std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel);
 
 }

@@ -1,4 +1,5 @@
 #include "MemoryMoves.h"
+#include "VectorLevel.h"
 
 namespace {
 
@@ -37,24 +38,6 @@ template <typename T>
 }
 
 #ifdef __x86_64__
-bool hasWideVectors() {
-    static uint8_t known;
-    auto state = __atomic_load_n(&known, __ATOMIC_RELAXED);
-    if (!state) {
-        uint32_t a = 1, b, c, d;
-        __asm__ volatile("cpuid" : "+a"(a), "=b"(b), "=c"(c), "=d"(d));
-        constexpr uint32_t kRequired = 3U << 27;
-        state = 1;
-        if ((c & kRequired) == kRequired) {
-            uint32_t low, high;
-            __asm__ volatile("xgetbv" : "=a"(low), "=d"(high) : "c"(0));
-            if ((low & 6) == 6) state = 2;
-        }
-        __atomic_store_n(&known, state, __ATOMIC_RELAXED);
-    }
-    return state == 2;
-}
-
 [[gnu::target("avx"), gnu::noinline]] void moveForwardWide(uint8_t* target, const uint8_t* source, size_t size) { Wide::forward(target, source, size); }
 
 [[gnu::target("avx"), gnu::noinline]] void moveBackwardWide(uint8_t* target, const uint8_t* source, size_t size) { Wide::backward(target, source, size); }
@@ -96,7 +79,7 @@ __attribute__((no_builtin("memcpy", "memmove"))) void* memmove(void* destination
         copyLarge(target, source, size);
         return destination;
     }
-    if (size >= kWideMinimum && hasWideVectors()) {
+    if (size >= kWideMinimum && sora_vector_level) {
         if (distance >= size) moveForwardWide(target, source, size);
         else moveBackwardWide(target, source, size);
         return destination;

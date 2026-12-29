@@ -8,4 +8,5 @@ data class CompileOptions(
     val features: String = "",
     val compressedShift: Int = 3,
     val debuggable: Boolean = false,
+    val vectors: VectorLevel = VectorLevel.AVX2,
 )

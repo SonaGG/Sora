@@ -38,6 +38,7 @@ void runAll() {
     testForeignStack();
     testReferenceTable();
     testThreads();
+    testVectorLevels();
 }
 
 }

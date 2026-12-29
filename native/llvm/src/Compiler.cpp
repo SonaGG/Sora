@@ -45,7 +45,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     if (!module) return publish(result, error.empty() ? "malformed module" : error, true);
     llvm::SmallVector<char, 0> output;
     auto kind = static_cast<OutputKind>(options.outputKind);
-    error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift);
+    error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift, options.vectorLevel);
     if (options.optimizationLevel == 0 && needsSharedSlots(*module)) machine = targetMachine(options, true, error);
     if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
     if (!error.empty()) return publish(result, error, true);

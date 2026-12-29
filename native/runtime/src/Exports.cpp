@@ -1,6 +1,7 @@
 #include "Heap.h"
 #include "Platform.h"
 #include "StaticObjects.h"
+#include "VectorLevel.h"
 #include "World.h"
 
 extern "C" {
@@ -37,6 +38,9 @@ void sora_print_long(int64_t value) {
 }
 
 [[noreturn]] void sora_start() {
+#ifdef __x86_64__
+    sora_vector_level = static_cast<uint32_t>(sora::ProcessorFeatures::read().level());
+#endif
     sora::compressStaticReferences();
     sora::heap.initialize();
     sora::world.attach();

@@ -14,6 +14,7 @@ class ProgramLowering(
     internal val checksCasts: Boolean = false,
     internal val checksAssertions: Boolean = false,
     internal val abi: ForeignAbi = ForeignAbi.WINDOWS_X64,
+    private val processorLimit: Int? = null,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -62,7 +63,7 @@ class ProgramLowering(
         drain()
         val eager = entries.eagerSources().map(storages::eagerInitializer)
         val fill = declare("fill:boxes", signature, MANAGED)
-        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, listOf(fill) + eager)
+        lowering(main.scope, start, signature.result).thunks.main(main, initializers, collectsAlways, processorLimit, listOf(fill) + eager)
         drain()
         boxes.fill(fill)
         dispatch.complete()

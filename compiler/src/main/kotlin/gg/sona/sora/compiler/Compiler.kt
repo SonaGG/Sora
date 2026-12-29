@@ -5,6 +5,7 @@ import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.codegen.UnitPlan
+import gg.sona.sora.codegen.VectorLevel
 import gg.sona.sora.interop.InteropCache
 import gg.sona.sora.link.ProgramLinker
 import gg.sona.sora.lower.ForeignAbi
@@ -35,21 +36,23 @@ class Compiler(
         checksAssertions: Boolean = false,
         debuggable: Boolean = false,
         checksCasts: Boolean = level == OptimizationLevel.DEBUG,
+        vectors: VectorLevel = VectorLevel.AVX2,
+        processorLimit: VectorLevel? = null,
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
-        val options = CompileOptions(target, level, debuggable = debuggable)
+        val options = CompileOptions(target, level, debuggable = debuggable, vectors = vectors)
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
-            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions\n$linkerOptions\n$isTested\n${linker.toolchain}"
+            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit\n$linkerOptions\n$isTested\n${linker.toolchain}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime)
             opened.forEach { key.add(it.digest) }
             key.finish()
         }
         if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, output) }) return report
         val libraries = opened.map(OpenKlib::library)
-        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target))
+        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
         val foreign = program.foreignLibraries
         val name = target.klibName

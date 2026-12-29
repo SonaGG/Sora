@@ -16,6 +16,8 @@ struct SoraOptions {
     uint32_t outputKind;
     uint32_t compressedShift;
     uint32_t debuggable;
+    uint32_t vectorLevel;
+    uint32_t reserved;
 };
 
 struct SoraBitcode {

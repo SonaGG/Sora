@@ -13,6 +13,7 @@
 #include "RecursionInlining.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
+#include "WideLoops.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
@@ -97,7 +98,7 @@ std::string verify(llvm::Module& module) {
 
 }
 
-std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
+std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
     if (level == 0) {
@@ -125,7 +126,12 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerScalarOptimizerLateEPCallback(replaceObjects);
     builder.registerOptimizerEarlyEPCallback(placeAllocations);
     builder.registerOptimizerEarlyEPCallback(unrollRecursion);
-    builder.registerVectorizerStartEPCallback(addRangeChecks);
+    builder.registerOptimizerEarlyEPCallback([vectorLevel](llvm::ModulePassManager& passes, llvm::OptimizationLevel speed, llvm::ThinOrFullLTOPhase) {
+        llvm::FunctionPassManager checks;
+        addRangeChecks(checks, speed);
+        passes.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(checks)));
+        if (speed == llvm::OptimizationLevel::O2 || speed == llvm::OptimizationLevel::O3) passes.addPass(WideLoopsPass(vectorLevel));
+    });
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
     passes.addPass(PollPlacementPass());

@@ -25,6 +25,7 @@ class RuntimeSymbols(private val module: MirModule) {
     val setStress by lazy {
         module.add(MirFunction("sora_set_stress", MirType.VOID, listOf(MirType.I1), FunctionFlag.NO_SAFEPOINT.mask))
     }
+    val limitVectors by lazy { leaf("sora_limit_vectors", MirType.VOID, MirType.I32) }
     val castMessage by lazy { module.add(MirFunction("sora_cast_message", MirType.REF, listOf(MirType.REF, MirType.REF), 0)) }
     val describe by lazy { module.add(MirFunction("sora_describe", MirType.REF, listOf(MirType.REF, MirType.REF), 0)) }
     val findEntry by lazy { module.add(MirFunction("sora_find_enum_entry", MirType.REF, listOf(MirType.REF, MirType.REF, MirType.I32), 0)) }

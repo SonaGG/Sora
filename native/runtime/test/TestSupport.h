@@ -90,6 +90,7 @@ void testLargeObjects();
 void testForeignStack();
 void testReferenceTable();
 void testThreads();
+void testVectorLevels();
 
 }
 

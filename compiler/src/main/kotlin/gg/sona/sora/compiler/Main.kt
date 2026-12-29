@@ -2,6 +2,7 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
+import gg.sona.sora.codegen.VectorLevel
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -10,18 +11,28 @@ object Main {
     fun main(arguments: Array<String>) {
         val (flags, values) = arguments.partition { it.startsWith("-") }
         if (values.size < 3) {
-            System.err.println("Usage: sora [-g] [-debug] [-stress] [-target=<name>] <output> <package/main> <klib>...")
+            System.err.println("Usage: sora [-g] [-debug] [-stress] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)
         val name = flags.firstOrNull { it.startsWith(TARGET) }?.removePrefix(TARGET) ?: Target.WINDOWS_X64.klibName
         val target = Target.entries.first { it.klibName == name }
         val level = if ("-debug" in flags) OptimizationLevel.DEBUG else OptimizationLevel.RELEASE
+        val vectors = vectorLevel(flags, VECTORS) ?: VectorLevel.AVX2
+        val limit = vectorLevel(flags, PROCESSOR_LIMIT)
         val cache = ObjectCache()
         val compiler = Compiler.fromSystemProperties(cache)
-        compiler.compile(klibs, values[1], Path.of(values[0]), target, level, collectsAlways = "-stress" in flags, debuggable = "-g" in flags)
+        compiler.compile(
+            klibs, values[1], Path.of(values[0]), target, level,
+            collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
+        )
         cache.finish()
     }
 
+    private fun vectorLevel(flags: List<String>, option: String): VectorLevel? =
+        flags.firstOrNull { it.startsWith(option) }?.let { VectorLevel.valueOf(it.removePrefix(option).uppercase()) }
+
     private const val TARGET = "-target="
+    private const val VECTORS = "-vectors="
+    private const val PROCESSOR_LIMIT = "-processor-limit="
 }
