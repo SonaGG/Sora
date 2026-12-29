@@ -189,6 +189,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun pointers() = checkRecorded("pointers")
 
     @Test
+    fun transitions() = checkRecorded("transitions")
+
+    @Test
     fun posix() = checkRecorded("posix")
 
     @Test

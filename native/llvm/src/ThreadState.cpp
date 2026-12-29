@@ -81,7 +81,7 @@ void ThreadState::enter(llvm::IRBuilder<>& builder) {
     auto* stopping = isStopping(builder);
     auto* rare = llvm::MDBuilder(module_.getContext()).createUnlikelyBranchWeights();
     auto* waiting = llvm::SplitBlockAndInsertIfThen(stopping, builder.GetInsertPoint(), false, rare);
-    llvm::IRBuilder<>(waiting).CreateCall(runtimeFunction("sora_return"));
+    llvm::IRBuilder<>(waiting).CreateCall(runtimeFunction("sora_return"))->setTailCallKind(llvm::CallInst::TCK_NoTail);
 }
 
 llvm::Value* ThreadState::isStopping(llvm::IRBuilder<>& builder) {

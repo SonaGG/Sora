@@ -88,6 +88,13 @@ class NativeCodegenTest {
         assertContains(direct, Regex("declare .*knifunptr"))
     }
 
+    @Test
+    fun keepsTheFrameWhileReturningFromForeignCode() {
+        val ir = ir(SampleModules.foreignCalls())
+        assertContains(ir, "notail call void @sora_return()")
+        assertFalse(Regex("""(?<!no)tail call void @sora_return""").containsMatchIn(ir))
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 
