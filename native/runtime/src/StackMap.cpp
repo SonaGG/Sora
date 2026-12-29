@@ -58,7 +58,7 @@ void StackMapTable::load(ByteRange section) {
     }
     size_t capacity = 16;
     while (capacity < count * 2) capacity *= 2;
-    entries_ = static_cast<Entry*>(reserveLow(capacity * sizeof(Entry), kAddressLimit));
+    entries_ = static_cast<Entry*>(reserve(capacity * sizeof(Entry)));
     if (!entries_ || !commit(entries_, capacity * sizeof(Entry))) fail("cannot allocate the stack map table");
     mask_ = capacity - 1;
     for (auto* cursor = section.begin; cursor + sizeof(MapHeader) <= section.end;) {

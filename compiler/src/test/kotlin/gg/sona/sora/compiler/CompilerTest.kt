@@ -77,6 +77,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun initialization() = checkRecorded("initialization")
 
     @Test
+    fun guards() = checkRecorded("guards")
+
+    @Test
     fun deferral() = checkRecorded("deferral")
 
     @Test
@@ -246,8 +249,10 @@ abstract class CompilerTest(private val host: ProgramHost) {
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
 
-    protected fun checkRecorded(name: String) =
-        check(name, *checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray())
+    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true) {
+        val lines = checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines()
+        check(name, *lines.toTypedArray(), collections = collections)
+    }
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = run(compile("failures/$name", level))
@@ -280,8 +285,8 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
 
-    private companion object {
+    protected companion object {
         val NORMAL = listOf(false)
-        val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
+        private val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

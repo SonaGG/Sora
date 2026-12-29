@@ -1,7 +1,9 @@
 #include "Pipeline.h"
 
 #include "Conversions.h"
+#include "FailureOutlining.h"
 #include "FrameTables.h"
+#include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
 #include "LengthHoisting.h"
@@ -36,8 +38,10 @@ llvm::OptimizationLevel levelOf(unsigned level) {
 }
 
 void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel level) {
+    bool isFast = !level.isOptimizingForSize() && level.getSpeedupLevel() >= 2;
+    passes.addPass(InitializationChecksPass(isFast));
     passes.addPass(LengthHoistingPass());
-    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    if (!isFast) return;
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());
@@ -78,6 +82,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
     if (level != 0) {
+        outlineFailures(module);
         creditCheapCalls(module);
         limitAbsorption(module);
     }

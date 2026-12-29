@@ -6,7 +6,7 @@ namespace sora {
 
 void MarkMap::initialize(const uint8_t* base, size_t size) {
     base_ = base;
-    bits_ = static_cast<uint64_t*>(reserveLow(size / kBytesPerMarkByte + size / kLineSize, kAddressLimit));
+    bits_ = static_cast<uint64_t*>(reserve(size / kBytesPerMarkByte + size / kLineSize));
     if (!bits_) fail("cannot reserve the mark table");
     lines_ = reinterpret_cast<uint8_t*>(bits_) + size / kBytesPerMarkByte;
 }
