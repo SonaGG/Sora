@@ -85,6 +85,7 @@ fun main() {
     crowding(0)
     missing(false)
     hidden()
+    signing()
     capturing()
     suspending()
     calledBack()

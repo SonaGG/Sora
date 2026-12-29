@@ -63,6 +63,8 @@ oldest berry
 slotted berry last berry
 other berry
 hidden berry
+static
+5
 captured berry
 current berry
 resumed berry

@@ -51,3 +51,9 @@ fun hidden() {
     println(cup.content.name)
     reference.dispose()
 }
+
+fun signing() {
+    println(Sign.text.toString())
+    Sign.text = 5
+    println(Sign.text.toString())
+}
