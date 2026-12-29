@@ -114,6 +114,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     llvm::ModuleAnalysisManager modules;
     llvm::PipelineTuningOptions tuning;
     tuning.MergeFunctions = level != 0;
+    tuning.SLPVectorization = level != 0;
     llvm::PassBuilder builder(&machine, tuning);
     builder.registerModuleAnalyses(modules);
     builder.registerCGSCCAnalyses(components);

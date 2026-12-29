@@ -128,6 +128,9 @@ class NativeCodegenTest {
         assertFalse("@sora_allocate" in body.substringAfterLast("@sora_remember"), code)
     }
 
+    @Test
+    fun joinsScalarOperations() = assertContains(ir(SampleModules.fourSums()), "fadd <4 x float>")
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 

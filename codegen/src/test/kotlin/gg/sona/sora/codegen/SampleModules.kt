@@ -110,6 +110,19 @@ internal object SampleModules {
         return module
     }
 
+    fun fourSums(): MirModule {
+        val module = MirModule("sample")
+        val run = MirFunction("run", MirType.VOID, listOf(MirType.PTR, MirType.F32), FunctionFlag.EXPORTED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        builder.startBlock()
+        val addresses = List(4) { builder.offset(builder.parameter(0), it * 4) }
+        val sums = addresses.map { builder.binary(MirOp.FADD, builder.load(MirType.F32, it, 4), builder.parameter(1)) }
+        addresses.zip(sums).forEach { (address, sum) -> builder.store(address, sum, 4) }
+        builder.ret()
+        return module
+    }
+
     private fun foreign(name: String, result: MirType, parameters: List<MirType>): MirFunction =
         MirFunction("knifunptr_platform_posix_$name#0", result, parameters, FunctionFlag.FOREIGN.mask)
 
