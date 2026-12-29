@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <mach/mach.h>
+#include <mach/thread_state.h>
 
 #include "Platform.h"
 #include "Threading.h"

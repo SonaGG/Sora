@@ -59,7 +59,8 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
 
     private fun buildWithClang() {
         val flags = compilerFlags.get().joinToString(" ")
-        val linkers = listOf("EXE", "SHARED").map { "-DCMAKE_${it}_LINKER_FLAGS=-fuse-ld=lld" }
+        val linker = if (HostPlatform.current.isMac) "--ld-path=/usr/bin/ld" else "-fuse-ld=lld"
+        val linkers = listOf("EXE", "SHARED").map { "-DCMAKE_${it}_LINKER_FLAGS=$linker" }
         val compiler = listOf("-DCMAKE_CXX_COMPILER=${llvmHome.get()}/bin/clang++", "-DCMAKE_CXX_FLAGS=$flags") + linkers
         val tools = listOf("ar" to "AR", "ranlib" to "RANLIB").map { (tool, name) -> "-DCMAKE_$name=${llvmHome.get()}/bin/llvm-$tool" }
         processes.exec { commandLine(listOf("cmake") + configuration() + compiler + tools) }

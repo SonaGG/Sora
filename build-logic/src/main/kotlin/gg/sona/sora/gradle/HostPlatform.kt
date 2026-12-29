@@ -9,6 +9,7 @@ enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, 
 
     val isWindows: Boolean get() = name.startsWith("WINDOWS")
     val isLinux: Boolean get() = name.startsWith("LINUX")
+    val isMac: Boolean get() = name.startsWith("MACOS")
 
     val stockCompilerArguments: List<String> get() = if (name.endsWith("ARM64") && !name.startsWith("MACOS")) listOf("-Dos.arch=amd64") else emptyList()
 
