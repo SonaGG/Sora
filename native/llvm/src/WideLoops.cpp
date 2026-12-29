@@ -148,7 +148,8 @@ private:
 
 llvm::PreservedAnalyses WideLoopsPass::run(llvm::Module& module, llvm::ModuleAnalysisManager& analyses) {
     auto& triple = module.getTargetTriple();
-    if (triple.getArch() != llvm::Triple::x86_64 || !(triple.isOSWindows() || triple.isOSLinux())) return llvm::PreservedAnalyses::all();
+    bool isSupported = triple.getArch() == llvm::Triple::x86_64 && (triple.isOSWindows() || triple.isOSLinux());
+    if (!isSupported || largestLevel_ < std::begin(kVersions)->level) return llvm::PreservedAnalyses::all();
     auto& functions = analyses.getResult<llvm::FunctionAnalysisManagerModuleProxy>(module).getManager();
     std::vector<llvm::Function*> managed;
     for (auto& function : module) {
