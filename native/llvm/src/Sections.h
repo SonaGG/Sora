@@ -5,12 +5,11 @@
 namespace llvm {
 
 class AsmPrinter;
-class MCSection;
 
 }
 
 namespace sora {
 
-llvm::MCSection* dataSection(llvm::AsmPrinter& printer, llvm::StringRef name);
+void openDataSection(llvm::AsmPrinter& printer, llvm::StringRef name);
 
 }

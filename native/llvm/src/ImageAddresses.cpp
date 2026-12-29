@@ -1,5 +1,6 @@
 #include "ImageAddresses.h"
 
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/Operator.h"
 #include "llvm/Transforms/Utils/ModuleUtils.h"
@@ -14,8 +15,14 @@ constexpr char kAddresses[] = "image_addresses";
 constexpr char kSection[] = "__DATA,__addresses,regular,live_support";
 
 constexpr char kSharedSection[] = "sora_addresses";
+constexpr char kIndirect[] = "indirect_address";
+constexpr uint64_t kIndirectMark = 1;
 
 bool isRelocated(const llvm::Module& module) { return module.getTargetTriple().isOSBinFormatMachO(); }
+
+bool usesHeader(const llvm::Module& module) { return isRelocated(module) && module.getTargetTriple().isAArch64(); }
+
+bool needsDefinitions(const llvm::Module& module) { return isRelocated(module) && !usesHeader(module); }
 
 class AddressRewriter {
 public:
@@ -45,8 +52,10 @@ private:
 
     llvm::Constant* rewrite(llvm::Constant* value, uint64_t position) {
         if (auto* address = addressOf(value)) {
-            positions_.push_back(position);
-            return difference(address, isRelocated(module_) ? header() : at(*global_, position));
+            auto* missing = needsDefinitions(module_) ? undefined(address) : nullptr;
+            positions_.push_back({position, missing != nullptr});
+            if (missing) address = llvm::ConstantExpr::getPtrToInt(indirection(*missing), long_);
+            return difference(address, usesHeader(module_) ? header() : at(*global_, position));
         }
         if (!llvm::isa<llvm::ConstantStruct, llvm::ConstantArray>(value)) return value;
         auto* structure = llvm::dyn_cast<llvm::StructType>(value->getType());
@@ -74,6 +83,19 @@ private:
         return llvm::isa<llvm::PtrToIntOperator>(base) ? wide : nullptr;
     }
 
+    llvm::GlobalValue* undefined(llvm::Constant* address) {
+        auto* target = llvm::dyn_cast<llvm::GlobalValue>(address->getOperand(0)->stripPointerCasts());
+        return target && target->isDeclarationForLinker() ? target : nullptr;
+    }
+
+    llvm::Constant* indirection(llvm::GlobalValue& target) {
+        auto& slot = indirections_[&target];
+        if (slot) return slot;
+        slot = new llvm::GlobalVariable(module_, target.getType(), true, llvm::GlobalValue::PrivateLinkage, &target, kIndirect);
+        slot->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+        return slot;
+    }
+
     llvm::Constant* difference(llvm::Constant* address, llvm::Constant* origin) {
         auto* base = llvm::ConstantExpr::getPtrToInt(origin, long_);
         return llvm::ConstantExpr::getTrunc(llvm::ConstantExpr::getSub(address, base), short_);
@@ -96,8 +118,8 @@ private:
         auto* type = llvm::ArrayType::get(short_, positions_.size());
         auto* table = new llvm::GlobalVariable(module_, type, false, llvm::GlobalValue::InternalLinkage, nullptr, kAddresses);
         llvm::SmallVector<llvm::Constant*> entries;
-        for (auto position : positions_) {
-            auto* target = llvm::ConstantExpr::getPtrToInt(at(global, position), long_);
+        for (auto [position, isIndirect] : positions_) {
+            auto* target = llvm::ConstantExpr::getPtrToInt(at(global, position + (isIndirect ? kIndirectMark : 0)), long_);
             entries.push_back(difference(target, at(*table, entries.size() * 4)));
         }
         table->setInitializer(llvm::ConstantArray::get(type, entries));
@@ -112,7 +134,8 @@ private:
     llvm::Type* short_;
     llvm::Type* long_;
     llvm::GlobalVariable* global_ = nullptr;
-    llvm::SmallVector<uint64_t> positions_;
+    llvm::SmallVector<std::pair<uint64_t, bool>> positions_;
+    llvm::DenseMap<llvm::GlobalValue*, llvm::GlobalVariable*> indirections_;
 };
 
 }

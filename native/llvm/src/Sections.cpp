@@ -8,9 +8,12 @@
 #include "llvm/MC/MCSectionCOFF.h"
 #include "llvm/MC/MCSectionELF.h"
 #include "llvm/MC/MCSectionMachO.h"
+#include "llvm/MC/MCStreamer.h"
 #include "llvm/Target/TargetMachine.h"
 
 namespace sora {
+
+namespace {
 
 llvm::MCSection* dataSection(llvm::AsmPrinter& printer, llvm::StringRef name) {
     auto& context = printer.OutContext;
@@ -23,6 +26,15 @@ llvm::MCSection* dataSection(llvm::AsmPrinter& printer, llvm::StringRef name) {
                                        llvm::SectionKind::getReadOnlyWithRel());
     }
     return context.getELFSection(name, llvm::ELF::SHT_PROGBITS, llvm::ELF::SHF_ALLOC);
+}
+
+}
+
+void openDataSection(llvm::AsmPrinter& printer, llvm::StringRef name) {
+    auto& stream = *printer.OutStreamer;
+    stream.switchSection(dataSection(printer, name));
+    stream.emitValueToAlignment(llvm::Align(4));
+    if (printer.TM.getTargetTriple().isOSBinFormatMachO()) stream.emitLabel(printer.OutContext.createLinkerPrivateTempSymbol());
 }
 
 }

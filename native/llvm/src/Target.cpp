@@ -27,6 +27,12 @@ std::string cacheKey(const SoraOptions& options, bool sharesSlots) {
     return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|slots" : "").append(options.shared ? "|shared" : "");
 }
 
+#ifdef __APPLE__
+constexpr unsigned kReferencesInRegisters = 6;
+#else
+constexpr unsigned kReferencesInRegisters = 8;
+#endif
+
 template <typename Value>
 void setDefault(llvm::StringRef name, Value value) {
     auto* option = llvm::cl::getRegisteredOptions().lookup(name);
@@ -49,7 +55,7 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
-        setDefault<unsigned>("max-registers-for-gc-values", 8);
+        setDefault<unsigned>("max-registers-for-gc-values", kReferencesInRegisters);
         setDefault<bool>("fixup-allow-gcptr-in-csr", true);
         setDefault<bool>("simplifycfg-merge-compatible-invokes", false);
     });

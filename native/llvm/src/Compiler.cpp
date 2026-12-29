@@ -12,6 +12,8 @@
 #include "sora_llvm.h"
 #include "llvm/Bitcode/BitcodeReader.h"
 #include "llvm/Bitcode/BitcodeWriter.h"
+#include "llvm/IR/DiagnosticInfo.h"
+#include "llvm/IR/DiagnosticPrinter.h"
 #include "llvm/IR/LegacyPassManager.h"
 
 namespace sora {
@@ -36,13 +38,23 @@ std::string emit(llvm::Module& module, llvm::TargetMachine& machine, OutputKind 
     return {};
 }
 
+void recordFailure(const llvm::DiagnosticInfo* diagnostic, void* failures) {
+    if (diagnostic->getSeverity() != llvm::DS_Error) return;
+    llvm::raw_string_ostream stream(*static_cast<std::string*>(failures));
+    llvm::DiagnosticPrinterRawOStream printer(stream);
+    diagnostic->print(printer);
+    stream << '\n';
+}
+
 template <typename Load>
 void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     initializeTargets();
     std::string error;
     auto* machine = targetMachine(options, false, error);
     if (!machine) return publish(result, error, true);
+    std::string failures;
     llvm::LLVMContext context;
+    context.setDiagnosticHandlerCallBack(recordFailure, &failures);
     auto module = load(context, *machine, error);
     if (!module) return publish(result, error.empty() ? "malformed module" : error, true);
     llvm::SmallVector<char, 0> output;
@@ -54,6 +66,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
         if (options.shared) prepareSharedLibrary(*module);
     }
     if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
+    if (error.empty()) error = failures;
     if (!error.empty()) return publish(result, error, true);
     publish(result, {output.data(), output.size()}, false);
 }

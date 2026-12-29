@@ -38,8 +38,7 @@ public:
     void endModule() override {
         if (functions_.empty()) return;
         auto& stream = *printer_.OutStreamer;
-        stream.switchSection(dataSection(printer_, "traces"));
-        stream.emitValueToAlignment(llvm::Align(4));
+        openDataSection(printer_, "traces");
         stream.emitInt32(functions_.size());
         stream.emitInt32(encoder_.scopes().size());
         stream.emitInt32(encoder_.strings().size());

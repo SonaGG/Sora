@@ -33,8 +33,7 @@ public:
         stackPointer_ = printer.TM.getTargetTriple().isAArch64() ? 31 : 7;
         encode(maps);
         auto& stream = *printer.OutStreamer;
-        stream.switchSection(dataSection(printer, "gcmaps"));
-        stream.emitValueToAlignment(llvm::Align(4));
+        openDataSection(printer, "gcmaps");
         stream.emitInt32(recordCount_);
         stream.emitInt32(functions_.size());
         stream.emitInt32(maps_.size());
