@@ -161,7 +161,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private companion object {
         val SLOT_ORDER = compareByDescending<Selector> { it.targets.size.takeHighestOneBit() }.thenBy { it.declaration.name }.thenBy { it.declaration.identity }
         const val MAXIMUM_COMPARED = 4
-        const val MAXIMUM_CHOICES = 3
+        const val MAXIMUM_CHOICES = 2
         const val TINY_SIZE = 24
         const val TINY_BLOCKS = 3
         const val MAXIMUM_DEPTH = 2
