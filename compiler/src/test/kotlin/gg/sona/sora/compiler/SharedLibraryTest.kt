@@ -27,7 +27,7 @@ class SharedLibraryTest : ProgramTest(ProgramHost.current) {
     }
 
     private fun compileShared(level: OptimizationLevel, collectsAlways: Boolean) = Files.createTempDirectory(LIBRARIES.createDirectories(), "run").resolve("shared-$level-$collectsAlways${host.target.sharedExtension}").also {
-        compiler.compile(klibs, "", it, host.target, level, collectsAlways, exporting = setOf(klibs.first()))
+        compiler.compile(klibs, "", it, host.target, level, collectsAlways, exporting = setOf(klibs.single { it.endsWith("programs.klib") }))
         assertContains(it.resolveSibling("shared-$level-${collectsAlways}_api.h").readText(), "int32_t shared_visit(int32_t, void*);")
     }
 
