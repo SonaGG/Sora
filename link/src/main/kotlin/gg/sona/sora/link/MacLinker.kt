@@ -19,7 +19,7 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
     override fun arguments(request: LinkRequest): List<String> = buildList {
         addAll(listOf("/usr/bin/ld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
         addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs"))
-        OPTIONAL_SYMBOLS.forEach { addAll(listOf("-U", "_sora_$it")) }
+        OptionalSymbols.names.forEach { addAll(listOf("-U", "_$it")) }
         if (!request.keepsSymbols) addAll(listOf("-S", "-x"))
         if (request.objectCount > 1) add("-force_load")
         request.inputs.mapTo(this, Path::toString)
@@ -29,7 +29,5 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
 
     private companion object {
         const val SYSTEM_VERSION = "12.0"
-        val ARRAYS = listOf("", "boolean_", "byte_", "char_", "short_", "int_", "long_", "float_", "double_", "native_ptr_").map { "${it}array_type" }
-        val OPTIONAL_SYMBOLS = ARRAYS + listOf("string_type", "static_objects", "static_references")
     }
 }

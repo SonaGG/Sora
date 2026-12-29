@@ -1,11 +1,12 @@
 #include <errno.h>
 #include <mach/mach.h>
-#include <mach/thread_state.h>
 
 #include "Platform.h"
 #include "Threading.h"
 
 extern "C" {
+
+#include <mach/thread_state.h>
 
 int __ulock_wait(uint32_t operation, void* address, uint64_t value, uint32_t microseconds);
 int __ulock_wake(uint32_t operation, void* address, uint64_t value);

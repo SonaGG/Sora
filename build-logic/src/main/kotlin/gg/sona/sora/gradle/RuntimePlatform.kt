@@ -1,7 +1,7 @@
 package gg.sona.sora.gradle
 
 private val ARRAYS = listOf("", "boolean_", "byte_", "char_", "short_", "int_", "long_", "float_", "double_", "native_ptr_").map { "${it}array_type" }
-private val OPTIONAL_SYMBOLS = (ARRAYS + listOf("string_type", "static_objects", "static_references")).flatMap { listOf("-U", "_sora_$it") }
+private val OPTIONAL_SYMBOLS = (ARRAYS + listOf("string_type", "static_objects", "static_references")).map { "sora_$it" }.plus("Kotlin_Internal_GC_GCInfoBuilder_setSweepStats").flatMap { listOf("-U", "_$it") }
 
 enum class RuntimePlatform(
     val directory: String,

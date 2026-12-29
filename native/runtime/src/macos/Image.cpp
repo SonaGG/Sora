@@ -2,6 +2,7 @@
 
 #include "Platform.h"
 #include "ProgramArguments.h"
+#include "ProgramUnwinding.h"
 
 extern "C" {
 
@@ -32,6 +33,7 @@ void relocateAddresses() {
 int main(int count, char** arguments) {
     sora::programArguments = {count, arguments};
     relocateAddresses();
+    sora::prepareUnwinding();
     sora_start();
 }
 

@@ -6,6 +6,7 @@
 
 #include "CompactTable.h"
 #include "Platform.h"
+#include "ProgramUnwinding.h"
 
 extern "C" {
 
@@ -77,12 +78,14 @@ UnwindSection sectionOf(const mach_header_64* header, const void* index, const v
     return {begin, begin + size, static_cast<const uint8_t*>(index), static_cast<const uint8_t*>(descriptions)};
 }
 
-UnwindSection findProgram() {
-    unsigned long size;
-    auto* index = getsectiondata(&_mh_execute_header, "__TEXT", "__unwind_info", &size);
-    return sectionOf(&_mh_execute_header, index, getsectiondata(&_mh_execute_header, "__TEXT", "__eh_frame", &size));
+UnwindSection program;
+
 }
 
+void prepareUnwinding() {
+    unsigned long size;
+    auto* index = getsectiondata(&_mh_execute_header, "__TEXT", "__unwind_info", &size);
+    program = sectionOf(&_mh_execute_header, index, getsectiondata(&_mh_execute_header, "__TEXT", "__eh_frame", &size));
 }
 
 UnwindEntry UnwindSection::find(uintptr_t address) const {
@@ -92,10 +95,7 @@ UnwindEntry UnwindSection::find(uintptr_t address) const {
     return {nullptr, begin + entry.function, entry.encoding};
 }
 
-UnwindSection UnwindSection::ofProgram() {
-    static const UnwindSection program = findProgram();
-    return program;
-}
+UnwindSection UnwindSection::ofProgram() { return program; }
 
 UnwindSection UnwindSection::ofLibrary(uintptr_t address) {
     dyld_unwind_sections found;
