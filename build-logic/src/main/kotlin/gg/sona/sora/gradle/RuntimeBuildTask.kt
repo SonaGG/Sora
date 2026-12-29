@@ -6,6 +6,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
@@ -16,6 +17,7 @@ import org.gradle.process.ExecOperations
 import java.io.File
 import javax.inject.Inject
 
+@CacheableTask
 abstract class RuntimeBuildTask @Inject constructor(
     private val processes: ExecOperations,
     private val files: FileSystemOperations,
@@ -47,7 +49,7 @@ abstract class RuntimeBuildTask @Inject constructor(
         val includes = headers.map { it.parent }.distinct().flatMap { listOf("-iquote", it) }
         val objects = units.map { compile(it, includes) }
         processes.exec {
-            executable = "${llvmHome.get()}/bin/llvm-ar"
+            executable = HostPlatform.current.executable("${llvmHome.get()}/bin/llvm-ar")
             args("rcsD", output.resolve("libsora.a").absolutePath)
             args(objects.map(File::getAbsolutePath))
         }
@@ -56,7 +58,7 @@ abstract class RuntimeBuildTask @Inject constructor(
     private fun compile(source: File, includes: List<String>): File {
         val output = temporaryDir.resolve("${source.name}.o")
         processes.exec {
-            executable = "${llvmHome.get()}/bin/clang++"
+            executable = HostPlatform.current.executable("${llvmHome.get()}/bin/clang++")
             args("-target", triple.get(), "--sysroot=${sysroot.get()}")
             args(flags.get())
             args(includes)

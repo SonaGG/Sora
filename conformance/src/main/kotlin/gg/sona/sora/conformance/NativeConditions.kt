@@ -1,14 +1,17 @@
 package gg.sona.sora.conformance
 
+import gg.sona.sora.codegen.Target
+
 class NativeConditions(private val optimizationMode: String) {
+    private val isApple = Target.host.name.startsWith("MACOS")
     private val properties = mapOf(
         "optimizationMode" to optimizationMode,
         "cacheMode" to "NO",
         "gcScheduler" to "ADAPTIVE",
-        "target" to "mingw_x64",
-        "targetFamily" to "MINGW",
-        "targetArchitecture" to "X64",
-        "isAppleTarget" to "false",
+        "target" to Target.host.klibName,
+        "targetFamily" to if (Target.host.isWindows) "MINGW" else if (isApple) "OSX" else "LINUX",
+        "targetArchitecture" to if (Target.host.klibName.endsWith("arm64")) "ARM64" else "X64",
+        "isAppleTarget" to isApple.toString(),
         "targetSupportsCoreSymbolication" to "false",
     )
 

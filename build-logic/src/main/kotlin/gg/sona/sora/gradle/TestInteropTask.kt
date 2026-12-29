@@ -3,6 +3,7 @@ package gg.sona.sora.gradle
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -28,7 +29,10 @@ abstract class TestInteropTask @Inject constructor(
     abstract val kotlinNativeHome: Property<String>
 
     @get:Input
-    abstract val dependencies: Property<String>
+    abstract val compilerFlags: ListProperty<String>
+
+    @get:Input
+    abstract val llvmHome: Property<String>
 
     @get:Input
     abstract val platform: Property<RuntimePlatform>
@@ -57,16 +61,16 @@ abstract class TestInteropTask @Inject constructor(
         }
     }
 
+    private fun tool(name: String): String = HostPlatform.current.executable("${llvmHome.get()}/bin/$name")
+
     private fun archive(directory: File, name: String) {
-        val tools = "${dependencies.get()}/llvm-21-x86_64-windows-dev-150/bin"
         val platform = platform.get()
         val compiled = File(temporaryDir, "$name.o").path
         val archive = File(temporaryDir, "lib$name.a").apply { delete() }.path
         processes.exec {
-            commandLine("$tools/clang++.exe", "--target=${platform.triple}", "--sysroot=${dependencies.get()}/${platform.sysroot}")
-            args(platform.toolchainFlags(dependencies.get()))
+            commandLine(tool("clang++"), "--target=${platform.triple}", *compilerFlags.get().toTypedArray())
             args("-O1", "-c", "$directory/$name.cpp", "-o", compiled)
         }
-        processes.exec { commandLine("$tools/llvm-ar.exe", "rcs", archive, compiled) }
+        processes.exec { commandLine(tool("llvm-ar"), "rcs", archive, compiled) }
     }
 }

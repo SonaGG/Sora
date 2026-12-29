@@ -4,7 +4,7 @@ namespace sora {
 
 namespace {
 
-String* nameOf(TypeInfo* type) { return reinterpret_cast<String*>(static_cast<uintptr_t>(type->name)); }
+String* nameOf(TypeInfo* type) { return inImage<String>(type->name); }
 
 String* slice(String* name, size_t start, size_t end) {
     return String::slice(name, sizeof(String) + (start << name->isWide), end - start, name->isWide);

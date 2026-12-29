@@ -20,14 +20,15 @@ template <typename Visit>
 void visitStaticObjects(Visit visit) {
     if (!&sora_static_objects) return;
     for (uint32_t index = 0; index < sora_static_objects.count; ++index) {
-        visit(reinterpret_cast<Object*>(static_cast<uintptr_t>(sora_static_objects.addresses[index])));
+        visit(inImage<Object>(sora_static_objects.addresses[index]));
     }
 }
 
 inline void compressStaticReferences() {
     if (!&sora_static_references) return;
     for (uint32_t index = 0; index < sora_static_references.count; ++index) {
-        *reinterpret_cast<uint32_t*>(static_cast<uintptr_t>(sora_static_references.addresses[index])) >>= kReferenceShift;
+        auto* reference = inImage<CompressedReference>(sora_static_references.addresses[index]);
+        *reference = compress(inImage<Object>(*reference));
     }
 }
 

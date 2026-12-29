@@ -1,3 +1,5 @@
+import gg.sona.sora.gradle.SoraToolchain
+
 plugins {
     id("sora.kotlin")
 }
@@ -26,7 +28,7 @@ val snapshot = tasks.register<Sync>("snapshot") {
 
 tasks.register<JavaExec>("run") {
     val directory = layout.buildDirectory.dir("snapshot")
-    val konan = providers.systemProperty("user.home").map { "$it/.konan" }
+    val toolchain = SoraToolchain(providers)
     val project = layout.projectDirectory.asFile
     dependsOn(snapshot)
     group = "verification"
@@ -41,9 +43,7 @@ tasks.register<JavaExec>("run") {
         listOf(
             "-Dsora.native.dir=$snapshotDirectory/native",
             "-Dsora.runtime.dir=$snapshotDirectory/runtime",
-            "-Dsora.dependencies=${konan.get()}/dependencies",
-            "-Dsora.kotlin.home=${konan.get()}/kotlin-native-prebuilt-windows-x86_64-2.4.21",
             "-Dsora.conformance.home=$project",
-        )
+        ) + toolchain.properties()
     }
 }

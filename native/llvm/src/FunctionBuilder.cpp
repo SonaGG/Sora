@@ -1,5 +1,6 @@
 #include "FunctionBuilder.h"
 
+#include "ImageAddresses.h"
 #include "llvm/IR/Intrinsics.h"
 #include "llvm/IR/MDBuilder.h"
 
@@ -89,8 +90,7 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::ByValue: return first(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
-        case Op::ToPointer:
-            return builder_.CreateIntToPtr(builder_.CreateZExt(first(index), builder_.getInt64Ty()), typeOf(index));
+        case Op::ToPointer: return pointerInImage(builder_, first(index), typeOf(index));
         default: return record_.op(index) < Op::FNeg ? emitBinary(index) : emitConversion(index);
     }
 }

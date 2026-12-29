@@ -9,13 +9,13 @@ import kotlin.io.path.listDirectoryEntries
 
 internal object RealKlibs {
     private val home = Path.of(System.getProperty("user.home"))
-    private val distribution = home.resolve(".konan/kotlin-native-prebuilt-windows-x86_64-2.4.21/klib")
+    private val distribution = Path.of(System.getProperty("sora.kotlin.home"), "klib")
     private val gradleCache = home.resolve(".gradle/caches/modules-2")
 
     val standardLibrary: Path = distribution.resolve("common/stdlib")
 
     fun platform(): List<Path> {
-        val directory = distribution.resolve("platform/mingw_x64")
+        val directory = distribution.resolve("platform/${System.getProperty("sora.host.klib")}")
         return if (directory.isDirectory()) directory.listDirectoryEntries().filter { it.isDirectory() }.sorted() else emptyList()
     }
 

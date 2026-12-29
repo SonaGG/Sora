@@ -12,21 +12,29 @@ namespace sora {
 
 namespace {
 
+#ifdef __aarch64__
+constexpr int kBarrier = 283;
+#else
 constexpr int kBarrier = 324;
+#endif
 constexpr int kPrivateExpedited = 1 << 3;
 constexpr int kRegisterPrivateExpedited = 1 << 4;
 constexpr int64_t kSecond = 1000000000;
-constexpr size_t kPage = 4096;
 
 bool isRegistered;
 
 void wake(const uint32_t* address, int count) { syscall(SYS_futex, address, FUTEX_WAKE_PRIVATE, count, nullptr, nullptr, 0); }
 
 void changeProtection() {
+#ifdef __aarch64__
+    fail("the kernel does not support memory barriers");
+#else
+    constexpr size_t kPage = 4096;
     alignas(kPage) static uint8_t page[kPage];
     mprotect(page, kPage, PROT_READ | PROT_WRITE);
     __atomic_fetch_add(page, 1, __ATOMIC_SEQ_CST);
     mprotect(page, kPage, PROT_READ);
+#endif
 }
 
 }

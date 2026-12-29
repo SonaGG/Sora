@@ -60,6 +60,7 @@ abstract class TestProgramsTask @Inject constructor(
         files.delete { delete(output.listFiles()) }
         processes.exec {
             executable = File(System.getProperty("java.home"), "bin/java").path
+            args(HostPlatform.current.stockCompilerArguments)
             args("-Xmx2g", "-Dkonan.home=${kotlinNativeHome.get()}", "-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED")
             args("-cp", "${kotlinNativeHome.get()}/konan/lib/kotlin-native-compiler-embeddable.jar")
             args("org.jetbrains.kotlin.cli.utilities.MainKt", "konanc")

@@ -76,7 +76,12 @@ class Compiler(
         return report
     }
 
-    private fun abi(target: Target): ForeignAbi = if (target == Target.WINDOWS_X64) ForeignAbi.WINDOWS_X64 else ForeignAbi.SYSTEM_V_X64
+    private fun abi(target: Target): ForeignAbi = when (target) {
+        Target.WINDOWS_X64 -> ForeignAbi.WINDOWS_X64
+        Target.LINUX_X64, Target.MACOS_X64 -> ForeignAbi.SYSTEM_V_X64
+        Target.LINUX_ARM64, Target.WINDOWS_ARM64 -> ForeignAbi.PROCEDURE_CALL_ARM64
+        Target.MACOS_ARM64 -> ForeignAbi.APPLE_ARM64
+    }
 
     companion object {
         fun fromSystemProperties(

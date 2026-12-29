@@ -32,6 +32,7 @@ enum Instruction : uint8_t {
     kDefineFrameOffsetSigned = 0x13,
     kValueOffset = 0x14,
     kValueExpression = 0x16,
+    kNegateSignature = 0x2D,
     kArgumentsSize = 0x2E,
     kAdvance = 0x40,
     kOffset = 0x80,
@@ -93,7 +94,8 @@ private:
     uintptr_t execute(uint8_t code, uintptr_t location) {
         intptr_t index;
         switch (code) {
-            case kNop: break;
+            case kNop:
+            case kNegateSignature: break;
             case kSetLocation: return common_.pointers.read(reader_) - location;
             case kAdvance1: return reader_.take<uint8_t>() * common_.codeAlignment;
             case kAdvance2: return reader_.take<uint16_t>() * common_.codeAlignment;

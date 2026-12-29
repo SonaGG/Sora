@@ -1,24 +1,21 @@
 import gg.sona.sora.gradle.CodeRulesTask
 import gg.sona.sora.gradle.NativeBuildTask
+import gg.sona.sora.gradle.SoraToolchain
 
 plugins {
     base
 }
+
+val toolchain = SoraToolchain(providers)
 
 val nativeBuild = tasks.register<NativeBuildTask>("nativeBuild") {
     sources.from(fileTree(layout.projectDirectory) {
         include("CMakeLists.txt", "include/**", "src/**")
     })
     sourceDirectory.set(layout.projectDirectory)
-    llvmHome.set(
-        providers.gradleProperty("sora.llvm.home").orElse(
-            providers.systemProperty("user.home").map { "$it/.konan/dependencies/llvm-21-x86_64-windows-dev-150" },
-        ),
-    )
-    visualStudioHome.set(
-        providers.gradleProperty("sora.vs.home")
-            .orElse("C:/Program Files/Microsoft Visual Studio/18/Community"),
-    )
+    llvmHome.set(toolchain.llvm)
+    visualStudioHome.set(providers.gradleProperty("sora.vs.home"))
+    if (!toolchain.host.isWindows) compilerFlags.set(toolchain.compilerFlags(toolchain.host.runtime))
     outputDirectory.set(layout.buildDirectory.dir("native"))
 }
 

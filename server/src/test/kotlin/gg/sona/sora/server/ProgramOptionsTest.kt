@@ -19,7 +19,7 @@ class ProgramOptionsTest {
         )
         assertEquals(listOf("main", "first", "second").map(directory::resolve), options.klibs)
         assertEquals("sample.app/main", options.entry)
-        assertEquals(directory.resolve("app.exe"), options.output)
+        assertEquals(directory.resolve("app${Target.host.extension}"), options.output)
         assertEquals(OptimizationLevel.RELEASE, options.level)
     }
 
@@ -58,7 +58,7 @@ class ProgramOptionsTest {
     fun usesTheDefaultsOfTheStockCompiler() {
         val options = ProgramOptions.parse(directory, listOf("-Xinclude=main"))
         assertEquals("/main", options.entry)
-        assertEquals(directory.resolve("program.exe"), options.output)
+        assertEquals(directory.resolve("program${Target.host.extension}"), options.output)
         assertEquals(OptimizationLevel.DEBUG, options.level)
         assertEquals(emptyList(), options.tuning.warnings)
         assertTrue(options.usesPlatform)

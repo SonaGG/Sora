@@ -1,0 +1,39 @@
+name: Set up the build
+description: Installs the JDK, the LLVM and Kotlin/Native toolchain and Gradle
+inputs:
+  host:
+    description: Machine that runs the build, such as linux-x64
+    required: true
+  saves-gradle:
+    description: Whether to save the Gradle caches for later runs
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 25
+        architecture: ${{ endsWith(inputs.host, 'arm64') && 'aarch64' || 'x64' }}
+    - id: toolchain
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.konan/kotlin-native-prebuilt-*
+          ~/.konan/dependencies
+        key: toolchain-${{ inputs.host }}-${{ hashFiles('ci/toolchain.py', 'ci/toolchain.sha256') }}
+    - if: steps.toolchain.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        python="$(command -v python3 || command -v python)"
+        "$python" ci/toolchain.py ${{ inputs.host }} ~/.konan
+    - if: steps.toolchain.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.konan/kotlin-native-prebuilt-*
+          ~/.konan/dependencies
+        key: ${{ steps.toolchain.outputs.cache-primary-key }}
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-read-only: ${{ inputs.saves-gradle != 'true' }}

@@ -5,7 +5,7 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 
 internal object PlatformKlibs {
-    private val distribution = Path.of(System.getProperty("user.home"), ".konan/kotlin-native-prebuilt-windows-x86_64-2.4.21/klib")
+    private val distribution = Path.of(System.getProperty("sora.kotlin.home"), "klib")
 
     val standardLibrary: Path = distribution.resolve("common/stdlib")
 

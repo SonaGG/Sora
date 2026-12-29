@@ -1,5 +1,6 @@
 package gg.sona.sora.conformance
 
+import gg.sona.sora.codegen.Target
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
@@ -17,7 +18,7 @@ object Main {
             System.err.println("${failure.message}\n${Options.USAGE}")
             exitProcess(2)
         }
-        ProcessorLimit.apply(processors)
+        if (Target.host.isWindows) ProcessorLimit.apply(processors)
         val home = directory("sora.conformance.home")
         val kotlinHome = directory("sora.kotlin.home")
         val checkout = home.resolve("out/box-tests")
@@ -27,6 +28,10 @@ object Main {
         val (report, duration) = measureTimedValue { measure(home, kotlinHome, tests, options) }
         write(home.resolve("build/report"), report)
         println("Finished in $duration")
+        if (report.passRate < options.minimum) {
+            System.err.println("Fewer than ${options.minimum}% of the tests passed")
+            exitProcess(1)
+        }
         exitProcess(0)
     }
 

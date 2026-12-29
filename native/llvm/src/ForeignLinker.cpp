@@ -28,12 +28,23 @@ llvm::Value* adaptWord(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Typ
     return builder.CreateBitOrPointerCast(builder.CreateIntCast(bits, builder.getIntNTy(layout.getTypeSizeInBits(type)), false), type);
 }
 
+llvm::Value* copyWords(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
+    auto& layout = builder.GetInsertBlock()->getDataLayout();
+    if (layout.getTypeStoreSize(value->getType()) != layout.getTypeStoreSize(type)) return nullptr;
+    auto& start = builder.GetInsertBlock()->getParent()->getEntryBlock();
+    llvm::IRBuilder<> entry(&start, start.getFirstInsertionPt());
+    auto* memory = entry.CreateAlloca(type);
+    builder.CreateStore(value, memory);
+    return builder.CreateLoad(type, memory);
+}
+
 llvm::Value* adapt(llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
     auto* source = value->getType();
     if (source == type) return value;
-    if (source->isVoidTy() || type->isVoidTy() || source->isStructTy() != type->isStructTy()) return nullptr;
-    if (!type->isStructTy()) return adaptWord(builder, value, type);
-    if (source->getStructNumElements() != type->getStructNumElements()) return nullptr;
+    if (source->isVoidTy() || type->isVoidTy() || source->isAggregateType() != type->isAggregateType()) return nullptr;
+    if (!type->isAggregateType()) return adaptWord(builder, value, type);
+    bool isPair = source->isStructTy() && type->isStructTy() && source->getStructNumElements() == type->getStructNumElements();
+    if (!isPair) return copyWords(builder, value, type);
     llvm::Value* result = llvm::PoisonValue::get(type);
     for (unsigned index = 0; index < type->getStructNumElements(); ++index) {
         auto* word = adaptWord(builder, builder.CreateExtractValue(value, index), type->getStructElementType(index));

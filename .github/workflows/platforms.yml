@@ -1,0 +1,34 @@
+name: Platforms in progress
+
+on:
+  schedule:
+    - cron: "47 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Choose the hosts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      hosts: ${{ steps.plan.outputs.hosts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        run: echo "hosts=$(jq -c 'map(select(.required | not))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: plan
+    uses: ./.github/workflows/test.yml
+    with:
+      hosts: ${{ needs.plan.outputs.hosts }}

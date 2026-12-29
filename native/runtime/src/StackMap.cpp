@@ -75,7 +75,7 @@ void StackMapTable::insert(uintptr_t address, const uint8_t* map) {
 
 const uint8_t* StackMapTable::find(uintptr_t returnAddress) const {
     for (size_t slot = hash(returnAddress) & mask_; entries_[slot].address; slot = (slot + 1) & mask_) {
-        if (entries_[slot].address == returnAddress) return reinterpret_cast<const uint8_t*>(uintptr_t{entries_[slot].map});
+        if ((kImageBase | entries_[slot].address) == returnAddress) return inImage<const uint8_t>(entries_[slot].map);
     }
     return nullptr;
 }

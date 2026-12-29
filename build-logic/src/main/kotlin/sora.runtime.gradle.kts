@@ -2,14 +2,15 @@ import gg.sona.sora.gradle.CodeRulesTask
 import gg.sona.sora.gradle.RuntimeBuildTask
 import gg.sona.sora.gradle.RuntimePlatform
 import gg.sona.sora.gradle.RuntimeTestTask
+import gg.sona.sora.gradle.SoraToolchain
 
 plugins {
     base
 }
 
-val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
-val compiler = dependencies.map { "$it/llvm-21-x86_64-windows-dev-150" }
-val distribution = providers.gradleProperty("sora.wsl.distribution").orElse("Ubuntu")
+val toolchain = SoraToolchain(providers)
+val dependencies = toolchain.dependencies
+val compiler = toolchain.llvm
 
 fun sourcesFor(platform: RuntimePlatform, directory: String): FileTree = fileTree(layout.projectDirectory.dir(directory)) {
     include("*")
@@ -29,10 +30,10 @@ tasks.check {
     dependsOn(codeRules)
 }
 
-for (platform in RuntimePlatform.entries) {
+for (platform in toolchain.targets.get()) {
     val suffix = platform.taskSuffix
     val platformFlags = dependencies.map(platform::compilerFlags)
-    val platformSysroot = dependencies.map { "$it/${platform.sysroot}" }
+    val platformSysroot = toolchain.sysroot(platform)
 
     val runtimeBuild = tasks.register<RuntimeBuildTask>("runtimeBuild$suffix") {
         sources.from(sourcesFor(platform, "src"))
@@ -60,8 +61,8 @@ for (platform in RuntimePlatform.entries) {
         runtime.from(runtimeBuild)
         llvmHome.set(compiler)
         sysroot.set(platformSysroot)
-        linuxDistribution.set(distribution)
-        executable.set(layout.buildDirectory.file("runtime-test-${platform.directory}${if (platform.isLinux) "" else ".exe"}"))
+        linuxDistribution.set(toolchain.linuxDistribution)
+        executable.set(layout.buildDirectory.file("runtime-test-${platform.directory}${if (platform.isWindows) ".exe" else ""}"))
     }
 
     libraries.configure { into(platform.directory) { from(runtimeBuild) } }

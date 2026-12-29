@@ -1,10 +1,7 @@
 #include "distant.h"
 
 #include <atomic>
-
-#ifdef _WIN32
 #include <stdexcept>
-#endif
 
 namespace {
 
@@ -21,7 +18,6 @@ thread_local Visitor visitor;
 
 int departures(void) { return departed; }
 
-#ifdef _WIN32
 int distant(int value) {
     ++visitor.calls;
     try {
@@ -31,9 +27,3 @@ int distant(int value) {
         return 0;
     }
 }
-#else
-int distant(int value) {
-    ++visitor.calls;
-    return value < 0 ? 0 : value * 3 + 1;
-}
-#endif

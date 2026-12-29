@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: A release, a snapshot, or a dry-run that creates and publishes nothing
+        type: string
+        default: dry-run
+    secrets:
+      MAVEN_USERNAME:
+        required: false
+      MAVEN_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Choose the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      hosts: ${{ steps.hosts.outputs.hosts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          options=()
+          if [ "$MODE" = snapshot ]; then options+=(--snapshot); fi
+          python3 ci/version.py --commit "$GITHUB_SHA" --notes notes.md "${options[@]}"
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - id: hosts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tested="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[].name' | jq -Rnc '[inputs]')"
+          echo "hosts=$(jq -c --argjson tested "$tested" 'map(select("host-" + .name | IN($tested[])))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes.md
+          overwrite: true
+
+  package:
+    name: Package
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: host-*
+          path: build/hosts
+      - env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          ./gradlew :server:archives "-Psora.version=$VERSION" "-Psora.hosts=$PWD/build/hosts"
+          cd server/build/archives
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          path: server/build/archives
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    name: Verify ${{ matrix.host }}
+    needs: [plan, package]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.hosts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: build/archives
+      - name: Build a multiplatform project with the archive
+        shell: bash
+        env:
+          HOST: ${{ matrix.host }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: ci/smoke.sh build/archives/sora-"$VERSION"-"$HOST".* "$VERSION"
+
+  publish:
+    name: Create the GitHub release
+    needs: [plan, verify]
+    if: inputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: archives
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: archives/sora-*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release create "v$VERSION" archives/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sora $VERSION" --notes-file notes.md
+
+  maven:
+    name: Publish to Maven
+    needs: [plan, verify, publish]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (inputs.mode != 'release' || needs.publish.result == 'success') }}
+    continue-on-error: ${{ inputs.mode == 'release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: host-*
+          path: build/hosts
+      - env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+        run: ci/publish.sh

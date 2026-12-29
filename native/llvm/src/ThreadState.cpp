@@ -19,9 +19,9 @@ constexpr char kStopFlag[] = "sora_stop_requested";
 constexpr char kCaptureX64[] = "leaq (%rip), $0\n\tmovq %rsp, $1";
 constexpr char kSavedWindowsX64[] = "=r,=r,~{rbx},~{rbp},~{rsi},~{rdi},~{r12},~{r13},~{r14},~{r15},~{memory}";
 constexpr char kSavedSystemVX64[] = "=r,=r,~{rbx},~{rbp},~{r12},~{r13},~{r14},~{r15},~{memory}";
-constexpr char kCaptureArm64[] = "adr $0, .\n\tmov $1, sp";
+constexpr char kCaptureArm64[] = "adr $0, . + 4\n\tmov $1, sp\n\tstp x29, $1, [$2]";
 constexpr char kSavedArm64[] =
-    "=r,=r,~{x19},~{x20},~{x21},~{x22},~{x23},~{x24},~{x25},~{x26},~{x27},~{x28},~{memory}";
+    "=&r,=&r,r,~{x19},~{x20},~{x21},~{x22},~{x23},~{x24},~{x25},~{x26},~{x27},~{x28},~{memory}";
 
 }
 
@@ -62,10 +62,17 @@ llvm::Value* ThreadState::field(llvm::IRBuilder<>& builder, unsigned offset) {
 llvm::Value* ThreadState::captureAnchor(llvm::IRBuilder<>& builder) {
     auto& triple = module_.getTargetTriple();
     auto* type = llvm::StructType::get(builder.getInt64Ty(), builder.getInt64Ty());
+    if (triple.isAArch64()) {
+        auto& start = builder.GetInsertBlock()->getParent()->getEntryBlock();
+        llvm::IRBuilder<> entry(&start, start.getFirstInsertionPt());
+        auto* registers = entry.CreateAlloca(llvm::ArrayType::get(builder.getInt64Ty(), 2));
+        auto* signature = llvm::FunctionType::get(type, builder.getPtrTy(), false);
+        auto* anchor = builder.CreateCall(llvm::InlineAsm::get(signature, kCaptureArm64, kSavedArm64, true), registers);
+        return builder.CreateInsertValue(anchor, builder.CreatePtrToInt(registers, builder.getInt64Ty()), 1);
+    }
     auto* signature = llvm::FunctionType::get(type, false);
-    const char* code = triple.isX86() ? kCaptureX64 : kCaptureArm64;
-    const char* clobbers = !triple.isX86() ? kSavedArm64 : triple.isOSWindows() ? kSavedWindowsX64 : kSavedSystemVX64;
-    return builder.CreateCall(llvm::InlineAsm::get(signature, code, clobbers, true));
+    const char* clobbers = triple.isOSWindows() ? kSavedWindowsX64 : kSavedSystemVX64;
+    return builder.CreateCall(llvm::InlineAsm::get(signature, kCaptureX64, clobbers, true));
 }
 
 void ThreadState::leave(llvm::IRBuilder<>& builder) {

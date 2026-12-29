@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "ByteReader.h"
+#include "ImageAddress.h"
 #include "Platform.h"
 
 namespace sora {

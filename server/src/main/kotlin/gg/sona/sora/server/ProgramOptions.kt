@@ -56,8 +56,8 @@ class ProgramOptions(
             val runner = flags.firstNotNullOfOrNull(TEST_RUNNERS::get)
             val libraries = values.filter { it.first in LIBRARIES }.map { directory.resolve(it.second) }
             val output = values.lastOrNull { it.first in OUTPUTS }?.second ?: "program"
-            val name = values.lastOrNull { it.first == TARGET }?.second ?: Target.WINDOWS_X64.klibName
-            val target = Target.entries.first { it.klibName == name }
+            val name = values.lastOrNull { it.first == TARGET }?.second ?: Target.host.klibName
+            val target = Target.ofKlib(name)
             val entry = values.lastOrNull { it.first in ENTRIES }?.second ?: runner ?: "main"
             val tuning = TuningOptions(flags, target)
             val isShared = values.lastOrNull { it.first in PRODUCES }?.second == "dynamic"

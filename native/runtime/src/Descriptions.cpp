@@ -13,7 +13,7 @@ namespace sora {
 
 namespace {
 
-String* nameOf(Object* object) { return reinterpret_cast<String*>(static_cast<uintptr_t>(object->typeInfo()->name)); }
+String* nameOf(Object* object) { return inImage<String>(object->typeInfo()->name); }
 
 template <size_t N>
 String* literal(const char (&text)[N]) {

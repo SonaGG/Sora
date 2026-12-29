@@ -31,7 +31,7 @@ abstract class ProgramLinker internal constructor(
         try {
             val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
             inputs.add(program)
-            archives.forEach { inputs.add(temporary(".a", prepare(it.asByteBuffer()))) }
+            archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
             val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
             if (exports.isEmpty()) return codegen.link(arguments(request))
             val definitions = temporary(".def", ByteBuffer.wrap(exports.joinToString("\n", "EXPORTS\n").encodeToByteArray())).also(inputs::add)
@@ -40,8 +40,6 @@ abstract class ProgramLinker internal constructor(
             inputs.forEach(Path::deleteIfExists)
         }
     }
-
-    protected open fun prepare(archive: ByteBuffer): ByteBuffer = archive
 
     internal abstract fun arguments(request: LinkRequest): List<String>
 
@@ -64,7 +62,8 @@ abstract class ProgramLinker internal constructor(
 
         fun of(target: Target, codegen: NativeCodegen, runtimeDirectory: Path, dependencies: Path): ProgramLinker = when (target) {
             Target.WINDOWS_X64 -> WindowsLinker(codegen, runtimeDirectory, dependencies)
-            Target.LINUX_X64 -> LinuxLinker(codegen, runtimeDirectory, dependencies)
+            Target.LINUX_X64, Target.LINUX_ARM64 -> LinuxLinker(codegen, runtimeDirectory, dependencies, target)
+            Target.MACOS_ARM64 -> MacLinker(codegen, runtimeDirectory, target)
             else -> throw IllegalArgumentException("Sora can not link programs for $target yet")
         }
     }

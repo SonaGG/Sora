@@ -1,0 +1,7 @@
+[
+  {"name": "linux-x64", "host": "linux-x64", "runner": "ubuntu-24.04", "required": true},
+  {"name": "windows-x64", "host": "windows-x64", "runner": "windows-2025", "required": true},
+  {"name": "linux-arm64", "host": "linux-arm64", "runner": "ubuntu-24.04-arm", "required": true},
+  {"name": "macos-arm64", "host": "macos-arm64", "runner": "macos-15", "required": false},
+  {"name": "windows-arm64-emulated", "host": "windows-x64", "runner": "windows-11-arm", "required": false}
+]
