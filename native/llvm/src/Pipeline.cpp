@@ -6,9 +6,11 @@
 #include "FailureOutlining.h"
 #include "Format.h"
 #include "FrameTables.h"
+#include "ImageAddresses.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
+#include "JumpSplitting.h"
 #include "LengthHoisting.h"
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
@@ -57,6 +59,8 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(InitializationChecksPass(isFast));
     passes.addPass(LengthHoistingPass());
     if (!isFast) return;
+    passes.addPass(llvm::LoopSimplifyPass());
+    passes.addPass(JumpSplittingPass());
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());
@@ -185,6 +189,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     }
     lowering.run(module, modules);
     requireFrameTables(module);
+    relocateImageAddresses(module);
     return verify(module);
 }
 

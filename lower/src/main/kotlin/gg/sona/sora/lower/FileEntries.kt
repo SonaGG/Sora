@@ -12,6 +12,7 @@ internal class FileEntries(file: IrFile) {
     private val names = SignatureName(file)
     val functions = ArrayList<Pair<String, Int>>()
     val testInitializers = ArrayList<Int>()
+    val exports = ArrayList<Int>()
     var isEager = false
         private set
 
@@ -24,6 +25,7 @@ internal class FileEntries(file: IrFile) {
                 NodeKind.FUNCTION -> {
                     functions.add(nameOf(node) to position)
                     if (hasAnnotation(node, EntryPoint.TEST_INITIALIZER)) testInitializers.add(position)
+                    if (hasAnnotation(node, LibraryExports.ANNOTATION)) exports.add(position)
                 }
                 NodeKind.PROPERTY -> if (hasAnnotation(node, EntryPoint.EAGER)) isEager = true
                 else -> Unit

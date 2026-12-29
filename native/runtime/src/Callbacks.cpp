@@ -1,4 +1,5 @@
 #include "Platform.h"
+#include "Startup.h"
 #include "World.h"
 
 namespace sora {
@@ -20,10 +21,10 @@ void sora_enter_callback(sora::Interruption* saved) {
     thread.frame = nullptr;
     if (thread.state == sora::Thread::kDetached) {
         sora::detachWhenThreadEnds();
+        sora::startLibrary();
         sora::world.attach();
-    } else if (thread.state == sora::Thread::kOutside) {
-        sora::world.enter();
     }
+    if (thread.state == sora::Thread::kOutside) sora::world.enter();
 }
 
 void sora_leave_callback(const sora::Interruption* saved) {

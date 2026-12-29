@@ -1,3 +1,5 @@
+import gg.sona.sora.gradle.SoraToolchain
+
 plugins {
     id("sora.kotlin")
     application
@@ -34,7 +36,7 @@ tasks.named<JavaExec>("run") {
 tasks.register<JavaExec>("buildTrees") {
     val library = nativeLibraryPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
+    val dependencies = SoraToolchain(providers).dependencies
     val target = providers.gradleProperty("target").orElse("WINDOWS_X64")
     val output = layout.buildDirectory.file(target.map { if (it.startsWith("WINDOWS")) "compare/sora.exe" else "compare/sora-${it.lowercase()}" })
     val iterations = providers.gradleProperty("iterations").orElse("12")
@@ -50,7 +52,7 @@ tasks.register<JavaExec>("buildTrees") {
 tasks.register<JavaExec>("buildTimes") {
     val library = nativeLibraryPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
+    val dependencies = SoraToolchain(providers).dependencies
     val parameters = providers.gradleProperty("parameters")
     inputs.files(nativeLibraryPath, runtimePath)
     classpath = sourceSets.main.get().runtimeClasspath

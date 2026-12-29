@@ -21,9 +21,11 @@ public:
             &visit);
     }
 
-    Frame(uintptr_t instructionPointer, uintptr_t stackPointer) : Frame() {
-        context_.Rip = instructionPointer;
-        context_.Rsp = stackPointer;
+    static Frame anchored(uintptr_t instructionPointer, uintptr_t stackPointer) {
+        Frame frame;
+        frame.context_.Rip = instructionPointer;
+        frame.context_.Rsp = stackPointer;
+        return frame;
     }
 
     uintptr_t instructionPointer() const { return context_.Rip; }

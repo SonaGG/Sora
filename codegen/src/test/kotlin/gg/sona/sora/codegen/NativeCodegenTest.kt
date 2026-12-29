@@ -193,8 +193,8 @@ class NativeCodegenTest {
     private companion object {
         val IR = CompileOptions(Target.WINDOWS_X64, OptimizationLevel.RELEASE, OutputKind.IR)
         val POSIX_STUBS: Path = Path.of(
-            System.getProperty("user.home"),
-            ".konan/kotlin-native-prebuilt-windows-x86_64-2.4.21/klib/platform/mingw_x64",
+            System.getProperty("sora.kotlin.home"),
+            "klib/platform/mingw_x64",
             "org.jetbrains.kotlin.native.platform.posix/default/targets/mingw_x64/native/cstubs.bc",
         )
         val LOOP = Regex("""(L?BB\d+_\d+):(?:(?!BB\d+_\d+:)[\s\S])*?(?:j\w+|b\.\w+)\s+\.?\1""")

@@ -1,5 +1,5 @@
 plugins {
-    id("sora.kotlin")
+    id("sora.library")
     `java-test-fixtures`
 }
 
@@ -7,6 +7,9 @@ val driver = configurations.dependencyScope("driver")
 val driverPath = configurations.resolvable("driverPath") { extendsFrom(driver.get()) }
 val runtime = configurations.dependencyScope("runtime")
 val runtimePath = configurations.resolvable("runtimePath") { extendsFrom(runtime.get()) }
+
+val library = components["java"] as AdhocComponentWithVariants
+for (variant in listOf("testFixturesApiElements", "testFixturesRuntimeElements")) library.withVariantsFromConfiguration(configurations[variant]) { skip() }
 
 dependencies {
     api(project(":codegen"))
@@ -19,13 +22,11 @@ dependencies {
 tasks.test {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val dependencies = providers.systemProperty("user.home").map { "$it/.konan/dependencies" }
     inputs.files(driverPath, runtimePath)
     jvmArgumentProviders.add {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
             "-Dsora.runtime.dir=${runtimeDirectory.get()}",
-            "-Dsora.dependencies=${dependencies.get()}",
         )
     }
 }

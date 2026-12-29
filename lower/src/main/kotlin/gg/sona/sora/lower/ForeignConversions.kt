@@ -2,6 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
+import gg.sona.sora.mir.ParameterCopy
 
 internal class ForeignConversions(context: LoweringContext, private val function: FunctionLowering) {
     private val program = context.program
@@ -18,7 +19,7 @@ internal class ForeignConversions(context: LoweringContext, private val function
         val passing = convention.passing(arguments.map { it.type }, result)
         val target = result.layout?.let { frame.allocate(it.size) } ?: Flow.NONE
         val values = ArrayList<Int>()
-        if (passing.hasTarget) values.add(target)
+        if (passing.hasTarget) values.add(if (convention.marksTarget) builder.byValue(target, sizeOf(result), ParameterCopy.RESULT_TARGET) else target)
         arguments.forEachIndexed { index, argument ->
             val value = export(argument)
             if (argument.type.layout == null) values.add(extend(argument, value, argument.isVariadic || convention.extendsIntegers))
@@ -39,6 +40,8 @@ internal class ForeignConversions(context: LoweringContext, private val function
         }
     }
 
+    private fun sizeOf(type: ForeignType): Int = Math.toIntExact(checkNotNull(type.layout).size)
+
     private fun word(pointer: Int, index: Int): Int = if (index == 0) pointer else builder.offset(pointer, index * Long.SIZE_BYTES)
 
     fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {
@@ -57,7 +60,10 @@ internal class ForeignConversions(context: LoweringContext, private val function
         val managed = if (result.managed == Representation.UNIT) Flow.NONE else function.coerce(value, signature.result, result.managed)
         val exported = when {
             managed == Flow.NONE -> Flow.NONE
-            passing.hasTarget -> builder.parameter(0).also { place(managed, it) }
+            passing.hasTarget -> {
+                place(managed, builder.parameter(0))
+                if (convention.marksTarget) Flow.NONE else builder.parameter(0)
+            }
             else -> exportResult(ForeignArgument(result, managed, result.managed), passing.result)
         }
         frame.close()

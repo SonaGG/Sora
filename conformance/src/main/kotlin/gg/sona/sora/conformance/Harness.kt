@@ -10,7 +10,7 @@ class Harness(private val home: Path, private val kotlinHome: Path, private val 
     private val compilation = TestCompilation(KlibStore(home.resolve("out/klibs"), StockCompiler(kotlinHome), kotlinHome.fileName.toString(), format))
 
     fun run(): Report {
-        val chosen = selection.choose(options)
+        val chosen = options.shard?.choose(selection.choose(options)) ?: selection.choose(options)
         println("${chosen.size} of ${selection.applicable.size} applicable tests chosen: ${options.selection}")
         val compiled = compile(chosen)
         System.gc()
@@ -42,8 +42,8 @@ class Harness(private val home: Path, private val kotlinHome: Path, private val 
     private fun describe(compiled: CompiledTest, outcome: Outcome, batchedStatus: Status?): TestResult =
         TestResult(compiled.test.id, outcome, Reasons(compiled.test.packages).describe(outcome), compiled.isAlone, batchedStatus)
 
-    private companion object {
+    companion object {
         const val BATCH_SIZE = 40
-        const val STOCK_THREADS = 4
+        private const val STOCK_THREADS = 4
     }
 }

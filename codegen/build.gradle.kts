@@ -1,5 +1,5 @@
 plugins {
-    id("sora.kotlin")
+    id("sora.library")
 }
 
 val nativeLibrary = configurations.dependencyScope("nativeLibrary")

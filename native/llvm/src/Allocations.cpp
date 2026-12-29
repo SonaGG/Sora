@@ -2,6 +2,7 @@
 
 #include "EscapeQueries.h"
 #include "Format.h"
+#include "ImageAddresses.h"
 #include "ThreadState.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
@@ -46,7 +47,7 @@ void expand(llvm::CallInst& call, ThreadState& state, llvm::FunctionCallee alloc
     builder.SetInsertPoint(fast);
     builder.CreateAlignedStore(next, topAddress, kAlignment)->setMetadata(llvm::LLVMContext::MD_tbaa, threadTag);
     auto* reserved = builder.CreateIntToPtr(top, call.getType());
-    auto* header = builder.CreatePtrToInt(type, builder.getInt64Ty());
+    auto* header = typeWord(builder, type);
     builder.CreateAlignedStore(header, reserved, kAlignment)->setMetadata(llvm::LLVMContext::MD_tbaa, tagOf(context, kTypeGroup));
     builder.SetInsertPoint(slow);
     auto* created = builder.CreateCall(allocate, {type, builder.getInt32(0)});

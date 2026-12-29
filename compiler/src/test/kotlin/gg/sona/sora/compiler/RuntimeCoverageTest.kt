@@ -3,9 +3,11 @@ package gg.sona.sora.compiler
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.klib.Klib
 import java.nio.file.Path
+import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class RuntimeCoverageTest {
     private val requested: Set<String> by lazy {
@@ -17,8 +19,10 @@ class RuntimeCoverageTest {
 
     @Test
     fun everyFunctionOfTheStandardLibraryIsKnown() {
-        for (target in listOf(Target.WINDOWS_X64, Target.LINUX_X64)) {
-            val library = Path.of(System.getProperty("sora.runtime.dir"), target.directory, "libsora.a").readText(Charsets.ISO_8859_1)
+        val libraries = Target.entries.map { Path.of(System.getProperty("sora.runtime.dir"), it.directory, "libsora.a") }.filter(Path::exists)
+        assertTrue(libraries.isNotEmpty())
+        for (path in libraries) {
+            val library = path.readText(Charsets.ISO_8859_1)
             val defined = NAME.findAll(library).mapTo(HashSet()) { it.value }
             assertEquals(absent, requested.filter { it !in defined })
         }

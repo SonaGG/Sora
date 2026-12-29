@@ -42,7 +42,8 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
     fun test() {
         val program = executable.get().asFile
         link(program)
-        if (!platform.get().isLinux) return run(program, listOf(program.path))
+        if (platform.get() == HostPlatform.current.runtime) return run(program, listOf(program.path))
+        if (!platform.get().isLinux || !HostPlatform.current.isWindows) return logger.warn("Skipped the ${platform.get()} runtime test on ${HostPlatform.current}")
         val host = LinuxHost(linuxDistribution.get())
         if (host.isAvailable()) return run(program, host.command(program.parentFile, "./${program.name}"))
         logger.warn("Skipped the Linux runtime test: the WSL distribution ${linuxDistribution.get()} does not start")
@@ -50,8 +51,9 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
 
     private fun link(program: File) {
         val platform = platform.get()
+        if (platform.isMac) return linkForMac(program, platform)
         processes.exec {
-            executable = "${llvmHome.get()}/bin/ld.lld"
+            executable = HostPlatform.current.executable("${llvmHome.get()}/bin/ld.lld")
             args(platform.linkerArguments)
             args("-o", program.path, "--sysroot=${sysroot.get()}")
             args("--whole-archive")
@@ -59,6 +61,17 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
             args("--no-whole-archive")
             args(runtime.asFileTree.files.map { it.path })
             platform.libraryDirectories.forEach { args("-L${sysroot.get()}/$it") }
+            args(platform.libraries)
+        }
+    }
+
+    private fun linkForMac(program: File, platform: RuntimePlatform) {
+        processes.exec {
+            executable = "${llvmHome.get()}/bin/ld64.lld"
+            args(platform.linkerArguments)
+            args("-o", program.path, "-syslibroot", sysroot.get())
+            tests.asFileTree.files.forEach { args("-force_load", it.path) }
+            args(runtime.asFileTree.files.map { it.path })
             args(platform.libraries)
         }
     }

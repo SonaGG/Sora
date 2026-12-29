@@ -1,0 +1,164 @@
+name: Test
+
+on:
+  workflow_call:
+    inputs:
+      hosts:
+        description: Entries of ci/hosts.json as JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ !matrix.required }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.hosts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host }}
+          saves-gradle: ${{ matrix.required && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci') }}
+      - if: endsWith(matrix.host, '-arm64') && !startsWith(matrix.host, 'macos')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interop-klibs
+          path: build/interop-klibs
+      - if: endsWith(matrix.host, '-arm64') && !startsWith(matrix.host, 'macos')
+        shell: bash
+        run: echo "sora.interop.klibs=build/interop-klibs" >> ~/.gradle/gradle.properties
+      - name: Build the driver, the runtime and the test libraries
+        shell: bash
+        run: ./gradlew :native:llvm:assemble :native:runtime:assemble :native:runtime:check testClasses :compiler:testInterop :compiler:testPrograms :compiler:testEdits
+      - name: Download what the tests need
+        shell: bash
+        run: ./gradlew check --dry-run --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.name }}
+          path: ${{ env.GRADLE_USER_HOME || '~/.gradle' }}/caches/build-cache-1
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - if: matrix.required
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-${{ matrix.name }}
+          path: |
+            native/llvm/build/native
+            native/runtime/build/libraries
+          if-no-files-found: error
+          retention-days: 14
+
+  compiler:
+    name: Compiler ${{ matrix.host.name }} ${{ matrix.shard }}
+    needs: build
+    runs-on: ${{ matrix.host.runner }}
+    continue-on-error: ${{ !matrix.host.required }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.hosts) }}
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host.host }}
+      - if: endsWith(matrix.host.host, '-arm64') && !startsWith(matrix.host.host, 'macos')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interop-klibs
+          path: build/interop-klibs
+      - if: endsWith(matrix.host.host, '-arm64') && !startsWith(matrix.host.host, 'macos')
+        shell: bash
+        run: echo "sora.interop.klibs=build/interop-klibs" >> ~/.gradle/gradle.properties
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-${{ matrix.host.name }}
+          path: ${{ env.GRADLE_USER_HOME || '~/.gradle' }}/caches/build-cache-1
+      - name: Test the compiler
+        shell: bash
+        run: ./gradlew :compiler:check -Psora.test.shard=${{ matrix.shard }}/4
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.host.name }}-compiler-${{ matrix.shard }}
+          path: |
+            **/build/reports/tests
+            **/build/test-results/**/*.xml
+            conformance/build/report
+            **/hs_err_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  modules:
+    name: Modules and conformance ${{ matrix.host.name }}
+    needs: build
+    runs-on: ${{ matrix.host.runner }}
+    continue-on-error: ${{ !matrix.host.required }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(inputs.hosts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host.host }}
+      - if: endsWith(matrix.host.host, '-arm64') && !startsWith(matrix.host.host, 'macos')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interop-klibs
+          path: build/interop-klibs
+      - if: endsWith(matrix.host.host, '-arm64') && !startsWith(matrix.host.host, 'macos')
+        shell: bash
+        run: echo "sora.interop.klibs=build/interop-klibs" >> ~/.gradle/gradle.properties
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-${{ matrix.host.name }}
+          path: ${{ env.GRADLE_USER_HOME || '~/.gradle' }}/caches/build-cache-1
+      - name: Test the other modules
+        shell: bash
+        run: ./gradlew check -x :compiler:test --continue
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: conformance/out/box-tests
+          key: box-tests-2.4.21
+          enableCrossOsArchive: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            conformance/out/klibs
+            !conformance/out/klibs/*/src
+          key: box-klibs-${{ matrix.host.host }}-2.4.21-${{ hashFiles('conformance/src/main/**') }}
+      - name: Conformance sample
+        shell: bash
+        run: ci/conformance.sh --sample 400
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.host.name }}-modules
+          path: |
+            **/build/reports/tests
+            **/build/test-results/**/*.xml
+            conformance/build/report
+            **/hs_err_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7

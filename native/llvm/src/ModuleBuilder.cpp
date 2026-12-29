@@ -18,8 +18,13 @@ llvm::GlobalValue::LinkageTypes linkageOf(bool exported, bool available) {
 
 llvm::AttrBuilder passedByValue(llvm::LLVMContext& context, uint32_t size, uint32_t alignment) {
     llvm::AttrBuilder attributes(context);
-    attributes.addByValAttr(llvm::ArrayType::get(llvm::Type::getInt8Ty(context), size));
-    attributes.addAlignmentAttr(alignment);
+    auto* type = llvm::ArrayType::get(llvm::Type::getInt8Ty(context), size);
+    if (alignment) {
+        attributes.addByValAttr(type);
+        attributes.addAlignmentAttr(alignment);
+    } else {
+        attributes.addStructRetAttr(type);
+    }
     return attributes;
 }
 
@@ -43,6 +48,11 @@ ModuleBuilder::ModuleBuilder(llvm::LLVMContext& context, Reader& reader, bool de
     types_[static_cast<size_t>(Type::I64F64)] = llvm::StructType::get(integer, floating);
     types_[static_cast<size_t>(Type::F64I64)] = llvm::StructType::get(floating, integer);
     types_[static_cast<size_t>(Type::F64F64)] = llvm::StructType::get(floating, floating);
+    types_[static_cast<size_t>(Type::I64x2)] = llvm::ArrayType::get(integer, 2);
+    for (uint32_t count = 2; count <= 4; ++count) {
+        types_[static_cast<size_t>(Type::F32x2) + count - 2] = llvm::ArrayType::get(type(Type::F32), count);
+        types_[static_cast<size_t>(Type::F64x2) + count - 2] = llvm::ArrayType::get(floating, count);
+    }
 }
 
 std::unique_ptr<llvm::Module> ModuleBuilder::build(const llvm::Triple& triple, const llvm::DataLayout& layout) {

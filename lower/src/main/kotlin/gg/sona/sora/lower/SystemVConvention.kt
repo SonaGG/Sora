@@ -7,7 +7,6 @@ internal object SystemVConvention : ForeignConvention {
     private const val VECTOR_REGISTERS = 8
     private const val WORD = 8
     private const val LARGEST = 2L * WORD
-    private const val STRUCT = "kotlinx.cinterop.internal/CStruct"
 
     override val extendsIntegers: Boolean get() = true
 
@@ -32,16 +31,14 @@ internal object SystemVConvention : ForeignConvention {
     private fun registers(type: ForeignType): ForeignCarrier? {
         val size = checkNotNull(type.layout).size
         if (size > LARGEST) return null
-        val declaration = checkNotNull(type.declaration)
-        val shape = Annotations.argument(declaration, STRUCT)?.let { StructureParser(it).parse() }
-        if (shape == null || shape.size.toLong() != size) throw UnsupportedFeatureException("${declaration.name} by value")
+        val shape = StructureShape.of(type)
         if (shape.fields.any { it.offset % it.size != 0 }) return null
         val words = shape.fields.groupBy { it.offset / WORD }
         val types = List(words.size) { index ->
-            val fields = words[index] ?: throw UnsupportedFeatureException("${declaration.name} by value")
+            val fields = words[index] ?: throw UnsupportedFeatureException("${type.declaration?.name} by value")
             if (fields.all(StructureField::isFloating)) MirType.F64 else MirType.I64
         }
-        if (types.isEmpty()) throw UnsupportedFeatureException("${declaration.name} by value")
+        if (types.isEmpty()) throw UnsupportedFeatureException("${type.declaration?.name} by value")
         return ForeignCarrier.direct(*types.toTypedArray())
     }
 }

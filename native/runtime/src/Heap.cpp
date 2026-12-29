@@ -13,11 +13,15 @@ Heap heap;
 
 void Heap::initialize() {
     if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
-    auto* memory = static_cast<uint8_t*>(reserveLow(kReservation, kAddressLimit));
+    uint8_t* memory = nullptr;
+    for (reservation_ = kReservation; reservation_ >= kMinimumReservation; reservation_ /= 2) {
+        memory = static_cast<uint8_t*>(reserveLow(reservation_, kAddressLimit));
+        if (memory) break;
+    }
     if (!memory) fail("cannot reserve the heap");
     base_ = memory;
     nursery_.initialize(memory);
-    old_.initialize(memory + Nursery::kReservation, kReservation - Nursery::kReservation);
+    old_.initialize(memory + Nursery::kReservation, reservation_ - Nursery::kReservation);
     remembered_.initialize();
     dirty_.initialize(old_);
     retained_.initialize();

@@ -5,7 +5,7 @@ import gg.sona.sora.link.ProgramHost
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-abstract class RuntimeTest(host: ProgramHost) : ProgramTest(host) {
+abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : ProgramTest(host) {
     @Test
     fun simd() = checkRecorded("simd")
 
@@ -34,7 +34,7 @@ abstract class RuntimeTest(host: ProgramHost) : ProgramTest(host) {
     fun programsForNewerProcessors() {
         for (name in listOf("numbers", "arrays", "exceptions", "coroutines", "simd")) {
             val executable = host.executable(directory, "newer-$name")
-            compiler.compile(klibs, "$name/main", executable, host.target, OptimizationLevel.RELEASE, collectsAlways = true, cpu = "x86-64-v3")
+            compiler.compile(klibs, "$name/main", executable, host.target, OptimizationLevel.RELEASE, collectsAlways = true, cpu = newerCpu)
             assertEquals(lines(recorded(name)), host.run(executable).output, name)
         }
     }

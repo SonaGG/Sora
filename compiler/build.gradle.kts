@@ -1,9 +1,9 @@
-import gg.sona.sora.gradle.RuntimePlatform
+import gg.sona.sora.gradle.SoraToolchain
 import gg.sona.sora.gradle.TestInteropTask
 import gg.sona.sora.gradle.TestProgramsTask
 
 plugins {
-    id("sora.kotlin")
+    id("sora.library")
     application
 }
 
@@ -17,31 +17,35 @@ dependencies {
     api(project(":link"))
     api(project(":interop"))
     testImplementation(testFixtures(project(":link")))
+    testImplementation("org.junit.platform:junit-platform-launcher:1.10.1")
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }
 
-val konan = providers.systemProperty("user.home").map { "$it/.konan" }
-val kotlinNative = konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21" }
+val toolchain = SoraToolchain(providers)
+val kotlinNative = toolchain.kotlinNative
 
 val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
 val testEdits = tasks.register<Sync>("testEdits") { into(layout.buildDirectory.dir("test-edits")) }
 
-for (platform in RuntimePlatform.entries) {
+for (platform in toolchain.targets.get()) {
     val suffix = platform.taskSuffix
 
     val interop = tasks.register<TestInteropTask>("testInterop$suffix") {
         sources.set(layout.projectDirectory.dir("src/test/interop"))
+        llvmHome.set(toolchain.llvm)
         kotlinNativeHome.set(kotlinNative)
-        dependencies.set(konan.map { "$it/dependencies" })
+        compilerFlags.set(toolchain.compilerFlags(platform))
         this.platform.set(platform)
         outputDirectory.set(layout.buildDirectory.dir("interop/${platform.directory}"))
     }
 
+    val interopKlibs = toolchain.interopKlibs.orNull?.let { fileTree(layout.settingsDirectory.dir("$it/${platform.klibName}")) } ?: files(interop).asFileTree
+
     val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
-        sources.from(fileTree("src/test/programs") { exclude(if (platform.isLinux) "windows/**" else "linux/**") })
-        libraries.from(interop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
+        sources.from(fileTree("src/test/programs") { exclude(listOf("windows", "linux").filter { !platform.directory.startsWith(it) }.map { "$it/**" }) })
+        libraries.from(interopKlibs.matching { include("*.klib") })
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
@@ -76,14 +80,14 @@ for (platform in RuntimePlatform.entries) {
         testEdits.configure { into("${platform.klibName}/$edit") { from(library) } }
     }
 
-    testInterop.configure { into(platform.klibName) { from(interop) } }
+    testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
     testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val dependencies = konan.map { "$it/dependencies" }
+    val dependencies = toolchain.dependencies
     return CommandLineArgumentProvider {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
@@ -91,6 +95,12 @@ fun toolProperties(): CommandLineArgumentProvider {
             "-Dsora.dependencies=${dependencies.get()}",
         )
     }
+}
+
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    filesMatching("sora.properties") { expand("version" to version) }
 }
 
 application {
@@ -113,6 +123,7 @@ tasks.test {
     maxHeapSize = "2g"
     systemProperty("junit.jupiter.execution.parallel.enabled", true)
     systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
+    providers.gradleProperty("sora.test.shard").orNull?.let { systemProperty("sora.test.shard", it) }
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
         listOf(

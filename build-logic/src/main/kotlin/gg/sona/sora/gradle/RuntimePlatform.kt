@@ -1,5 +1,8 @@
 package gg.sona.sora.gradle
 
+private val ARRAYS = listOf("", "boolean_", "byte_", "char_", "short_", "int_", "long_", "float_", "double_", "native_ptr_").map { "${it}array_type" }
+private val OPTIONAL_SYMBOLS = (ARRAYS + listOf("string_type", "static_objects", "static_references")).flatMap { listOf("-U", "_sora_$it") }
+
 enum class RuntimePlatform(
     val directory: String,
     val klibName: String,
@@ -11,7 +14,6 @@ enum class RuntimePlatform(
     val linkerArguments: List<String>,
     val libraryDirectories: List<String>,
     val libraries: List<String>,
-    val isLinux: Boolean,
 ) {
     WINDOWS_X64(
         directory = "windows-x64",
@@ -20,14 +22,13 @@ enum class RuntimePlatform(
         sysroot = "msys2-mingw-w64-x86_64-2",
         toolchain = null,
         sources = listOf("windows"),
-        flags = emptyList(),
+        flags = listOf("-ftls-model=initial-exec"),
         linkerArguments = listOf(
             "-m", "i386pep", "--entry=sora_start", "--subsystem=console", "--image-base=0x10000000", "--dynamicbase",
             "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp",
         ),
         libraryDirectories = listOf("x86_64-w64-mingw32/lib"),
         libraries = listOf("-lkernel32"),
-        isLinux = false,
     ),
     LINUX_X64(
         directory = "linux-x64",
@@ -46,9 +47,42 @@ enum class RuntimePlatform(
         ),
         libraryDirectories = listOf("lib64", "usr/lib"),
         libraries = listOf("--as-needed", "-lpthread", "-lc", "-lm"),
-        isLinux = true,
+    ),
+    LINUX_ARM64(
+        directory = "linux-arm64",
+        klibName = "linux_arm64",
+        triple = "aarch64-unknown-linux-gnu",
+        sysroot = "aarch64-unknown-linux-gnu-gcc-8.3.0-glibc-2.25-kernel-4.9-2/aarch64-unknown-linux-gnu/sysroot",
+        toolchain = "aarch64-unknown-linux-gnu-gcc-8.3.0-glibc-2.25-kernel-4.9-2",
+        sources = listOf("posix", "posix/arm64", "linux", "linux/arm64"),
+        flags = listOf(
+            "-fno-pic", "-fno-plt", "-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables", "-faddrsig",
+            "-D_GNU_SOURCE",
+        ),
+        linkerArguments = listOf(
+            "-m", "aarch64linux", "--entry=sora_entry", "--dynamic-linker=/lib/ld-linux-aarch64.so.1", "--eh-frame-hdr", "--gc-sections",
+            "-z", "nostart-stop-gc", "--icf=safe",
+        ),
+        libraryDirectories = listOf("lib64", "usr/lib"),
+        libraries = listOf("--as-needed", "-lpthread", "-lc", "-lm"),
+    ),
+    MACOS_ARM64(
+        directory = "macos-arm64",
+        klibName = "macos_arm64",
+        triple = "arm64-apple-macosx12.0.0",
+        sysroot = "",
+        toolchain = null,
+        sources = listOf("posix", "posix/arm64", "macos", "macos/arm64"),
+        flags = listOf("-fvisibility=hidden", "-funwind-tables", "-fno-asynchronous-unwind-tables"),
+        linkerArguments = listOf("-arch", "arm64", "-platform_version", "macos", "12.0", "12.0", "-dead_strip") + OPTIONAL_SYMBOLS,
+        libraryDirectories = emptyList(),
+        libraries = listOf("-lSystem"),
     ),
     ;
+
+    val isLinux: Boolean get() = name.startsWith("LINUX")
+    val isMac: Boolean get() = name.startsWith("MACOS")
+    val isWindows: Boolean get() = name.startsWith("WINDOWS")
 
     val taskSuffix: String = name.split('_').joinToString("") { it.lowercase().replaceFirstChar(Char::uppercase) }
 

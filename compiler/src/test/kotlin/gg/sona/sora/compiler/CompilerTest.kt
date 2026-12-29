@@ -4,7 +4,6 @@ import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
-import java.nio.file.Path
 import kotlin.io.path.fileSize
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -136,7 +135,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
-    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated").forEach { checkRecorded(it) }
+    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated", "jumps").forEach { checkRecorded(it) }
 
     @Test
     fun workers() = checkRecorded("workers")
@@ -209,8 +208,8 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun debugInformationNamesFunctionsAndLines() {
         val executable = host.executable(directory, "inlining")
         compiler.compile(klibs, "inlining/main", executable, host.target, OptimizationLevel.RELEASE, debuggable = true)
-        assertContains(ProgramHost.WINDOWS.run(DWARF_DUMP, "--verify", executable.toString()).output, "No errors.")
-        val function = ProgramHost.WINDOWS.run(DWARF_DUMP, "--name=inlining/compare", executable.toString()).output
+        assertContains(ProgramHost.runTool("llvm-dwarfdump", "--verify", executable.toString()), "No errors.")
+        val function = ProgramHost.runTool("llvm-dwarfdump", "--name=inlining/compare", executable.toString())
         assertContains(function, Regex("""DW_AT_decl_file\s+\(".*Main\.kt"\)\s+DW_AT_decl_line\s+\(\d+\)"""))
     }
 
@@ -243,9 +242,5 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
         assertEquals("Uncaught Kotlin exception: $message", lines.first())
         assertEquals(output.trimEnd() + host.lineEnding, output)
         assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))
-    }
-
-    private companion object {
-        val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

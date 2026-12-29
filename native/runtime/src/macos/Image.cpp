@@ -1,0 +1,48 @@
+#include <mach-o/loader.h>
+
+#include "Platform.h"
+#include "ProgramArguments.h"
+
+extern "C" {
+
+extern const mach_header_64 _mh_execute_header;
+extern const uint8_t stackMapsBegin[] __asm__("section$start$__DATA_CONST$__gcmaps");
+extern const uint8_t stackMapsEnd[] __asm__("section$end$__DATA_CONST$__gcmaps");
+extern const uint8_t tracesBegin[] __asm__("section$start$__DATA_CONST$__traces");
+extern const uint8_t tracesEnd[] __asm__("section$end$__DATA_CONST$__traces");
+extern const int32_t addressesBegin[] __asm__("section$start$__DATA$__addresses");
+extern const int32_t addressesEnd[] __asm__("section$end$__DATA$__addresses");
+extern const uint8_t imageLast[] __asm__("segment$end$__DATA");
+
+[[noreturn]] void sora_start();
+
+}
+
+namespace {
+
+void relocateAddresses() {
+    auto base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&_mh_execute_header));
+    for (auto* entry = addressesBegin; entry < addressesEnd; ++entry) {
+        *reinterpret_cast<uint32_t*>(reinterpret_cast<uintptr_t>(entry) + static_cast<uintptr_t>(intptr_t{*entry})) += base;
+    }
+}
+
+}
+
+int main(int count, char** arguments) {
+    sora::programArguments = {count, arguments};
+    relocateAddresses();
+    sora_start();
+}
+
+namespace sora {
+
+ByteRange stackMapSection() { return {stackMapsBegin, stackMapsEnd}; }
+
+ByteRange traceSection() { return {tracesBegin, tracesEnd}; }
+
+uintptr_t imageEnd() { return reinterpret_cast<uintptr_t>(imageLast); }
+
+void constructForeignObjects() {}
+
+}

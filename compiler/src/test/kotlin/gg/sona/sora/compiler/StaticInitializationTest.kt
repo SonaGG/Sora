@@ -13,7 +13,7 @@ class StaticInitializationTest {
     private val module by lazy {
         val pool = KlibPool(InteropCache(InteropCache.defaultDirectory))
         val klibs = listOf(
-            Path.of(System.getProperty("sora.test.programs"), Target.WINDOWS_X64.klibName, "programs.klib"),
+            Path.of(System.getProperty("sora.test.programs"), Target.host.klibName, "programs.klib"),
             Path.of(System.getProperty("sora.test.stdlib")),
         )
         ProgramLowering(klibs.map { pool.open(it).library() }).lower("evaluated/main")

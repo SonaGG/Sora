@@ -1,0 +1,80 @@
+name: Conformance
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      level:
+        description: Optimisation level
+        type: choice
+        options: [debug, release]
+        default: debug
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHARDS: 4
+
+jobs:
+  plan:
+    name: Choose the shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      hosts: ${{ steps.plan.outputs.hosts }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        run: |
+          echo "hosts=$(jq -c 'map(select(.required))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -nc '[range(1; (env.SHARDS | tonumber) + 1)]')" >> "$GITHUB_OUTPUT"
+
+  conformance:
+    name: ${{ matrix.host.name }} ${{ matrix.shard }}
+    needs: plan
+    runs-on: ${{ matrix.host.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.plan.outputs.hosts) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host.host }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: conformance/out/box-tests
+          key: box-tests-2.4.21
+          enableCrossOsArchive: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            conformance/out/klibs
+            !conformance/out/klibs/*/src
+          key: box-klibs-${{ matrix.host.host }}-2.4.21-${{ hashFiles('conformance/src/main/**') }}
+      - name: Run the box tests
+        shell: bash
+        env:
+          LEVEL: ${{ inputs.level || 'debug' }}
+          SHARD: ${{ matrix.shard }}
+        run: ci/conformance.sh --full --minimum 100 --level "$LEVEL" --shard "$SHARD/$SHARDS"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-${{ matrix.host.name }}-${{ matrix.shard }}
+          path: conformance/build/report
+          retention-days: 14

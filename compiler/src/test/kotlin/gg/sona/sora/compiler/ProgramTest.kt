@@ -17,14 +17,14 @@ abstract class ProgramTest(protected val host: ProgramHost) {
 
     protected val compiler = Compiler.fromSystemProperties()
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
-    protected val klibs = listOf(
+    protected val klibs by lazy { listOf(
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
         Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "older.klib"),
         Path.of(System.getProperty("sora.test.stdlib")),
-    ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
+    ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries() }
 
     @BeforeEach
-    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")
 
     @AfterEach
     fun discardPrograms() = host.discard(directory)

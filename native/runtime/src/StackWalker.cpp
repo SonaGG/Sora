@@ -40,7 +40,7 @@ void visitFrame(const Frame& frame, const uint8_t* map, RootVisitor visit, void*
 
 }
 
-void walkStack(const StackMapTable& table, const Thread& thread, RootVisitor visit, void* context) {
+void walkStack(StackMapTable& table, const Thread& thread, RootVisitor visit, void* context) {
     auto walk = [&](Frame& frame) {
         while (frame.unwind()) {
             if (auto* map = table.find(frame.instructionPointer())) visitFrame(frame, map, visit, context);
@@ -52,7 +52,7 @@ void walkStack(const StackMapTable& table, const Thread& thread, RootVisitor vis
         Frame frame = *thread.frame;
         walk(frame);
     } else if (thread.anchorStack) {
-        Frame frame(thread.anchorAddress, thread.anchorStack);
+        Frame frame = Frame::anchored(thread.anchorAddress, thread.anchorStack);
         walk(frame);
     }
 }

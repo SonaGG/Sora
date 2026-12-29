@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main, ci]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  rules:
+    name: Code rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      hosts: ${{ steps.hosts.outputs.hosts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci' }}
+      - run: ./gradlew codeRules
+      - run: python3 ci/test_version.py
+      - id: hosts
+        run: echo "hosts=$(jq -c 'map(select(.required))' ci/hosts.json)" >> "$GITHUB_OUTPUT"
+
+  interop:
+    name: C library tests for arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: klibs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: compiler/build/test-interop
+          key: interop-klibs-${{ hashFiles('compiler/src/test/interop/**', 'compiler/build.gradle.kts', 'build-logic/src/**', 'ci/toolchain.sha256') }}
+      - if: steps.klibs.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+        with:
+          host: linux-x64
+      - if: steps.klibs.outputs.cache-hit != 'true'
+        run: ./gradlew :compiler:testInterop -Psora.targets=linux-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interop-klibs
+          path: compiler/build/test-interop
+          if-no-files-found: error
+
+  test:
+    name: Test
+    needs: [rules, interop]
+    uses: ./.github/workflows/test.yml
+    with:
+      hosts: ${{ needs.rules.outputs.hosts }}
+
+  release:
+    name: Release
+    needs: test
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    uses: ./.github/workflows/release.yml
+    with:
+      mode: ${{ github.ref != 'refs/heads/main' && 'dry-run' || github.event_name == 'workflow_dispatch' && 'snapshot' || 'release' }}
+    secrets:
+      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+      MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}

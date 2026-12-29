@@ -26,7 +26,7 @@ class WorkerCountTest {
         val properties = PROPERTIES.map { "-D$it=${System.getProperty(it)}" }
         val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
         val options = listOf("--enable-native-access=ALL-UNNAMED", "-Xss64m", "-XX:ActiveProcessorCount=$workers", "-Duser.home=$home")
-        val programs = Path.of(System.getProperty("sora.test.programs"), Target.WINDOWS_X64.klibName, "programs.klib")
+        val programs = Path.of(System.getProperty("sora.test.programs"), Target.host.klibName, "programs.klib")
         val arguments = flags + listOf("$output", "coroutines/main", "$programs", System.getProperty("sora.test.stdlib"))
         val command = listOf(java) + options + properties + listOf("-cp", System.getProperty("java.class.path"), "gg.sona.sora.compiler.Main") + arguments
         val process = ProcessBuilder(command).redirectErrorStream(true).start()

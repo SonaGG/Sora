@@ -19,6 +19,17 @@ Frame::Frame(CapturedRegisters& captured) : Frame(captured.returnAddress, captur
     }
 }
 
+Frame Frame::anchored(uintptr_t instructionPointer, uintptr_t anchor) {
+#ifdef __aarch64__
+    auto* registers = reinterpret_cast<uintptr_t*>(anchor);
+    Frame frame(instructionPointer, registers[1]);
+    frame.saved_[registerIndex(kFramePointer)] = registers;
+    return frame;
+#else
+    return Frame(instructionPointer, anchor);
+#endif
+}
+
 void Frame::locate() {
     auto address = callAddress();
     const UnwindSection* section = &program_;
@@ -26,8 +37,14 @@ void Frame::locate() {
         if (!library_.contains(address)) library_ = UnwindSection::ofLibrary(address);
         section = &library_;
     }
-    auto* entry = section->find(address);
-    if (!entry || !description_.read(entry, address, common_)) fail("a frame has no unwind data");
+    entry_ = section->find(address);
+    if (entry_.isCompact()) {
+        if (!entry_.encoding) fail("a frame has no unwind data");
+        description_.table = 0;
+        common_.returnRegister = kReturnRegister;
+        return;
+    }
+    if (!entry_.description || !description_.read(entry_.description, address, common_)) fail("a frame has no unwind data");
 }
 
 uintptr_t Frame::valueOf(uint64_t number) const {
@@ -37,8 +54,10 @@ uintptr_t Frame::valueOf(uint64_t number) const {
     return *saved_[index];
 }
 
+UnwindRow Frame::row() const { return entry_.isCompact() ? entry_.compactRow() : UnwindRow::at(common_, description_, callAddress()); }
+
 bool Frame::step() {
-    auto row = UnwindRow::at(common_, description_, callAddress());
+    auto row = this->row();
     auto registers = [this](uint64_t number) { return valueOf(number); };
     auto frame = row.frameExpression ? evaluate(row.frameExpression, registers) : valueOf(row.frameRegister) + static_cast<uintptr_t>(row.frameOffset);
     auto returnIndex = registerIndex(common_.returnRegister);
@@ -60,7 +79,7 @@ bool Frame::step() {
         }
     }
     __builtin_memcpy(saved_, saved, sizeof(saved_));
-    instructionPointer_ = *saved_[returnIndex];
+    instructionPointer_ = withoutSignature(*saved_[returnIndex]);
     stackPointer_ = frame;
     return instructionPointer_ != 0;
 }
@@ -76,7 +95,7 @@ void Frame::resume(uintptr_t landingPad) {
         registers.values[index] = *saved_[registerIndex(CapturedRegisters::kNumbers[index])];
     }
     registers.returnAddress = landingPad;
-    sora_resume(&registers, stackPointer_ + UnwindRow::at(common_, description_, callAddress()).argumentsSize);
+    sora_resume(&registers, stackPointer_ + row().argumentsSize);
 }
 
 }

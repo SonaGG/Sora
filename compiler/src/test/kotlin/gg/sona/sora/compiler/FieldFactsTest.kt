@@ -21,7 +21,7 @@ class FieldFactsTest {
     lateinit var directory: Path
 
     private val klibs = listOf(
-        Path.of(System.getProperty("sora.test.programs"), Target.WINDOWS_X64.klibName, "programs.klib"),
+        Path.of(System.getProperty("sora.test.programs"), Target.host.klibName, "programs.klib"),
         Path.of(System.getProperty("sora.test.stdlib")),
     )
     private val module by lazy { lower(usesFieldFacts = true) }
@@ -71,15 +71,17 @@ class FieldFactsTest {
 
     @Test
     fun theOptionIsPartOfTheProgramKey() {
-        val compiler = Compiler.fromSystemProperties(ObjectCache(directory.resolve("cache")))
+        val cache = ObjectCache(directory.resolve("cache"))
+        val compiler = Compiler.fromSystemProperties(cache)
         val results = listOf(true, false, true, false).map { usesFieldFacts ->
             val output = directory.resolve("facts.exe")
-            compiler.compile(klibs, "facts/main", output, Target.WINDOWS_X64, OptimizationLevel.RELEASE, usesFieldFacts = usesFieldFacts)
+            compiler.compile(klibs, "facts/main", output, Target.host, OptimizationLevel.RELEASE, usesFieldFacts = usesFieldFacts)
             output.readBytes()
         }
         assertFalse(results[0].contentEquals(results[1]))
         assertContentEquals(results[0], results[2])
         assertContentEquals(results[1], results[3])
+        cache.finish()
     }
 
     private fun lower(usesFieldFacts: Boolean): MirModule {

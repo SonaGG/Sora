@@ -5,7 +5,7 @@
 #if defined(_WIN32) && defined(SORA_BUILD)
 #define SORA_API extern "C" __declspec(dllexport)
 #else
-#define SORA_API extern "C"
+#define SORA_API extern "C" __attribute__((visibility("default")))
 #endif
 
 struct SoraOptions {
@@ -17,7 +17,7 @@ struct SoraOptions {
     uint32_t compressedShift;
     uint32_t debuggable;
     uint32_t vectorLevel;
-    uint32_t reserved;
+    uint32_t shared;
 };
 
 struct SoraBitcode {
