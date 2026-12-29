@@ -10,6 +10,7 @@ internal class Specialization(private val program: ProgramLowering, construction
     private val targets = program.dispatch.all.associate { selector -> selector.index to selector.targets.mapKeys { it.key.typeInfo } }
     private val known = KnownObjects(program, constructions, targets)
     private val parameters = DispatchedParameters(module, targets)
+    private val loops = LoopDistance(module, targets)
     private val copies = LinkedHashMap<Frame, Int>()
     private val pending = ArrayDeque<Pair<Frame, Int>>()
     private val hot = HashSet<Int>()
@@ -26,7 +27,7 @@ internal class Specialization(private val program: ProgramLowering, construction
 
     private fun rewrite(frame: Frame, target: Int) {
         val source = module.functions[frame.function]
-        val loops by lazy(LazyThreadSafetyMode.NONE) { LoopRanges(source) }
+        val ranges by lazy(LazyThreadSafetyMode.NONE) { LoopRanges(source) }
         val isHot = target in hot
         for (instruction in 0..<source.heads.size) {
             val op = source.op(instruction)
@@ -34,7 +35,7 @@ internal class Specialization(private val program: ProgramLowering, construction
             val arguments = known.arguments(frame, source, instruction)
             val callee = source.first[instruction]
             val direct = if (callee in targets) known.target(callee, arguments.firstOrNull()) ?: continue else callee
-            val chosen = specialize(direct, arguments, module.functions[target], isHot || instruction in loops)
+            val chosen = specialize(direct, arguments, module.functions[target], isHot || instruction in ranges)
             if (chosen == callee) continue
             redirects.add(target)
             redirects.add(instruction)
@@ -45,13 +46,15 @@ internal class Specialization(private val program: ProgramLowering, construction
     private fun specialize(callee: Int, arguments: List<KnownObject?>, caller: MirFunction, isRepeated: Boolean): Int {
         val function = module.functions[callee]
         if (function.isDeclaration || function.flags and FIXED != 0 || callee in program.initialized) return callee
-        val useful = arguments.mapIndexed { index, value -> value?.takeIf { parameters.isDispatched(callee, index) && (it.type != string || function.heads.size <= SMALL) } }
-        if (function.heads.size > SMALL && useful.none { it != null && holdsClosure(it) }) return callee
-        if (useful.indices.none { useful[it] != null && (isRepeated || parameters.isRepeated(callee, it)) }) return callee
+        val size = function.heads.size
+        val useful = arguments.mapIndexed { index, value -> value?.takeIf { parameters.isDispatched(callee, index) && (it.type != string || size <= SMALL) } }
+        if (size > SMALL && useful.none { it != null && holdsClosure(it) }) return callee
+        val isTiny = size <= TINY && loops.isNear(callee) && useful.none { it?.type == string }
+        if (!isTiny && useful.indices.none { useful[it] != null && (isRepeated || parameters.isRepeated(callee, it)) }) return callee
         val frame = Frame(callee, useful)
         copies[frame]?.let { return it }
-        if (function.heads.size > minOf(budget, LARGEST)) return callee
-        budget -= function.heads.size
+        if (size > minOf(budget, LARGEST)) return callee
+        budget -= size
         val index = module.add(function.duplicate())
         program.identify(index, function.identity, function.origin, frame.arguments.map(::describe))
         module.functions[index].origin = caller.origin ?: function.origin
@@ -74,6 +77,7 @@ internal class Specialization(private val program: ProgramLowering, construction
     private companion object {
         const val BUDGET_SHARE = 5
         const val SMALLEST_BUDGET = 20_000
+        const val TINY = 24
         const val SMALL = 48
         const val LARGEST = 1_500
         val FIXED = FunctionFlag.EXPORTED.mask or FunctionFlag.CALLBACK.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.COLD.mask
