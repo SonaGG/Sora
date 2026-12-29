@@ -182,10 +182,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun pointers() = checkRecorded("pointers")
 
     @Test
-    fun replacement() = checkRecorded("replacement")
-
-    @Test
-    fun prebuilt() = checkRecorded("prebuilt")
+    fun allocations() = listOf("replacement", "prebuilt", "delayed").forEach { checkRecorded(it) }
 
     @Test
     fun transitions() = checkRecorded("transitions")

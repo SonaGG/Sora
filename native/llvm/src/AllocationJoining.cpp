@@ -1,4 +1,5 @@
 #include "Allocations.h"
+#include "BarrierWindows.h"
 #include "Format.h"
 #include "llvm/ADT/SetVector.h"
 #include "llvm/IR/InstIterator.h"
@@ -10,7 +11,7 @@ namespace {
 
 llvm::CallInst* allocationOnlyIn(llvm::Value* value, const llvm::PHINode& phi) {
     auto* call = llvm::dyn_cast<llvm::CallInst>(value);
-    if (!call || !call->getCalledFunction() || call->getCalledFunction()->getName() != kNewName) return nullptr;
+    if (!call || !isCallTo(*call, kNewName)) return nullptr;
     return llvm::all_of(call->users(), [&](auto* user) { return user == &phi; }) ? call : nullptr;
 }
 
@@ -25,6 +26,7 @@ bool join(llvm::PHINode& phi) {
     auto isSame = [&](llvm::CallInst* other) { return llvm::equal(first->args(), other->args()); };
     auto place = phi.getParent()->getFirstInsertionPt();
     if (place == phi.getParent()->end() || !llvm::all_of(allocations, isSame)) return false;
+    if (!openBarriers(*place).empty()) return false;
     auto* joined = first->clone();
     joined->insertBefore(place);
     phi.replaceAllUsesWith(joined);

@@ -113,6 +113,21 @@ class NativeCodegenTest {
     @Test
     fun replacesObjectsCreatedInBranches() = assertFalse("sora_allocate" in ir(SampleModules.branchedObjects()))
 
+    @Test
+    fun createsObjectsWhereTheyEscape() {
+        val code = ir(BarrierModules.rareEscape())
+        val allocation = code.indexOf("@sora_allocate")
+        assertTrue(code.indexOf("icmp eq i64 %1, 0") in 0..<allocation, code)
+        assertTrue(allocation < code.indexOf("load atomic i32"), code)
+    }
+
+    @Test
+    fun keepsAllocationsOutOfOpenBarriers() {
+        val code = ir(BarrierModules.storeAfterBranches())
+        val body = code.substringAfter("define").substringBefore("\n}")
+        assertFalse("@sora_allocate" in body.substringAfterLast("@sora_remember"), code)
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 

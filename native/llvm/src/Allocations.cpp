@@ -59,6 +59,11 @@ void expand(llvm::CallInst& call, ThreadState& state, llvm::FunctionCallee alloc
 
 }
 
+bool isCallTo(const llvm::Value& value, llvm::StringRef name) {
+    auto* call = llvm::dyn_cast<llvm::CallInst>(&value);
+    return call && call->getCalledFunction() && call->getCalledFunction()->getName() == name;
+}
+
 void describeAllocations(llvm::Module& module) {
     auto* function = module.getFunction(kNewName);
     if (!function) return;

@@ -8,6 +8,7 @@ namespace sora {
 
 void describeAllocations(llvm::Module& module);
 void expandAllocations(llvm::Module& module);
+bool isCallTo(const llvm::Value& value, llvm::StringRef name);
 bool joinAllocations(llvm::Function& function);
 
 class AllocationExpansionPass : public llvm::PassInfoMixin<AllocationExpansionPass> {

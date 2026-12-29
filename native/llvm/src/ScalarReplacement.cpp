@@ -3,6 +3,8 @@
 #include <map>
 
 #include "Format.h"
+#include "PartialObject.h"
+#include "llvm/Analysis/BlockFrequencyInfo.h"
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
@@ -20,11 +22,6 @@ namespace {
 constexpr int64_t kTypeOffset = 0;
 constexpr int64_t kStateOffset = 4;
 constexpr int64_t kFirstField = 8;
-
-bool calls(const llvm::Value* value, llvm::StringRef name) {
-    auto* call = llvm::dyn_cast<llvm::CallInst>(value);
-    return call && call->getCalledFunction() && call->getCalledFunction()->getName() == name;
-}
 
 struct Access {
     llvm::Instruction* instruction;
@@ -51,7 +48,7 @@ public:
                     llvm::APInt distance(layout_.getIndexTypeSizeInBits(address->getType()), 0);
                     if (!address->accumulateConstantOffset(layout_, distance)) return false;
                     pending.push_back({address, offset + distance.getSExtValue()});
-                } else if (calls(user, kEncodeName)) {
+                } else if (isCallTo(*user, kEncodeName)) {
                     pending.push_back({user, offset});
                 } else if (!add(*user, use, offset)) {
                     return false;
@@ -95,7 +92,7 @@ private:
             comparisons_.insert(comparison);
             return true;
         }
-        if (!(calls(&user, kRememberName) || calls(&user, kRememberElementName)) || use.getOperandNo() != 0) return false;
+        if (!(isCallTo(user, kRememberName) || isCallTo(user, kRememberElementName)) || use.getOperandNo() != 0) return false;
         logs_.push_back(&user);
         return true;
     }
@@ -142,7 +139,7 @@ private:
 bool joinConversions(llvm::Function& function) {
     llvm::SmallVector<llvm::WeakTrackingVH, 16> replaced;
     for (auto& instruction : llvm::instructions(function)) {
-        if (!calls(&instruction, kDecodeName) || !calls(instruction.getOperand(0), kEncodeName)) continue;
+        if (!isCallTo(instruction, kDecodeName) || !isCallTo(*instruction.getOperand(0), kEncodeName)) continue;
         instruction.replaceAllUsesWith(llvm::cast<llvm::CallInst>(instruction.getOperand(0))->getArgOperand(0));
         replaced.push_back(&instruction);
     }
@@ -166,7 +163,7 @@ bool knowTypes(llvm::CallInst& allocation) {
 bool replaceObjects(llvm::Function& function, llvm::DominatorTree& dominators) {
     llvm::SmallVector<llvm::CallInst*, 8> allocations;
     for (auto& instruction : llvm::instructions(function)) {
-        if (calls(&instruction, kNewName)) allocations.push_back(llvm::cast<llvm::CallInst>(&instruction));
+        if (isCallTo(instruction, kNewName)) allocations.push_back(llvm::cast<llvm::CallInst>(&instruction));
     }
     llvm::SmallVector<llvm::AllocaInst*, 16> slots;
     bool isChanged = false;
@@ -180,6 +177,26 @@ bool replaceObjects(llvm::Function& function, llvm::DominatorTree& dominators) {
         isChanged = true;
     }
     if (!slots.empty()) llvm::PromoteMemToReg(slots, dominators);
+    return isChanged;
+}
+
+bool delayObjects(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
+    llvm::SmallVector<llvm::CallInst*, 8> allocations;
+    for (auto& instruction : llvm::instructions(function)) {
+        if (isCallTo(instruction, kNewName)) allocations.push_back(llvm::cast<llvm::CallInst>(&instruction));
+    }
+    if (allocations.empty()) return false;
+    auto& frequencies = analyses.getResult<llvm::BlockFrequencyAnalysis>(function);
+    auto& dominators = analyses.getResult<llvm::DominatorTreeAnalysis>(function);
+    bool isChanged = false;
+    for (auto* allocation : allocations) {
+        PartialObject object(*allocation);
+        if (!object.isWorthDelaying(frequencies)) continue;
+        llvm::SmallVector<llvm::AllocaInst*, 16> slots;
+        object.delay(slots);
+        llvm::PromoteMemToReg(slots, dominators);
+        isChanged = true;
+    }
     return isChanged;
 }
 
@@ -198,6 +215,7 @@ llvm::PreservedAnalyses ScalarReplacementPass::run(llvm::Function& function, llv
     for (bool isActive = true; isActive;) {
         bool isJoined = joinConversions(function) | joinAllocations(function);
         bool isReplaced = replaceObjects(function, analyses.getResult<llvm::DominatorTreeAnalysis>(function));
+        if (!isReplaced) isReplaced = delayObjects(function, analyses);
         if (isJoined || isReplaced) analyses.invalidate(function, cfgPreserved());
         isActive = isReplaced;
         isChanged |= isActive || isJoined;
