@@ -11,7 +11,7 @@ object Main {
     fun main(arguments: Array<String>) {
         val (flags, values) = arguments.partition { it.startsWith("-") }
         if (values.size < 3) {
-            System.err.println("Usage: sora [-g] [-debug] [-stress] [-no-field-facts] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
+            System.err.println("Usage: sora [-g] [-debug] [-stress] [-no-field-facts] [-shared] [-target=<name>] [-vectors=<level>] [-processor-limit=<level>] <output> <package/main> <klib>...")
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)
@@ -26,6 +26,7 @@ object Main {
             klibs, values[1], Path.of(values[0]), target, level,
             collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
             usesFieldFacts = "-no-field-facts" !in flags,
+            exporting = if ("-shared" in flags) setOf(klibs.first()) else emptySet(),
         )
         report.warnings.forEach { System.err.println("warning: $it") }
         cache.finish()

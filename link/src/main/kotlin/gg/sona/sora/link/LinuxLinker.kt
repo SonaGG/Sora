@@ -25,16 +25,16 @@ internal class LinuxLinker(codegen: NativeCodegen, runtimeDirectory: Path, depen
 
     override val toolchain: String get() = TOOLCHAIN
 
-    override fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String> = buildList {
-        addAll(listOf("ld.lld", "-m", "elf_x86_64", "-o", output.toString(), "--sysroot=$sysroot"))
+    override fun arguments(request: LinkRequest): List<String> = buildList {
+        addAll(listOf("ld.lld", "-m", "elf_x86_64", "-o", request.output.toString(), "--sysroot=$sysroot"))
         addAll(listOf("--entry=sora_entry", "--dynamic-linker=/lib64/ld-linux-x86-64.so.2", "--no-pie"))
         addAll(listOf("--gc-sections", "--icf=safe", "--build-id=none", "--hash-style=gnu", "--eh-frame-hdr", "--as-needed", "-O2"))
         addAll(listOf("-z", "nostart-stop-gc", "-z", "now", "-z", "norelro", "-z", "nodynamic-undefined-weak"))
-        if (!keepsSymbols) addAll(listOf("--strip-all", "-z", "nosectionheader"))
-        addInputs(inputs, objectCount)
+        if (!request.keepsSymbols) addAll(listOf("--strip-all", "-z", "nosectionheader"))
+        addInputs(request.inputs, request.objectCount)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
         add("-L$compilerLibraries")
-        addAll(options)
+        addAll(request.options)
         addAll(systemLibraries)
     }
 

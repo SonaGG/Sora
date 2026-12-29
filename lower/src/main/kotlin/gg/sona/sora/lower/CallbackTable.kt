@@ -7,12 +7,17 @@ import gg.sona.sora.mir.MirType
 internal class CallbackTable(private val program: ProgramLowering) {
     private val callbacks = HashMap<Declaration, Int>()
 
-    fun of(target: Declaration): Int = callbacks.getOrPut(target) {
+    fun of(target: Declaration): Int = callbacks.getOrPut(target) { create(target, "callback:${callbacks.size}:${target.name}") }
+
+    fun export(target: Declaration, name: String) {
+        create(target, name)
+    }
+
+    private fun create(target: Declaration, name: String): Int {
         val types = program.foreignTypes.of(target)
-        val name = "callback:${callbacks.size}:${target.name}"
         val passing = program.abi.convention.passing(types.parameters, types.result)
         val function = MirFunction(name, returned(passing, types.result), passing.parameterTypes(), FLAGS, passing.copies(types.parameters))
-        program.lowered(function, target.scope) { thunks.callback(target, program.signature(target), types, passing) }
+        return program.lowered(function, target.scope) { thunks.callback(target, program.signature(target), types, passing) }
     }
 
     private fun returned(passing: ForeignPassing, result: ForeignType): MirType {

@@ -41,22 +41,24 @@ class Compiler(
         usesFieldFacts: Boolean = level != OptimizationLevel.DEBUG,
         cpu: String = target.baselineCpu,
         features: String = "",
+        exporting: Set<Path> = emptySet(),
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
-        val options = CompileOptions(target, level, cpu = cpu, features = features, debuggable = debuggable, vectors = vectors)
+        val options = CompileOptions(target, level, cpu = cpu, features = features, debuggable = debuggable, vectors = vectors, shared = exporting.isNotEmpty())
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
+        val isExported = klibs.map(exporting::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
-            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n${linker.toolchain}"
+            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n$isExported\n${linker.toolchain}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime)
             opened.forEach { key.add(it.digest) }
             key.finish()
         }
-        if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, output) }) return report
+        if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, if (exporting.isEmpty()) listOf(output) else listOf(output, ExportHeader.of(output))) }) return report
         val libraries = opened.map(OpenKlib::library)
         val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG)
-        val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
+        val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }, libraries.filterIndexed { index, _ -> isExported[index] }) }
         report.warnings += program.warnings
         val foreign = program.foreignLibraries
         val name = target.klibName
@@ -66,10 +68,11 @@ class Compiler(
         val foreignOptions = linked.flatMap { it.linkerOptions(name) }
         RuntimeSymbolCheck.guard(module) {
             report.measure(BuildPhase.LINK) {
-                linker.link(objects, output, linked.flatMap { it.included(name) }, foreignOptions + linkerOptions, debuggable)
+                linker.link(objects, output, linked.flatMap { it.included(name) }, foreignOptions + linkerOptions, debuggable, program.exports.map { it.name })
             }
         }
-        if (key != null && ProgramCache.accepts(foreignOptions)) checkNotNull(programs).store(key, output)
+        val header = if (exporting.isEmpty()) null else ExportHeader.write(output, program.exports)
+        if (key != null && ProgramCache.accepts(foreignOptions)) checkNotNull(programs).store(key, listOfNotNull(output, header))
         return report
     }
 

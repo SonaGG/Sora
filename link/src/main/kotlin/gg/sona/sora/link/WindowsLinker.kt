@@ -10,14 +10,19 @@ internal class WindowsLinker(codegen: NativeCodegen, runtimeDirectory: Path, dep
 
     override val toolchain: String get() = TOOLCHAIN
 
-    override fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String> = buildList {
-        addAll(listOf("ld.lld", "-m", "i386pep", "-o", output.toString()))
-        addAll(listOf("--entry=sora_start", "--subsystem=console", "--image-base=0x10000000"))
+    override fun arguments(request: LinkRequest): List<String> = arguments(request, listOf("--entry=sora_start", "--subsystem=console"))
+
+    override fun sharedArguments(request: LinkRequest, definitions: Path): List<String> =
+        arguments(request, listOf("-shared", "--entry=sora_load", definitions.toString()))
+
+    private fun arguments(request: LinkRequest, kind: List<String>): List<String> = buildList {
+        addAll(listOf("ld.lld", "-m", "i386pep", "-o", request.output.toString(), "--image-base=0x10000000"))
+        addAll(kind)
         addAll(listOf("--dynamicbase", "--disable-high-entropy-va", "--gc-sections", "--icf=all", "--no-insert-timestamp"))
-        if (!keepsSymbols) add("--strip-all")
-        addInputs(inputs, objectCount)
+        if (!request.keepsSymbols) add("--strip-all")
+        addInputs(request.inputs, request.objectCount)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
-        options.mapTo(this) { if (it == "-lstdc++") STATIC_CXX else it }
+        request.options.mapTo(this) { if (it == "-lstdc++") STATIC_CXX else it }
         addAll(SYSTEM_LIBRARIES)
     }
 

@@ -84,7 +84,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
     private fun slot(owner: Declaration, field: String): Int =
         program.shapes.of(owner).slot(owner.fields.first { it.simpleName == field }).offset
 
-    fun main(main: Declaration, initializers: List<Declaration>, isStressed: Boolean, processorLimit: Int?, prologue: List<Int>) {
+    fun main(main: Declaration?, initializers: List<Declaration>, isStressed: Boolean, processorLimit: Int?, prologue: List<Int>) {
         flow.start()
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         if (processorLimit != null) builder.call(program.runtime.limitVectors, MirType.VOID, builder.const(MirType.I32, processorLimit.toLong()))
@@ -92,14 +92,18 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         flow.handler = onFailure
         prologue.forEach { flow.call(it, MirType.VOID) }
         initializers.forEach { calls.invoke(program.function(it), program.signature(it), IntArray(0)) }
+        if (main != null) start(main)
+        flow.handler = null
+        function.returnValue(Flow.NONE)
+        if (onFailure != null) reportFailure(onFailure)
+    }
+
+    private fun start(main: Declaration) {
         val signature = program.signature(main)
         val arguments = IntArray(signature.parameters.size) {
             calls.invoke(program.external(ARGUMENTS, PROGRAM_ARGUMENTS), PROGRAM_ARGUMENTS, IntArray(0))
         }
         calls.invoke(program.function(main), signature, arguments)
-        flow.handler = null
-        function.returnValue(Flow.NONE)
-        if (onFailure != null) reportFailure(onFailure)
     }
 
     fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {

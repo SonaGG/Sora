@@ -25,15 +25,17 @@ abstract class ProgramLinker internal constructor(
         archives: List<MemorySegment> = emptyList(),
         options: List<String> = emptyList(),
         keepsSymbols: Boolean = false,
+        exports: List<String> = emptyList(),
     ) {
         val inputs = ArrayList<Path>()
         try {
             val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
             inputs.add(program)
             archives.forEach { inputs.add(temporary(".a", prepare(it.asByteBuffer()))) }
-            inputs.plusElement(runtime).let {
-                codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols, objects.size))
-            }
+            val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
+            if (exports.isEmpty()) return codegen.link(arguments(request))
+            val definitions = temporary(".def", ByteBuffer.wrap(exports.joinToString("\n", "EXPORTS\n").encodeToByteArray())).also(inputs::add)
+            codegen.link(sharedArguments(request, definitions))
         } finally {
             inputs.forEach(Path::deleteIfExists)
         }
@@ -41,7 +43,10 @@ abstract class ProgramLinker internal constructor(
 
     protected open fun prepare(archive: ByteBuffer): ByteBuffer = archive
 
-    protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String>
+    internal abstract fun arguments(request: LinkRequest): List<String>
+
+    internal open fun sharedArguments(request: LinkRequest, definitions: Path): List<String> =
+        throw IllegalArgumentException("Sora can not link shared libraries for this platform yet")
 
     protected fun MutableList<String>.addInputs(inputs: List<Path>, objectCount: Int) {
         if (objectCount == 1) add(inputs.first().toString()) else addAll(listOf("--whole-archive", inputs.first().toString(), "--no-whole-archive"))
