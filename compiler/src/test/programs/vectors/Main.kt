@@ -33,5 +33,5 @@ private fun results(size: Int): List<Long> {
 }
 
 fun main() {
-    for (size in listOf(0, 1, 7, 95, 96, 97, 128, 200, 255, 1000, 4097, 9001)) println("$size ${results(size)}")
+    for (size in listOf(0, 1, 7, 95, 96, 97, 128, 200, 255, 1000, 4097, 9001)) println("$size ${results(size)} ${merged(size)}")
 }

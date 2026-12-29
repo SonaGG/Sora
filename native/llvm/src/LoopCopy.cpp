@@ -97,7 +97,7 @@ bool LoopCopy::collect() {
     }
     if (!usesMemory || inputs_.size() > kMostInputs) return false;
     loop_->getUniqueExitBlocks(exits_);
-    return llvm::all_of(exits_, [this](auto* exit) { return assignSlots(*exit); }) && slots_.size() <= kMostResults;
+    return llvm::all_of(exits_, [this](auto* exit) { return assignSlots(*exit); }) && slots_.size() + (exits_.size() > 1) <= kMostResults;
 }
 
 bool LoopCopy::isInside(const llvm::Value* value) const {
