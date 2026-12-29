@@ -11,6 +11,7 @@ enum class ProgramHost(val target: Target) {
     WINDOWS(Target.WINDOWS_X64),
     LINUX(Target.LINUX_X64),
     LINUX_ARM64(Target.LINUX_ARM64),
+    MACOS_ARM64(Target.MACOS_ARM64),
     ;
 
     val lineEnding: String = if (target.isWindows) "\r\n" else "\n"
