@@ -13,6 +13,8 @@ internal class FunctionInterfaces(private val resolver: Resolver) {
         return if (prefix.startsWith('K')) find("${base(prefix)}$arity$INVOKE") else type.members.single()
     }
 
+    fun invocation(type: Declaration): Declaration? = if (type.isSynthetic) find("${type.name}$INVOKE") else null
+
     private fun create(packageName: String, prefix: String, arity: Int): Declaration {
         val isSuspend = prefix.endsWith("SuspendFunction")
         val builder = FunctionInterfaceBuilder().build(arity, isSuspend)

@@ -115,6 +115,7 @@ internal class Resolver(private val libraries: List<Library>) {
     }
 
     fun abstractFunction(type: Declaration): Declaration {
+        functionInterfaces.invocation(type)?.let { return it }
         val candidates = ancestors(type).flatMap { it.functions }.filter(Declaration::isAbstract)
         return candidates.first { candidate -> candidates.none { it !== candidate && overrides(it, candidate) } && implementation(type, candidate) == null }
     }
