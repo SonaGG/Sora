@@ -23,6 +23,7 @@ class ProgramLowering(
     internal val fields = FieldTable()
     internal val scopes = HashMap<Int, FunctionScope>()
     internal val initialized = HashMap<Int, Set<Int>>()
+    private val lazyInitializers = ArrayList<LazyInitializer>()
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
@@ -76,6 +77,7 @@ class ProgramLowering(
         associations.complete()
         classes.number(typeTests.numbered())
         typeTests.complete()
+        if (!checksCasts && usesFieldFacts) StaticInitialization(this, lazyInitializers.filterNot { it.isRevocable }).run()
         statics.complete()
         threadStorages.complete()
         classes.complete()
@@ -167,7 +169,7 @@ class ProgramLowering(
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
         val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
         if (!isRevocable) initialized[index] = globals
-        return LazyInitializer(flag, index, isRevocable)
+        return LazyInitializer(flag, index, isRevocable).also(lazyInitializers::add)
     }
 
     internal fun lowered(

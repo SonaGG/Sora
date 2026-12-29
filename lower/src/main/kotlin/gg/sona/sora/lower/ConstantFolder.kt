@@ -17,7 +17,7 @@ internal object ConstantFolder {
         val result = when (type) {
             MirType.F32 -> real(op, Float.fromBits(left.toInt()), Float.fromBits(right.toInt()))?.toRawBits()?.toLong()
             MirType.F64 -> real(op, Double.fromBits(left), Double.fromBits(right))?.toRawBits()
-            else -> whole(op, left, right)
+            else -> whole(op, left, right) ?: unsigned(op, type, left, right)
         }
         return result?.let { normalize(type, it) }
     }
@@ -27,6 +27,11 @@ internal object ConstantFolder {
             MirOp.TRUNC, MirOp.SEXT -> if (from == MirType.I1) -value else value
             MirOp.ZEXT -> value and mask(from)
             MirOp.SITOFP -> if (to == MirType.F32) value.toFloat().toRawBits().toLong() else value.toDouble().toRawBits()
+            MirOp.UITOFP -> (value and mask(from)).toULong().let { if (to == MirType.F32) it.toFloat().toRawBits().toLong() else it.toDouble().toRawBits() }
+            MirOp.FPTOSI -> {
+                val real = if (from == MirType.F32) Float.fromBits(value.toInt()).toDouble() else Double.fromBits(value)
+                if (to == MirType.I32) real.toInt().toLong() else if (to == MirType.I64) real.toLong() else return null
+            }
             MirOp.FPEXT -> Float.fromBits(value.toInt()).toDouble().toRawBits()
             MirOp.FPTRUNC -> Double.fromBits(value).toFloat().toRawBits().toLong()
             MirOp.BITCAST -> value
@@ -60,11 +65,27 @@ internal object ConstantFolder {
         else -> null
     }
 
+    private fun unsigned(op: MirOp, type: MirType, left: Long, right: Long): Long? {
+        val dividend = (left and mask(type)).toULong()
+        val divisor = (right and mask(type)).toULong()
+        val isShift = op in MirOp.SHL..MirOp.LSHR
+        if (if (isShift) divisor >= mask(type).countOneBits().toULong() else divisor == 0uL) return null
+        return when (op) {
+            MirOp.UDIV -> (dividend / divisor).toLong()
+            MirOp.UREM -> (dividend % divisor).toLong()
+            MirOp.SHL -> left shl right.toInt()
+            MirOp.ASHR -> left shr right.toInt()
+            MirOp.LSHR -> (dividend shr right.toInt()).toLong()
+            else -> null
+        }
+    }
+
     private fun real(op: MirOp, left: Float, right: Float): Float? = when (op) {
         MirOp.FADD -> left + right
         MirOp.FSUB -> left - right
         MirOp.FMUL -> left * right
         MirOp.FDIV -> left / right
+        MirOp.FREM -> left % right
         else -> null
     }
 
@@ -73,6 +94,7 @@ internal object ConstantFolder {
         MirOp.FSUB -> left - right
         MirOp.FMUL -> left * right
         MirOp.FDIV -> left / right
+        MirOp.FREM -> left % right
         else -> null
     }
 

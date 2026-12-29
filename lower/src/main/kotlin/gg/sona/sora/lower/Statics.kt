@@ -18,7 +18,6 @@ internal class Statics(private val program: ProgramLowering) {
         storesConstants: Boolean = true,
         isFrozen: Boolean = false,
     ): Int {
-        program.fields.store(shape, values)
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
         if (storesConstants) for (slot in shape.all) {
@@ -27,7 +26,9 @@ internal class Statics(private val program: ProgramLowering) {
         }
         for ((slot, value) in values) if (!slot.representation.isReference) store(bytes, slot, value.bits)
         val targets = values.filter { (slot, value) -> slot.representation.isReference && !value.isNull }.map { (slot, value) -> slot.offset to value.bits.toInt() }
-        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), isFrozen || shape.all.isEmpty() && targets.isEmpty(), isFrozen)
+        val isConstant = isFrozen || shape.all.isEmpty() && targets.isEmpty()
+        return add(name, bytes, typeInfo, targets, layout.referenceOffsets.isNotEmpty(), isConstant, isFrozen)
+            .also { program.fields.store(it, shape, values.filterValues { value -> !value.isNull }.map { (slot, value) -> slot.offset to value.bits.toInt() }.toMap()) }
     }
 
     fun array(name: String, elements: List<Int?>): Int {
@@ -47,6 +48,23 @@ internal class Statics(private val program: ProgramLowering) {
     private fun arrayBytes(type: ArrayType, count: Int): ByteBuffer {
         val size = type.dataOffset + count * Int.SIZE_BYTES + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
         return ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).putInt(ArrayType.LENGTH_OFFSET, count)
+    }
+
+    fun reserve(name: String, content: EvaluatedObject): Int {
+        val slots = content.shape?.all.orEmpty()
+        val holdsReferences = content.array?.element?.isReference ?: slots.any { it.representation.isReference }
+        val isFrozen = content.array == null && !holdsReferences && slots.all { it.declaration?.field?.isFinal == true }
+        return add(name, content.bytes, content.type, emptyList(), holdsReferences, isFrozen, isFrozen)
+    }
+
+    fun fill(global: Int, content: EvaluatedObject, targets: Map<Int, Int>) {
+        val old = program.module.globals[global]
+        val relocations = old.relocations.filter { it.offset == 0 } + targets.toSortedMap().map { (offset, target) -> Relocation(offset, target, RelocationKind.GLOBAL_32) }
+        val bytes = content.bytes.array()
+        program.module.replace(global, MirGlobal(old.name, bytes, old.alignment, old.isConstant, old.isExported, relocations, old.isObject, old.hasIdentity))
+        references.removeAll { it.target == global }
+        targets.keys.mapTo(references) { Relocation(it, global) }
+        content.shape?.let { program.fields.store(global, it, targets) }
     }
 
     fun flag(name: String): Int =
