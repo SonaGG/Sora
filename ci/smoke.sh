@@ -11,6 +11,16 @@ case "$archive" in
 esac
 expected='^{sora=2, compiles=1, kotlin=2, and=1, runs=1}'
 
+show_servers() {
+    status=$?
+    if [ "$status" != 0 ]; then
+        find ~/.sora/servers -name server.log -exec tail -n 40 {} + 2> /dev/null || true
+        find ~/.sora/servers -name 'hs_err*' -exec head -n 120 {} + 2> /dev/null || true
+    fi
+    exit "$status"
+}
+trap show_servers EXIT
+
 check_size() {
     size="$(wc -c < "$1")"
     echo "The release executable has $size bytes"

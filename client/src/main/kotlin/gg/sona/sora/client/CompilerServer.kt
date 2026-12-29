@@ -2,6 +2,7 @@ package gg.sona.sora.client
 
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
@@ -19,7 +20,11 @@ class CompilerServer(private val installation: Installation) {
             output.writeInt(arguments.size + 1)
             for (text in listOf(File("").absolutePath) + arguments) write(output, text)
             output.flush()
-            return receive(DataInputStream(it.getInputStream().buffered()))
+            try {
+                return receive(DataInputStream(it.getInputStream().buffered()))
+            } catch (_: EOFException) {
+                throw ProgramCompilationException("The Sora server stopped while it compiled this program, see ${directory.resolve(Protocol.LOG_FILE)}")
+            }
         }
     }
 

@@ -14,7 +14,7 @@ class ServerLauncher(private val installation: Installation, private val state: 
             file.channel.lock().use {
                 connect()?.let { return it }
                 state.resolve(Protocol.STATE_FILE).delete()
-                val log = state.resolve("server.log")
+                val log = state.resolve(Protocol.LOG_FILE)
                 val process = ProcessBuilder(command()).directory(state).redirectErrorStream(true).redirectOutput(log).start()
                 process.outputStream.close()
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(START_TIMEOUT)

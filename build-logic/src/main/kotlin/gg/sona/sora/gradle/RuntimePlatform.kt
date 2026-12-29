@@ -87,7 +87,7 @@ enum class RuntimePlatform(
         sysroot = "",
         toolchain = null,
         sources = listOf("posix", "posix/x64", "macos", "macos/x64"),
-        flags = MAC_FLAGS,
+        flags = MAC_FLAGS + "-fomit-frame-pointer",
         linkerArguments = listOf("-arch", "x86_64") + MAC_LINKER_ARGUMENTS,
         libraryDirectories = emptyList(),
         libraries = listOf("-lSystem"),

@@ -74,6 +74,7 @@ jobs:
       - name: Build the drivers, the runtimes and the test libraries
         run: ./gradlew :native:llvm:assemble :native:llvm:nativeBuildMacosX64 :native:runtime:assemble :native:runtime:check testClasses :compiler:testInterop :compiler:testPrograms :compiler:testEdits --continue
       - name: Test the compiler and the other modules
+        if: "!cancelled()"
         run: ./gradlew check --continue
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
