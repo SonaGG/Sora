@@ -1,4 +1,5 @@
 import gg.sona.sora.gradle.CodeRulesTask
+import gg.sona.sora.gradle.SoraToolchain
 
 plugins {
     kotlin("jvm")
@@ -21,6 +22,7 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    jvmArgs(SoraToolchain(providers).properties())
 }
 
 val codeRules = tasks.register<CodeRulesTask>("codeRules") {

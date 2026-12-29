@@ -1,3 +1,6 @@
+import gg.sona.sora.gradle.DistributionTask
+import gg.sona.sora.gradle.SoraToolchain
+
 plugins {
     id("sora.kotlin")
 }
@@ -17,14 +20,13 @@ dependencies {
     client(project(":client"))
 }
 
-val konan = providers.systemProperty("user.home").map { "$it/.konan" }
-val stockHome = providers.gradleProperty("sora.kotlin.home").orElse(konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21" })
+val toolchain = SoraToolchain(providers)
 
-tasks.register<gg.sona.sora.gradle.DistributionTask>("distribution") {
+tasks.register<DistributionTask>("distribution") {
     group = "build"
     description = "Builds a Kotlin/Native home whose compiler is Sora"
-    stock = stockHome
-    dependencies = konan.map { "$it/dependencies" }
+    stock = toolchain.kotlinNative
+    dependencies = toolchain.dependencies
     javaHome = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile.path }
     clientJars.from(clientPath)
     serverJars.from(tasks.jar, configurations.runtimeClasspath)

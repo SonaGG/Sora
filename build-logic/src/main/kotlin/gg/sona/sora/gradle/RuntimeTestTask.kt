@@ -42,7 +42,8 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
     fun test() {
         val program = executable.get().asFile
         link(program)
-        if (!platform.get().isLinux) return run(program, listOf(program.path))
+        if (platform.get() == HostPlatform.current.runtime) return run(program, listOf(program.path))
+        if (!platform.get().isLinux || !HostPlatform.current.isWindows) return logger.warn("Skipped the ${platform.get()} runtime test on ${HostPlatform.current}")
         val host = LinuxHost(linuxDistribution.get())
         if (host.isAvailable()) return run(program, host.command(program.parentFile, "./${program.name}"))
         logger.warn("Skipped the Linux runtime test: the WSL distribution ${linuxDistribution.get()} does not start")
@@ -51,7 +52,7 @@ abstract class RuntimeTestTask @Inject constructor(private val processes: ExecOp
     private fun link(program: File) {
         val platform = platform.get()
         processes.exec {
-            executable = "${llvmHome.get()}/bin/ld.lld"
+            executable = HostPlatform.current.executable("${llvmHome.get()}/bin/ld.lld")
             args(platform.linkerArguments)
             args("-o", program.path, "--sysroot=${sysroot.get()}")
             args("--whole-archive")

@@ -11,6 +11,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.io.path.createDirectories
 import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
 import kotlin.io.path.setLastModifiedTime
@@ -48,12 +49,12 @@ class IncrementalBuildTest {
 
     @Test
     fun largeProgramsAreDeterministic() {
-        val klibs = listOf(Path.of(System.getProperty("sora.test.programs"), Target.WINDOWS_X64.klibName, "programs.klib"), STANDARD_LIBRARY)
+        val klibs = listOf(Path.of(System.getProperty("sora.test.programs"), Target.host.klibName, "programs.klib"), STANDARD_LIBRARY)
         for (level in LEVELS) for (program in listOf("coroutines", "inheritance", "traces")) {
             val compilers = listOf(uncached, uncached, Compiler.fromSystemProperties(ObjectCache(store)), Compiler.fromSystemProperties())
             val contents = compilers.map { compiler ->
                 val output = directory.resolve("$program.exe")
-                compiler.compile(klibs, "$program/main", output, Target.WINDOWS_X64, level)
+                compiler.compile(klibs, "$program/main", output, Target.host, level)
                 output.readBytes()
             }
             contents.drop(1).forEach { assertContentEquals(contents.first(), it, "$program, $level") }
@@ -130,7 +131,7 @@ class IncrementalBuildTest {
         val compiler = Compiler.fromSystemProperties(ObjectCache(store))
         val expected = mapOf("original" to listOf("12", "first label"), "body" to listOf("30", "first label"), "text" to listOf("12", "second label"), "addition" to listOf("12", "<added label>"))
         for ((edit, lines) in expected) {
-            val output = ProgramHost.WINDOWS.run(build(compiler, edit).first).output.lines().map(String::trimEnd)
+            val output = ProgramHost.current.run(build(compiler, edit).first).output.lines().map(String::trimEnd)
             assertEquals(lines, output.take(2), edit)
             assertContains(output[2], "stopped")
             val frames = output.filter { it.trimStart().startsWith("at edits.") }.map { it.substringAfterLast('(') }
@@ -167,7 +168,7 @@ class IncrementalBuildTest {
             val builds = List(6) { index ->
                 Callable {
                     val output = directory.resolve("parallel-$index").createDirectories().resolve("program.exe")
-                    compilers[index % 2].compile(klibs("original", Target.WINDOWS_X64), "edits/main", output, Target.WINDOWS_X64, OptimizationLevel.DEBUG)
+                    compilers[index % 2].compile(klibs("original", Target.host), "edits/main", output, Target.host, OptimizationLevel.DEBUG)
                     output.readBytes()
                 }
             }
@@ -199,7 +200,7 @@ class IncrementalBuildTest {
     private fun build(
         compiler: Compiler,
         edit: String,
-        target: Target = Target.WINDOWS_X64,
+        target: Target = Target.host,
         level: OptimizationLevel = OptimizationLevel.DEBUG,
         debuggable: Boolean = false,
     ): Pair<Path, BuildReport> {
@@ -211,7 +212,7 @@ class IncrementalBuildTest {
         const val UNIT = "programs/edits"
         val EDITS = listOf("body", "text", "addition")
         val RELEASE_LIMITS = mapOf("body" to 2, "text" to 2, "addition" to 4)
-        val TARGETS = listOf(Target.WINDOWS_X64, Target.LINUX_X64)
+        val TARGETS = Target.entries.filter { Path.of(System.getProperty("sora.test.edits"), it.klibName).isDirectory() }.distinctBy(Target::klibName)
         val LEVELS = listOf(OptimizationLevel.DEBUG, OptimizationLevel.RELEASE)
         val STANDARD_LIBRARY: Path = Path.of(System.getProperty("sora.test.stdlib"))
     }

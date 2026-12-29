@@ -31,6 +31,9 @@ abstract class TestInteropTask @Inject constructor(
     abstract val dependencies: Property<String>
 
     @get:Input
+    abstract val llvmHome: Property<String>
+
+    @get:Input
     abstract val platform: Property<RuntimePlatform>
 
     @get:OutputDirectory
@@ -57,16 +60,17 @@ abstract class TestInteropTask @Inject constructor(
         }
     }
 
+    private fun tool(name: String): String = HostPlatform.current.executable("${llvmHome.get()}/bin/$name")
+
     private fun archive(directory: File, name: String) {
-        val tools = "${dependencies.get()}/llvm-21-x86_64-windows-dev-150/bin"
         val platform = platform.get()
         val compiled = File(temporaryDir, "$name.o").path
         val archive = File(temporaryDir, "lib$name.a").apply { delete() }.path
         processes.exec {
-            commandLine("$tools/clang++.exe", "--target=${platform.triple}", "--sysroot=${dependencies.get()}/${platform.sysroot}")
+            commandLine(tool("clang++"), "--target=${platform.triple}", "--sysroot=${dependencies.get()}/${platform.sysroot}")
             args(platform.toolchainFlags(dependencies.get()))
             args("-O1", "-c", "$directory/$name.cpp", "-o", compiled)
         }
-        processes.exec { commandLine("$tools/llvm-ar.exe", "rcs", archive, compiled) }
+        processes.exec { commandLine(tool("llvm-ar"), "rcs", archive, compiled) }
     }
 }

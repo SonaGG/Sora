@@ -9,7 +9,19 @@ enum class Target(val triple: String, val baselineCpu: String, val klibName: Str
     MACOS_ARM64("arm64-apple-macosx12.0.0", "apple-m1", "macos_arm64"),
     ;
 
-    val extension: String get() = if (name.startsWith("WINDOWS")) ".exe" else ".kexe"
+    val isWindows: Boolean get() = name.startsWith("WINDOWS")
+
+    val extension: String get() = if (isWindows) ".exe" else ".kexe"
 
     val directory: String get() = name.lowercase().replace('_', '-')
+
+    companion object {
+        val host: Target by lazy {
+            val system = System.getProperty("os.name").lowercase()
+            val family = if (system.startsWith("windows")) "WINDOWS" else if (system.startsWith("mac")) "MACOS" else "LINUX"
+            valueOf("${family}_${if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "ARM64" else "X64"}")
+        }
+
+        fun ofKlib(name: String): Target = host.takeIf { it.klibName == name } ?: entries.first { it.klibName == name }
+    }
 }

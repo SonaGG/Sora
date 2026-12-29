@@ -1,5 +1,6 @@
 package gg.sona.sora.conformance
 
+import gg.sona.sora.codegen.Target
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -26,7 +27,7 @@ class SoraRunner(
         val compiler = idle.poll() ?: start()
         try {
             val name = test.test.id.replace(Regex("[^A-Za-z0-9]"), "_").takeLast(MAX_NAME) + "_" + test.test.id.hashCode().toHexString()
-            val executable = directory.resolve("$name.exe")
+            val executable = directory.resolve("$name${Target.host.extension}")
             compiler.compile(executable, test, test.klibs + listOf(standardLibrary))?.let { return it }
             return execute(executable, directory.resolve("$name.txt"))
         } finally {

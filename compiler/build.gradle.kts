@@ -1,4 +1,4 @@
-import gg.sona.sora.gradle.RuntimePlatform
+import gg.sona.sora.gradle.SoraToolchain
 import gg.sona.sora.gradle.TestInteropTask
 import gg.sona.sora.gradle.TestProgramsTask
 
@@ -21,20 +21,21 @@ dependencies {
     runtime(project(":native:runtime", "nativeLibrary"))
 }
 
-val konan = providers.systemProperty("user.home").map { "$it/.konan" }
-val kotlinNative = konan.map { "$it/kotlin-native-prebuilt-windows-x86_64-2.4.21" }
+val toolchain = SoraToolchain(providers)
+val kotlinNative = toolchain.kotlinNative
 
 val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
 val testEdits = tasks.register<Sync>("testEdits") { into(layout.buildDirectory.dir("test-edits")) }
 
-for (platform in RuntimePlatform.entries) {
+for (platform in toolchain.targets.get()) {
     val suffix = platform.taskSuffix
 
     val interop = tasks.register<TestInteropTask>("testInterop$suffix") {
         sources.set(layout.projectDirectory.dir("src/test/interop"))
+        llvmHome.set(toolchain.llvm)
         kotlinNativeHome.set(kotlinNative)
-        dependencies.set(konan.map { "$it/dependencies" })
+        dependencies.set(toolchain.dependencies)
         this.platform.set(platform)
         outputDirectory.set(layout.buildDirectory.dir("interop/${platform.directory}"))
     }
@@ -83,12 +84,11 @@ for (platform in RuntimePlatform.entries) {
 fun toolProperties(): CommandLineArgumentProvider {
     val driverDirectory = driverPath.map { it.singleFile }
     val runtimeDirectory = runtimePath.map { it.singleFile }
-    val dependencies = konan.map { "$it/dependencies" }
     return CommandLineArgumentProvider {
         listOf(
             "-Dsora.native.dir=${driverDirectory.get()}",
             "-Dsora.runtime.dir=${runtimeDirectory.get()}",
-            "-Dsora.dependencies=${dependencies.get()}",
+            "-Dsora.dependencies=${toolchain.dependencies.get()}",
         )
     }
 }

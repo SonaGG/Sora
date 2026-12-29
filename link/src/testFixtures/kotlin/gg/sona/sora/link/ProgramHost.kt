@@ -1,32 +1,29 @@
 package gg.sona.sora.link
 
 import gg.sona.sora.codegen.Target
-import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.readText
 
-enum class ProgramHost(val target: Target, private val extension: String, val lineEnding: String) {
-    WINDOWS(Target.WINDOWS_X64, ".exe", "\r\n") {
-        override fun command(executable: Path): List<String> = listOf(executable.toString())
-    },
-    LINUX(Target.LINUX_X64, "", "\n") {
-        override fun command(executable: Path): List<String> =
-            listOf("wsl.exe", "-d", DISTRIBUTION, "--cd", executable.parent.toString(), "--exec", "sh", "-c", MERGED, "./${executable.fileName}")
-    },
+enum class ProgramHost(val target: Target) {
+    WINDOWS(Target.WINDOWS_X64),
+    LINUX(Target.LINUX_X64),
     ;
 
-    val isAvailable: Boolean by lazy { this == WINDOWS || startsDistribution() }
+    val lineEnding: String = if (target.isWindows) "\r\n" else "\n"
 
-    protected abstract fun command(executable: Path): List<String>
+    val isAvailable: Boolean by lazy { target == Target.host || usesSubsystem && LinuxSubsystem.isAvailable }
 
-    fun executable(directory: Path, name: String): Path = directory.resolve("$name$extension")
+    private val usesSubsystem: Boolean get() = target == Target.LINUX_X64 && Target.host == Target.WINDOWS_X64
+
+    fun executable(directory: Path, name: String): Path = directory.resolve(if (target.isWindows) "$name.exe" else name)
 
     fun run(executable: Path, vararg arguments: String): ProgramResult {
         val log = Files.createTempFile("sora", ".txt")
-        val process = ProcessBuilder(command(executable) + arguments)
+        val command = if (usesSubsystem) LinuxSubsystem.command(executable) else listOf(executable.toString())
+        val process = ProcessBuilder(command + arguments)
             .directory(executable.parent.toFile())
             .redirectErrorStream(true)
             .redirectOutput(log.toFile())
@@ -46,25 +43,16 @@ enum class ProgramHost(val target: Target, private val extension: String, val li
         throw AssertionError("$directory is still in use")
     }
 
-    private companion object {
-        const val DELETE_ATTEMPTS = 100
-        const val DELETE_PAUSE_MILLISECONDS = 50L
-        const val TIMEOUT_SECONDS = 20L
-        const val MERGED = """exec \"$0\" \"$@\" 2>&1"""
-        val DISTRIBUTION: String = System.getProperty("sora.wsl.distribution") ?: "Ubuntu"
+    companion object {
+        private const val DELETE_ATTEMPTS = 100
+        private const val DELETE_PAUSE_MILLISECONDS = 50L
+        private const val TIMEOUT_SECONDS = 20L
 
-        val session: Process? by lazy(::openSession)
+        val current: ProgramHost by lazy { entries.first { it.target == Target.host } }
 
-        fun startsDistribution(): Boolean {
-            val process = session ?: return false
-            process.outputWriter().run { write("ready\n"); flush() }
-            return process.inputReader().readLine() == "ready"
-        }
-
-        fun openSession(): Process? = try {
-            ProcessBuilder("wsl.exe", "-d", DISTRIBUTION, "--exec", "cat").redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        } catch (_: IOException) {
-            null
+        fun runTool(name: String, vararg arguments: String): String {
+            val tool = Path.of(System.getProperty("sora.llvm.home"), "bin", if (Target.host.isWindows) "$name.exe" else name)
+            return current.run(tool, *arguments).output
         }
     }
 }

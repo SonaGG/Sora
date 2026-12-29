@@ -28,7 +28,7 @@ abstract class EndToEndTest(private val host: ProgramHost, private val largestEx
     )
 
     @BeforeEach
-    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")
 
     @AfterEach
     fun discardPrograms() = host.discard(directory)

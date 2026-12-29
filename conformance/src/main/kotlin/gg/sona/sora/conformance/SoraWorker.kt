@@ -28,7 +28,7 @@ object SoraWorker {
             klibs = request.drop(4).map(Path::of),
             entry = entry,
             output = Path.of(output),
-            target = Target.WINDOWS_X64,
+            target = Target.host,
             level = level,
             checksAssertions = checksAssertions.toBoolean(),
             checksCasts = level == OptimizationLevel.DEBUG || requiresCastChecks.toBoolean(),

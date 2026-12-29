@@ -39,8 +39,8 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
         ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
-        private const val HOST = "mingw_x64"
-        private val TARGETS = setOf(HOST, "linux_x64")
+        private val HOST = HostTarget.name
+        private val TARGETS = setOf("mingw_x64", "linux_x64")
 
         fun obstacle(arguments: List<String>): String? {
             val kind = arguments.zipWithNext().lastOrNull { it.first in PRODUCES }?.second ?: "program"
@@ -64,7 +64,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
                 index++
             }
             val kind = PRODUCES.mapNotNull(values::get).firstOrNull() ?: "program"
-            val target = values["-target"] ?: HOST.takeIf { File.separatorChar == '\\' }
+            val target = values["-target"] ?: HOST
             val hasProgram = sources.isNotEmpty() || arguments.any { it.startsWith("-Xinclude=") }
             return if (kind == "program" && target in TARGETS && hasProgram) ProgramRequest(arguments, sources) else null
         }

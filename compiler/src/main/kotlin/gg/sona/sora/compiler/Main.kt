@@ -15,8 +15,8 @@ object Main {
             exitProcess(2)
         }
         val klibs = values.drop(2).map(Path::of)
-        val name = flags.firstOrNull { it.startsWith(TARGET) }?.removePrefix(TARGET) ?: Target.WINDOWS_X64.klibName
-        val target = Target.entries.first { it.klibName == name }
+        val name = flags.firstOrNull { it.startsWith(TARGET) }?.removePrefix(TARGET) ?: Target.host.klibName
+        val target = Target.ofKlib(name)
         val level = if ("-debug" in flags) OptimizationLevel.DEBUG else OptimizationLevel.RELEASE
         val vectors = vectorLevel(flags, VECTORS) ?: VectorLevel.AVX2
         val limit = vectorLevel(flags, PROCESSOR_LIMIT)

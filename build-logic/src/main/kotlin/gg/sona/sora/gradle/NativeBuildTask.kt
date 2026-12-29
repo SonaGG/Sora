@@ -3,10 +3,12 @@ package gg.sona.sora.gradle
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -26,27 +28,49 @@ abstract class NativeBuildTask @Inject constructor(private val processes: ExecOp
     abstract val llvmHome: Property<String>
 
     @get:Input
+    @get:Optional
     abstract val visualStudioHome: Property<String>
+
+    @get:Input
+    abstract val compilerFlags: ListProperty<String>
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    fun build() {
-        val source = sourceDirectory.get().asFile
-        val intermediate = temporaryDir.resolve("cmake")
-        val tools = "${visualStudioHome.get()}/Common7/IDE/CommonExtensions/Microsoft/CMake"
+    fun build() = if (HostPlatform.current.isWindows) buildWithVisualStudio() else buildWithClang()
+
+    private fun buildWithVisualStudio() {
+        val studio = visualStudioHome.orNull ?: VisualStudio.locate()
         val script = temporaryDir.resolve("build.bat")
+        val cmake = "\"${VisualStudio.cmake(studio)}\""
         script.writeText(
             listOf(
                 "@echo off",
-                "call \"${visualStudioHome.get()}/VC/Auxiliary/Build/vcvars64.bat\" >nul || exit /b 1",
-                "\"$tools/CMake/bin/cmake.exe\" -S \"$source\" -B \"$intermediate\" -G Ninja -DCMAKE_BUILD_TYPE=Release " +
-                    "-DCMAKE_MAKE_PROGRAM=\"$tools/Ninja/ninja.exe\" -DSORA_LLVM_HOME=\"${llvmHome.get()}\" " +
-                    "-DSORA_OUTPUT=\"${outputDirectory.get().asFile.invariantSeparatorsPath}\" || exit /b 1",
-                "\"$tools/CMake/bin/cmake.exe\" --build \"$intermediate\" || exit /b 1",
+                "call \"$studio/VC/Auxiliary/Build/${VisualStudio.environmentScript}\" >nul || exit /b 1",
+                (listOf(cmake) + configuration().map { "\"$it\"" } + "\"-DCMAKE_MAKE_PROGRAM=${VisualStudio.ninja(studio)}\"").joinToString(" ") + " || exit /b 1",
+                "$cmake --build \"$intermediate\" || exit /b 1",
             ).joinToString("\r\n"),
         )
         processes.exec { commandLine("cmd", "/c", script.absolutePath) }
     }
+
+    private fun buildWithClang() {
+        val flags = compilerFlags.get().joinToString(" ")
+        val compiler = listOf("-DCMAKE_CXX_COMPILER=${llvmHome.get()}/bin/clang++", "-DCMAKE_CXX_FLAGS=$flags")
+        val tools = listOf("ar" to "AR", "ranlib" to "RANLIB").map { (tool, name) -> "-DCMAKE_$name=${llvmHome.get()}/bin/llvm-$tool" }
+        processes.exec { commandLine(listOf("cmake") + configuration() + compiler + tools) }
+        processes.exec { commandLine("cmake", "--build", intermediate) }
+    }
+
+    private val intermediate: String get() = temporaryDir.resolve("cmake").invariantSeparatorsPath
+
+    private fun configuration(): List<String> = listOf(
+        "-S", sourceDirectory.get().asFile.invariantSeparatorsPath,
+        "-B", intermediate,
+        "-G", "Ninja",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DSORA_LLVM_HOME=${llvmHome.get()}",
+        "-DSORA_OUTPUT=${outputDirectory.get().asFile.invariantSeparatorsPath}",
+    )
 }

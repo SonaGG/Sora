@@ -31,7 +31,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
 
     @BeforeEach
-    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
+    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")
 
     @AfterEach
     fun discardPrograms() = host.discard(directory)
@@ -229,8 +229,8 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun debugInformationNamesFunctionsAndLines() {
         val executable = host.executable(directory, "inlining")
         compiler.compile(klibs, "inlining/main", executable, host.target, OptimizationLevel.RELEASE, debuggable = true)
-        assertContains(ProgramHost.WINDOWS.run(DWARF_DUMP, "--verify", executable.toString()).output, "No errors.")
-        val function = ProgramHost.WINDOWS.run(DWARF_DUMP, "--name=inlining/compare", executable.toString()).output
+        assertContains(ProgramHost.runTool("llvm-dwarfdump", "--verify", executable.toString()), "No errors.")
+        val function = ProgramHost.runTool("llvm-dwarfdump", "--name=inlining/compare", executable.toString())
         assertContains(function, Regex("""DW_AT_decl_file\s+\(".*Main\.kt"\)\s+DW_AT_decl_line\s+\(\d+\)"""))
     }
 
@@ -293,6 +293,5 @@ abstract class CompilerTest(private val host: ProgramHost) {
     protected companion object {
         val NORMAL = listOf(false)
         private val INTEROP = listOf("shapes.klib", "distant.klib", "carrier.klib")
-        private val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

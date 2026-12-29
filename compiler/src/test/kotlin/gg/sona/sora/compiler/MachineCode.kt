@@ -24,11 +24,10 @@ internal class MachineCode(val name: String, private val instructions: List<Stri
         private val HEADER = Regex("""^[0-9a-f]+ <(.+)>:$""")
         private val BYTES = Regex("""^\s*[0-9a-f]+:\s((?:[0-9a-f]{2}\s)+)""")
         private val WIDE = Regex("""%[yz]mm|\tv[a-z0-9]+\s""")
-        private val OBJDUMP = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-objdump.exe")
 
         fun of(executable: Path): List<MachineCode> {
             val functions = ArrayList<Pair<String, MutableList<String>>>()
-            for (line in ProgramHost.WINDOWS.run(OBJDUMP, "-dz", executable.toString()).output.lineSequence()) {
+            for (line in ProgramHost.runTool("llvm-objdump", "-dz", executable.toString()).lineSequence()) {
                 val header = HEADER.find(line)
                 if (header != null) functions.add(header.groupValues[1] to ArrayList()) else functions.lastOrNull()?.second?.add(line)
             }
