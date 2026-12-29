@@ -2,7 +2,6 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
-import gg.sona.sora.link.ProgramResult
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
 import org.junit.jupiter.api.AfterEach
@@ -93,7 +92,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     @Test
     fun staticReferencesSurviveYoungCollections() {
         val totals = (1..5).flatMap { listOf(399999, it * (it + 1) / 2 * 11, it * (it + 1) / 2 * 100) }
-        val (code, output) = run(compile("retention/main", OptimizationLevel.RELEASE))
+        val (code, output) = host.run(compile("retention/main", OptimizationLevel.RELEASE))
         assertEquals(0, code)
         assertEquals(lines(totals.map(Int::toString)), output)
     }
@@ -148,13 +147,16 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @Test
     fun programArguments() {
-        val (code, output) = run(compile("arguments/main", OptimizationLevel.RELEASE), "plain", "with space", "caf\u00E9 \u4E2D")
+        val (code, output) = host.run(compile("arguments/main", OptimizationLevel.RELEASE), "plain", "with space", "caf\u00E9 \u4E2D")
         assertEquals(0, code)
         assertEquals(lines(listOf("3", "plain", "with space", "caf\u00E9 \u4E2D")), output)
     }
 
     @Test
     fun relocation() = check("relocation", "0")
+
+    @Test
+    fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
     fun workers() = checkRecorded("workers")
@@ -218,9 +220,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun assertionsAreCheckedOnRequest() {
         val executable = host.executable(directory, "asserts")
         compiler.compile(klibs, "failures/asserts", executable, host.target, OptimizationLevel.RELEASE)
-        assertEquals(lines(listOf("evaluated 0")), run(executable).output)
+        assertEquals(lines(listOf("evaluated 0")), host.run(executable).output)
         compiler.compile(klibs, "failures/asserts", executable, host.target, OptimizationLevel.RELEASE, checksAssertions = true)
-        assertContains(run(executable).output, "kotlin.AssertionError: evaluated 1")
+        assertContains(host.run(executable).output, "kotlin.AssertionError: evaluated 1")
     }
 
     @Test
@@ -235,13 +237,12 @@ abstract class CompilerTest(private val host: ProgramHost) {
     @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
-        println("${host.target} hello world: $size bytes")
         assertTrue(size < 32 * 1024)
     }
 
     @Test
     fun divisionByZeroStopsTheProgram() {
-        val (code, output) = run(compile("failures/divides", OptimizationLevel.RELEASE))
+        val (code, output) = host.run(compile("failures/divides", OptimizationLevel.RELEASE))
         assertEquals(134, code)
         val lines = output.lines()
         assertEquals(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException"), lines.take(2))
@@ -261,7 +262,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
         check(name, *checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray(), collections = collections)
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
-        val (code, output) = run(compile("failures/$name", level))
+        val (code, output) = host.run(compile("failures/$name", level))
         assertEquals(134, code)
         val lines = output.lines()
         assertEquals("Uncaught Kotlin exception: $message", lines.first())
@@ -271,12 +272,12 @@ abstract class CompilerTest(private val host: ProgramHost) {
     private fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true) {
         for (level in OptimizationLevel.entries) {
             for (collectsAlways in collections) {
-                val (code, output) = run(compile("$name/main", level, collectsAlways))
+                val (code, output) = host.run(compile("$name/main", level, collectsAlways))
                 assertEquals(0, code, "$level, $collectsAlways: $output")
                 assertEquals(lines(lines.asList()), output, "$level, $collectsAlways")
             }
         }
-        val (code, output) = run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting))
+        val (code, output) = host.run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting))
         assertEquals(0, code, "split: $output")
         assertEquals(lines(lines.asList()), output, "split")
     }
@@ -286,8 +287,6 @@ abstract class CompilerTest(private val host: ProgramHost) {
         compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
         return executable
     }
-
-    private fun run(executable: Path, vararg arguments: String): ProgramResult = host.run(executable, *arguments)
 
     private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
 
