@@ -30,7 +30,7 @@ class MirBuilder(private val function: MirFunction) {
 
     fun convert(op: MirOp, value: Int, target: MirType): Int = function.append(op, target, 0, value, 0, 0)
 
-    fun offset(base: Int, bytes: Int): Int = function.append(MirOp.OFFSET, function.type(base), 0, base, bytes, 0)
+    fun offset(base: Int, bytes: Int, field: Int = 0): Int = function.append(MirOp.OFFSET, function.type(base), 0, base, bytes, field)
 
     fun index(base: Int, index: Int, scale: Int): Int =
         function.append(MirOp.INDEX, function.type(base), 0, base, index, scale)

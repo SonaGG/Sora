@@ -154,6 +154,9 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
     if (flags & kRelaxed) load->setAtomic(llvm::AtomicOrdering::Monotonic);
     if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
     if (flags >> kAliasShift) load->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(flags >> kAliasShift));
+    if (auto stability = record_.third[index]) {
+        load->setMetadata(kStableName, llvm::MDNode::get(function_.getContext(), llvm::ConstantAsMetadata::get(builder_.getInt32(stability))));
+    }
     if (flags & kNonNull && load->getType()->isPointerTy()) load->setMetadata(llvm::LLVMContext::MD_nonnull, empty);
     return load;
 }

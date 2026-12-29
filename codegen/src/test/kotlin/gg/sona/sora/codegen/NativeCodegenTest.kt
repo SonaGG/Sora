@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -33,6 +34,21 @@ class NativeCodegenTest {
             assertContains(loop, "slow")
             assertFalse(STACK_ACCESS.containsMatchIn(loop), "$target\n$loop")
         }
+    }
+
+    @Test
+    fun readsUnchangingFieldsOnce() {
+        val load = Regex("load i64, ptr addrspace\\(1\\)")
+        fun loads(stability: Int) = load.findAll(ir(SampleModules.rereadField(stability))).count()
+        assertEquals(listOf(2, 1, 1), listOf(loads(0), loads(1), loads(2)))
+        assertTrue(Regex("add i64 .*%1").containsMatchIn(ir(SampleModules.rereadField(2, isStored = true))))
+    }
+
+    @Test
+    fun movesOnlyConstructedFieldsOutOfLoops() {
+        val load = Regex("load i64, ptr addrspace\\(1\\)")
+        fun isOutside(stability: Int): Boolean = ir(SampleModules.readInLoop(stability)).let { load.find(it)!!.range.first < it.indexOf("phi ") }
+        assertEquals(listOf(false, true, false), listOf(isOutside(0), isOutside(1), isOutside(2)))
     }
 
     @Test

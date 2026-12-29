@@ -10,6 +10,42 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal object SampleModules {
+    fun rereadField(stability: Int, isStored: Boolean = false): MirModule = module { slow, builder ->
+        builder.startBlock()
+        val address = builder.offset(builder.parameter(0), 8)
+        val before = builder.load(MirType.I64, address, 8)
+        builder.call(slow, MirType.VOID)
+        if (isStored) builder.store(address, builder.parameter(1), 8)
+        builder.ret(builder.binary(MirOp.ADD, before, builder.load(MirType.I64, address, 8)))
+    }.also { module ->
+        val function = module.functions.single { !it.isDeclaration }
+        for (index in 0..<function.heads.size) if (function.op(index) == MirOp.LOAD) function.keepStable(index, stability)
+    }
+
+    fun readInLoop(stability: Int): MirModule = module { slow, builder ->
+        val entry = builder.startBlock()
+        val zero = builder.const(MirType.I64, 0)
+        val one = builder.const(MirType.I64, 1)
+        builder.branch(1)
+        val loop = builder.startBlock()
+        val sum = builder.phi(MirType.I64, 2)
+        val index = builder.phi(MirType.I64, 2)
+        val value = builder.load(MirType.I64, builder.offset(builder.parameter(0), 8), 8)
+        builder.call(slow, MirType.VOID)
+        val nextSum = builder.binary(MirOp.ADD, sum, value)
+        val nextIndex = builder.binary(MirOp.ADD, index, one)
+        builder.branch(builder.compare(IntPredicate.EQ, nextIndex, builder.parameter(1)), 2, 1)
+        builder.startBlock()
+        builder.ret(nextSum)
+        builder.setIncoming(index, 0, entry, zero)
+        builder.setIncoming(index, 1, loop, nextIndex)
+        builder.setIncoming(sum, 0, entry, zero)
+        builder.setIncoming(sum, 1, loop, nextSum)
+    }.also { module ->
+        val function = module.functions.single { !it.isDeclaration }
+        function.keepStable((0..<function.heads.size).single { function.op(it) == MirOp.LOAD }, stability)
+    }
+
     fun callLoop(): MirModule = module { slow, builder ->
         val entry = builder.startBlock()
         val zero = builder.const(MirType.I64, 0)

@@ -38,6 +38,7 @@ class Compiler(
         checksCasts: Boolean = level == OptimizationLevel.DEBUG,
         vectors: VectorLevel = VectorLevel.AVX2,
         processorLimit: VectorLevel? = null,
+        usesFieldFacts: Boolean = level != OptimizationLevel.DEBUG,
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
@@ -45,14 +46,14 @@ class Compiler(
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
-            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit\n$linkerOptions\n$isTested\n${linker.toolchain}"
+            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n${linker.toolchain}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime)
             opened.forEach { key.add(it.digest) }
             key.finish()
         }
         if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, output) }) return report
         val libraries = opened.map(OpenKlib::library)
-        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal)
+        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
         val foreign = program.foreignLibraries
         val name = target.klibName

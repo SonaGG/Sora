@@ -42,7 +42,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         val parameters = signature.parameters.drop(1)
         val name = if (method.isSuspend) "kotlin.coroutines/SuspendFunction" else "kotlin/Function"
         val invoke = program.dispatch.selector(checkNotNull(program.resolver.functionNamed("$name${if (method.isSuspend) parameters.size - 1 else parameters.size}.invoke")))
-        val target = heap.loadReference(builder.parameter(0), slot.offset)
+        val target = heap.load(builder.parameter(0), slot)
         val arguments = parameters.mapIndexed { index, representation ->
             function.coerce(builder.parameter(index + 1), representation, Representation.REFERENCE)
         }

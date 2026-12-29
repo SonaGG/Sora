@@ -30,6 +30,8 @@ internal class TypeTests(private val program: ProgramLowering) {
 
     fun numbered(): Set<ClassInfo> = tests.values.filter(TypeTest::needsNumbers).flatMapTo(HashSet(), TypeTest::matches)
 
+    fun matches(): Map<Int, Set<Int>> = tests.values.associate { test -> test.function to test.matches.mapTo(HashSet()) { it.typeInfo } }
+
     fun complete() {
         for (test in tests.values) {
             val builder = MirBuilder(program.module.functions[test.function])

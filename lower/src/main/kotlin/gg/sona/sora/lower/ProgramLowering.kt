@@ -15,9 +15,12 @@ class ProgramLowering(
     internal val checksAssertions: Boolean = false,
     internal val abi: ForeignAbi = ForeignAbi.WINDOWS_X64,
     private val processorLimit: Int? = null,
+    private val usesFieldFacts: Boolean = true,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
+    internal val fields = FieldTable()
+    internal val initialized = HashMap<Int, Set<Int>>()
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
@@ -73,7 +76,7 @@ class ProgramLowering(
         statics.complete()
         threadStorages.complete()
         classes.complete()
-        if (!checksCasts) TypeFlow(module, setOf(runtime.allocate, runtime.create), dispatch.all).run()
+        if (!checksCasts) ProgramFacts(this, usesFieldFacts).apply()
         return module
     }
 
@@ -141,10 +144,11 @@ class ProgramLowering(
                 .also { identify(it, target.identity, target.source.unit, isMissing.toList()) }
         }
 
-    internal fun initializer(name: String, scope: Scope, isRevocable: Boolean = false, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
+    internal fun initializer(name: String, scope: Scope, isRevocable: Boolean = false, globals: Set<Int> = emptySet(), body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
         val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
+        if (!isRevocable) initialized[index] = globals
         return LazyInitializer(flag, index, isRevocable)
     }
 

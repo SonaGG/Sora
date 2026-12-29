@@ -12,6 +12,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private val classes = ArrayList<ClassInfo>()
     private val selectors = LinkedHashMap<Declaration, Selector>()
     private val index = InheritanceIndex(program.resolver)
+    private val choices = HashMap<Pair<Selector, Set<ClassInfo>>, Int>()
     private var acceptsUnsuspending = false
 
     val all: Collection<Selector> get() = selectors.values
@@ -48,7 +49,7 @@ internal class Dispatch(private val program: ProgramLowering) {
             when (selector.targets.values.distinct().size) {
                 0 -> emitUnreachable(selector)
                 1 -> emitDirect(selector)
-                else -> if (isTiny(selector)) emitComparisons(selector) else shared.add(selector)
+                else -> if (isTiny(selector)) emitComparisons(selector, selector.thunk, selector.targets.toList()) else shared.add(selector)
             }
         }
         shared.sortedWith(SLOT_ORDER).forEach(::emitTable)
@@ -110,13 +111,25 @@ internal class Dispatch(private val program: ProgramLowering) {
         return program.module.functions[callee].flags and FunctionFlag.NO_RETURN.mask != 0 || depth > 0 && isTiny(callee, depth - 1)
     }
 
-    private fun emitComparisons(selector: Selector) {
-        val builder = MirBuilder(selector.thunk)
+    fun among(selector: Selector, types: List<Int>): Int? {
+        val targets = selector.targets.filterKeys { it.typeInfo in types }
+        val groups = targets.entries.groupBy({ it.value }, { it.key }).entries.sortedBy { it.value.size }
+        if (groups.size !in 2..MAXIMUM_CHOICES || targets.size > MAXIMUM_COMPARED) return null
+        return choices.getOrPut(selector to targets.keys) {
+            val function = program.declare(selector.thunk.name, selector.signature, selector.thunk.flags)
+            program.identify(function, selector.thunk.identity, targets.keys.map { it.name })
+            program.module.functions[function].origin = selector.thunk.origin
+            emitComparisons(selector, program.module.functions[function], groups.flatMap { (target, types) -> types.map { it to target } })
+            function
+        }
+    }
+
+    private fun emitComparisons(selector: Selector, thunk: MirFunction, entries: List<Pair<ClassInfo, Int>>) {
+        val builder = MirBuilder(thunk)
         val heap = HeapEmitter(builder, program.runtime)
         heap.startBlock()
         val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
         val type = heap.typeInfo(arguments[0])
-        val entries = selector.targets.entries.toList()
         entries.forEachIndexed { index, (candidate, function) ->
             if (index < entries.lastIndex) {
                 val matches = builder.compare(IntPredicate.EQ, type, builder.globalAddress(candidate.typeInfo))
@@ -147,6 +160,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private companion object {
         val SLOT_ORDER = compareByDescending<Selector> { it.targets.size.takeHighestOneBit() }.thenBy { it.declaration.name }.thenBy { it.declaration.identity }
         const val MAXIMUM_COMPARED = 4
+        const val MAXIMUM_CHOICES = 3
         const val TINY_SIZE = 24
         const val TINY_BLOCKS = 3
         const val MAXIMUM_DEPTH = 2

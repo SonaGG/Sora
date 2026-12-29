@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 14;
+constexpr uint32_t kFormatVersion = 15;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, I64I64, I64F64, F64I64, F64F64, Narrow, Count };
 
@@ -58,6 +58,8 @@ enum class RelocationKind : uint32_t { Global64, Global32, Function32 };
 
 enum class OutputKind : uint32_t { Object, Assembly, Ir, Bitcode };
 
+enum Stability : uint32_t { kChanging, kConstructed, kInitialized };
+
 constexpr uint32_t kAliasShift = 5;
 constexpr uint32_t kLengthGroup = 4;
 constexpr uint32_t kInitializationGroup = 6;
@@ -69,6 +71,8 @@ constexpr char kEncodeName[] = "sora.encode";
 constexpr char kNewName[] = "sora.new";
 constexpr char kRememberName[] = "sora_remember";
 constexpr char kRememberElementName[] = "sora_remember_element";
+constexpr char kEndInitializationName[] = "sora_end_initialization";
+constexpr char kStableName[] = "sora.stable";
 constexpr char kEmptyName[] = "sora.empty";
 constexpr char kThreadName[] = "sora_thread";
 constexpr char kForeignName[] = "sora-foreign";

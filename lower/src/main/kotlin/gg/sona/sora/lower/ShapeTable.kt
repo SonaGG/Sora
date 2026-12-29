@@ -8,7 +8,7 @@ internal class ShapeTable(private val program: ProgramLowering) {
         if (type.classFlags.isInner) fields.add(OuterInstance to outerInstance(checkNotNull(type.owner)))
         if (type.isLocal) program.captures.of(type).mapTo(fields) { it.symbol to it.representation }
         type.fields.mapTo(fields) { it to program.types.ofField(it) }
-        ClassShape(type.uniqueName, program.resolver.superclass(type)?.let(::of), fields).also { shapes[type] = it }
+        ClassShape(type.uniqueName, program.resolver.superclass(type)?.let(::of), fields, program.fields).also { shapes[type] = it }
     }
 
     private fun outerInstance(owner: Declaration): Representation =

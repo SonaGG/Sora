@@ -74,6 +74,16 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun storeReference(holder: Int, offset: Int, value: Int) =
         store(holder, builder.offset(holder, offset), Representation.REFERENCE, value, 0)
 
+    internal fun address(holder: Int, slot: FieldSlot): Int = builder.offset(holder, slot.offset, slot.number)
+
+    internal fun load(holder: Int, slot: FieldSlot, isVolatile: Boolean = false): Int =
+        load(address(holder, slot), slot.representation, slot.aliasGroup, isVolatile)
+
+    internal fun initialize(holder: Int, slot: FieldSlot, value: Int) = initialize(address(holder, slot), slot.representation, value, slot.aliasGroup)
+
+    internal fun store(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) =
+        store(holder, address(holder, slot), slot.representation, value, slot.aliasGroup, isVolatile)
+
     fun load(address: Int, representation: Representation, aliasGroup: Int, isVolatile: Boolean = false): Int {
         val flags = AliasGroup.mask(aliasGroup) or volatility(isVolatile)
         if (representation.isReference) return builder.decode(builder.load(MirType.NARROW, address, COMPRESSED_SIZE, flags))

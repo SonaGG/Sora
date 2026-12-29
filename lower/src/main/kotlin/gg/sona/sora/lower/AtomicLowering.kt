@@ -23,7 +23,7 @@ internal class AtomicLowering(
         val target = target(arguments.first())
         val slot = target.slot
         val values = values(arguments.drop(1), slot.representation) ?: return Flow.NONE
-        return finish(operation, target.holder, builder.offset(target.holder, slot.offset), slot.representation, slot.aliasGroup, values, node)
+        return finish(operation, target.holder, heap.address(target.holder, slot), slot.representation, slot.aliasGroup, values, node)
     }
 
     fun lowerElement(operation: AtomicOperation, node: Int): Int {

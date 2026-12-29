@@ -34,9 +34,9 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
-        WEAK_REFERENCE -> create(type, program.shapes.of(type).layout.weak())
+        WEAK_REFERENCE -> create(type, program.shapes.of(type).also(program.fields::hide).layout.weak())
         in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
-        else -> create(type, ArrayType.of(type.name)?.layout ?: program.shapes.of(type).layout)
+        else -> ArrayType.of(type.name)?.let { create(type, it.layout) } ?: plain(type)
     }
 
     fun array(type: ArrayType): ClassInfo = of(program.resolver.classNamed(type.className.substringBefore('/'), type.name))
@@ -45,16 +45,18 @@ internal class ClassTable(private val program: ProgramLowering) {
         of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
 
     fun closure(name: String, function: Declaration, types: List<Declaration>, closure: Closure): ClassInfo {
-        val typeInfo = program.module.add(closure.shape.layout.typeInfo())
+        val typeInfo = describe(closure.shape)
         val typeName = TypeName.ofReference(function, program.resolver)
         return ClassInfo(name, types, null, closure.shape.layout, typeInfo, typeName, closure, function).also { add(closure, it) }
     }
 
     fun frame(name: String, base: Declaration, closure: Closure): ClassInfo {
-        val typeInfo = program.module.add(closure.shape.layout.typeInfo())
+        val typeInfo = describe(closure.shape)
         val typeName = TypeName.of(base, program.resolver)
         return ClassInfo(name, listOf(base), base, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
     }
+
+    fun describe(shape: ClassShape): Int = program.module.add(shape.layout.typeInfo()).also { program.fields.register(it, shape) }
 
     fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {
         needsNames = true
@@ -140,6 +142,12 @@ internal class ClassTable(private val program: ProgramLowering) {
     private fun staticObject(name: String, bytes: ByteArray, relocations: List<Relocation>) =
         MirGlobal(name, bytes, ObjectLayout.ALIGNMENT, isConstant = true, isExported = false, relocations, isObject = true)
 
+    private fun plain(type: Declaration): ClassInfo {
+        val shape = program.shapes.of(type)
+        if (type.name == PINNED || program.types.isUnboxed(type)) program.fields.hide(shape)
+        return create(type, shape.layout).also { program.fields.register(it.typeInfo, shape) }
+    }
+
     private fun create(declaration: Declaration, layout: ObjectLayout): ClassInfo {
         val typeInfo = descriptors[declaration] ?: program.module.add(layout.typeInfo())
         val superclass = program.resolver.superclass(declaration)
@@ -155,6 +163,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     private companion object {
         const val STRING = "kotlin/String"
         const val WEAK_REFERENCE = "kotlin.native.ref/RegularWeakReferenceImpl"
+        const val PINNED = "kotlinx.cinterop/Pinned"
         const val STRING_SYMBOL = "sora_string_type"
         const val BOX_SIZE = 16
         const val EMPTY_ARRAY_SIZE = 16

@@ -47,7 +47,7 @@ internal class CoroutineTable(private val program: ProgramLowering) {
     private fun frame(analysis: CoroutineAnalysis, resume: Int, signature: Signature): CoroutineFrame {
         val name = "frame:${analysis.body.origin}:${analysis.body.name}:${analysis.body.identity}"
         val label = if (analysis.suspensions.size > 1) listOf(CoroutineFrame.LABEL as Any to Representation.INT) else emptyList()
-        val shape = ClassShape(name, program.shapes.of(type), label + analysis.slots.map { it to it.representation })
+        val shape = ClassShape(name, program.shapes.of(type), label + analysis.slots.map { it to it.representation }, program.fields)
         val closure = Closure(listOf(invokeSuspend), resume, signature, shape, 0, emptyList(), emptyList())
         val info = program.classes.frame(name, type, closure)
         val completion = program.shapes.of(base).own.single()

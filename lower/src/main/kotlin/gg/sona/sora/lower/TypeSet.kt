@@ -7,6 +7,8 @@ internal class TypeSet private constructor(private val types: IntArray) {
 
     fun forEach(action: (Int) -> Unit) = types.forEach(action)
 
+    fun toList(): List<Int> = types.asList()
+
     operator fun plus(other: TypeSet): TypeSet {
         if (this === other || isUnknown || other.isEmpty) return this
         if (other.isUnknown || isEmpty) return other

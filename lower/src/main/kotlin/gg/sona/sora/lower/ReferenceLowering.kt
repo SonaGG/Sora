@@ -76,7 +76,7 @@ internal class ReferenceLowering(
         flow.enterFalse(isNull)
         val instance = heap.allocate(info.typeInfo, info.layout)
         val slot = checkNotNull(info.closure).shape.own.single()
-        heap.initialize(builder.offset(instance, slot.offset), slot.representation, value, slot.aliasGroup)
+        heap.initialize(instance, slot, value)
         flow.jump(result, instance)
         return flow.place(result)
     }
@@ -96,7 +96,7 @@ internal class ReferenceLowering(
         val info = program.classes.of(type)
         val instance = heap.allocate(info.typeInfo, info.layout)
         val slot = program.shapes.of(type).own.single()
-        heap.initialize(builder.offset(instance, slot.offset), slot.representation, heap.typeInfo(value), slot.aliasGroup)
+        heap.initialize(instance, slot, heap.typeInfo(value))
         return instance
     }
 
@@ -123,7 +123,7 @@ internal class ReferenceLowering(
         val instance = heap.allocate(type.typeInfo, type.layout)
         closure.keys.forEachIndexed { index, key ->
             val slot = closure.shape.slot(key)
-            heap.initialize(builder.offset(instance, slot.offset), slot.representation, values[index], slot.aliasGroup)
+            heap.initialize(instance, slot, values[index])
         }
         return instance
     }

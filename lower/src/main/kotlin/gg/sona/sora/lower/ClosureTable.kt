@@ -21,7 +21,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val method = program.resolver.abstractFunction(type)
         val signature = program.signature(method)
         val name = "convert:${type.name}"
-        val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE))
+        val shape = ClassShape(name, null, listOf(method to Representation.REFERENCE), program.fields)
         val index = program.lowered(name, signature, method.scope, isSuspend = method.isSuspend, isShared = true) { thunks.convert(method, shape.own.single(), signature) }
         val closure = Closure(listOf(method), index, signature, shape, 1, emptyList(), listOf(method), Reflection(listOf(type), 1))
         program.classes.closure(name, type, listOf(type), closure)
@@ -33,7 +33,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val captures = program.captures.of(function)
         val fields = List(boundCount) { index -> function.tree[function.parameters[index], Slot.SYMBOL] as Any to parameters[index] } +
             captures.map { it.symbol as Any to it.representation }
-        val shape = ClassShape("closure:${function.scope.unit}:$name", null, fields)
+        val shape = ClassShape("closure:${function.scope.unit}:$name", null, fields, program.fields)
         val signature = program.suspending(function, Signature(listOf(Representation.REFERENCE) + parameters.drop(boundCount), program.types.ofReturn(function)))
         val index = program.lowered("closure:$name", signature, function.scope, isSuspend = function.isSuspend) {
             lowerClosure(function, signature, shape, boundCount)

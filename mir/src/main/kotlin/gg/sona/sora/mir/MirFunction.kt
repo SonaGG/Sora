@@ -38,6 +38,8 @@ class MirFunction(
 
     fun type(instruction: Int): MirType = TYPES[heads[instruction] ushr 8 and 0xFF]
 
+    fun detail(instruction: Int): Int = heads[instruction] ushr 16
+
     fun adopt(body: MirFunction) {
         heads = body.heads
         first = body.first
@@ -56,6 +58,17 @@ class MirFunction(
 
     fun redirect(call: Int, callee: Int) {
         first[call] = callee
+    }
+
+    fun fold(condition: Int, value: Boolean) {
+        heads[condition] = MirOp.CONST.ordinal or (MirType.I1.ordinal shl 8)
+        first[condition] = if (value) 1 else 0
+        second[condition] = 0
+        third[condition] = 0
+    }
+
+    fun keepStable(load: Int, stability: Int) {
+        third[load] = stability
     }
 
     fun trace(table: SourceTable) {

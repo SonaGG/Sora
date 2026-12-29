@@ -55,14 +55,14 @@ internal class ResumeEmitter(
         if (frame.hasLabel) {
             val first = builder.nextBlock
             val labels = IntArray(suspensions.size - 1) { it }
-            builder.switch(frame.loadLabel(builder, heap, self), first + labels.size, labels, IntArray(labels.size) { first + it })
+            builder.switch(frame.loadLabel(heap, self), first + labels.size, labels, IntArray(labels.size) { first + it })
         }
         for (suspension in suspensions) {
             if (frame.hasLabel) heap.startBlock()
             entries[suspension.label] = heap.block
             val spilled = analysis.spilledAt(suspension)
             val loaded = IntArray(values.size) { MirFunction.NO_VALUE }
-            for (value in spilled) loaded[numbers.getValue(value)] = frame.load(builder, heap, self, value)
+            for (value in spilled) loaded[numbers.getValue(value)] = frame.load(heap, self, value)
             exits[flow.blockCount + suspension.label] = loaded
             returns[suspension.label] = builder.branch(0)
         }
@@ -70,7 +70,7 @@ internal class ResumeEmitter(
 
     private fun recreate(value: Int) {
         when {
-            value == completion -> cloner[value] = frame.loadCompletion(builder, heap, self)
+            value == completion -> cloner[value] = frame.loadCompletion(heap, self)
             body.op(value) == MirOp.SUSPEND -> cloner[value] = self
             else -> cloner.copy(value)
         }
@@ -118,7 +118,7 @@ internal class ResumeEmitter(
     private fun suspend(instruction: Int) {
         val suspension = starts[instruction]
         if (suspension == null) {
-            cloner[instruction] = frame.loadCompletion(builder, heap, self)
+            cloner[instruction] = frame.loadCompletion(heap, self)
             return
         }
         cloner[instruction] = self
@@ -131,7 +131,7 @@ internal class ResumeEmitter(
     }
 
     private fun storeLate(value: Int) {
-        if (analysis.definedAfter(value).isNotEmpty()) frame.store(builder, heap, self, value, cloner[value])
+        if (analysis.definedAfter(value).isNotEmpty()) frame.store(heap, self, value, cloner[value])
     }
 
     private fun choose(suspension: Suspension, type: MirType, sources: (Suspension) -> Pair<Int, Int>): Int {

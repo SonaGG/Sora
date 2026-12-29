@@ -1,0 +1,37 @@
+name! 0 nothing nothing;name! 4 name? nothing; name! 4 name? 48 true
+text 4 16 from nothing 0 nothing
+first second second nothing
+[START:0:0, MIDDLE:5:0, END:12:5]
+nothing SECOND
+failed: IllegalStateException
+before3 nothing 3
+false
+unset: UninitializedPropertyAccessException
+true 3
+3
+12
+9
+27
+16 true
+3 6
+5
+false true
+nothing
+18 18 true
+held nothing held
+9
+nothing
+11025
+fixed 243 initial nothing
+fixed changed 147
+12 36 3888
+25 50
+1250
+8801
+651750
+354 12
+40
+true 3
+nothing
+32
+nothing

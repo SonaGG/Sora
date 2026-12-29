@@ -70,10 +70,10 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     }
 
     fun load(holder: Int, slot: FieldSlot, isVolatile: Boolean = false): Int =
-        heap.load(builder.offset(holder, slot.offset), slot.representation, slot.aliasGroup, isVolatile)
+        heap.load(holder, slot, isVolatile)
 
     fun store(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) =
-        heap.store(holder, builder.offset(holder, slot.offset), slot.representation, value, slot.aliasGroup, isVolatile)
+        heap.store(holder, slot, value, isVolatile)
 
     fun initialize(type: Declaration, self: Int) {
         val shape = program.shapes.of(type)

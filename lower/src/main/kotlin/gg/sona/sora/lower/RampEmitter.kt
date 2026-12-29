@@ -62,7 +62,7 @@ internal class RampEmitter(
     }
 
     private fun storeLate(value: Int, frame: CoroutineFrame?) {
-        for (suspension in analysis.definedAfter(value)) checkNotNull(frame).store(builder, heap, cloner[suspension.start], value, cloner[value])
+        for (suspension in analysis.definedAfter(value)) checkNotNull(frame).store(heap, cloner[suspension.start], value, cloner[value])
     }
 
     private fun leave(suspension: Suspension, resume: Int) {

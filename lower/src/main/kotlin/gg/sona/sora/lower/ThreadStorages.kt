@@ -10,8 +10,8 @@ internal class ThreadStorages(private val program: ProgramLowering) {
     private var count = 0
 
     fun ofFields(name: String, scope: Scope, fields: List<Declaration>): StaticStorage {
-        val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
-        val typeInfo = program.module.add(shape.layout.typeInfo())
+        val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) }, program.fields)
+        val typeInfo = program.classes.describe(shape)
         return create(name, scope, shape, typeInfo, { program.storages.of(fields.first().source).initializer }) { instance ->
             initializers.fields(instance, shape, fields)
         }

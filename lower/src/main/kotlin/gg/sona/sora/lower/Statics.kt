@@ -18,6 +18,7 @@ internal class Statics(private val program: ProgramLowering) {
         storesConstants: Boolean = true,
         isFrozen: Boolean = false,
     ): Int {
+        program.fields.store(shape, values)
         val layout = shape.layout
         val bytes = ByteBuffer.allocate(layout.instanceSize).order(ByteOrder.LITTLE_ENDIAN)
         if (storesConstants) for (slot in shape.all) {

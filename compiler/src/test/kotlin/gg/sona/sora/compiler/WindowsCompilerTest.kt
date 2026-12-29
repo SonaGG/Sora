@@ -11,5 +11,11 @@ class WindowsCompilerTest : CompilerTest(ProgramHost.WINDOWS) {
     fun crowding() = checkRecorded("crowding", NORMAL)
 
     @Test
+    fun facts() = checkRecorded("facts")
+
+    @Test
+    fun fields() = checkRecorded("fields")
+
+    @Test
     fun frames() = checkRecorded("frames")
 }

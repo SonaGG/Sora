@@ -1,0 +1,75 @@
+package gg.sona.sora.lower
+
+import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.MemoryFlag
+import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirModule
+import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
+
+internal class ProgramFacts(private val program: ProgramLowering, private val usesFields: Boolean) {
+    private val module: MirModule = program.module
+    private val selectors = program.dispatch.all
+    private val targets = selectors.associate { selector -> selector.index to selector.targets.mapKeys { it.key.typeInfo } }
+    private val byIndex = selectors.associateBy { it.index }
+    private val tests = program.typeTests.matches()
+    private val constructions = if (usesFields) Constructions(module, program.fields, program.runtime, program.initialized, selectors) else null
+    private val values = ValueFlow(module, program.runtime, selectors, program.fields, constructions?.let { it::isMissing })
+
+    fun apply() {
+        constructions?.analyze()
+        values.run()
+        for ((index, function) in module.functions.toList().withIndex()) if (!function.isDeclaration && index !in targets) rewrite(index, function)
+    }
+
+    private fun rewrite(index: Int, function: MirFunction) {
+        val isReached = values.isReached(index)
+        for (instruction in 0..<function.heads.size) {
+            when (function.op(instruction)) {
+                MirOp.LOAD -> if (constructions != null) keepStable(function, instruction, constructions)
+                MirOp.CALL, MirOp.INVOKE -> if (isReached) call(index, function, instruction)
+                MirOp.ICMP -> if (isReached && usesFields) compare(index, function, instruction)
+                else -> Unit
+            }
+        }
+    }
+
+    private fun keepStable(function: MirFunction, load: Int, constructions: Constructions) {
+        val address = function.first[load]
+        if (function.op(address) != MirOp.OFFSET || function.third[address] == 0 || function.detail(load) and MemoryFlag.VOLATILE.mask != 0) return
+        function.keepStable(load, constructions.stability(function.third[address]))
+    }
+
+    private fun call(index: Int, function: MirFunction, call: Int) {
+        val callee = function.first[call]
+        val matches = if (usesFields) tests[callee] else null
+        val targets = targets[callee]
+        if (matches == null && targets == null) return
+        val types = values.types(index, function.extra[function.second[call]])
+        if (types.isUnknown || types.isEmpty) return
+        if (targets != null) {
+            val reached = types.toList().mapTo(HashSet(), targets::get)
+            val target = reached.singleOrNull() ?: if (usesFields && reached.size > 1) choose(callee, types) else null
+            if (target != null) function.redirect(call, target)
+        } else if (matches != null) {
+            val count = types.toList().count { it in matches }
+            if (count == 0 || count == types.toList().size) function.fold(call, count > 0)
+        }
+    }
+
+    private fun choose(selector: Int, types: TypeSet): Int? =
+        if (null in types.toList().map(targets.getValue(selector)::get)) null else program.dispatch.among(byIndex.getValue(selector), types.toList())
+
+    private fun compare(index: Int, function: MirFunction, comparison: Int) {
+        val left = function.first[comparison]
+        val right = function.second[comparison]
+        if (function.op(right) != MirOp.NULL || function.type(right) != MirType.REF) return
+        val isEquality = when (IntPredicate.entries[function.detail(comparison)]) {
+            IntPredicate.EQ -> true
+            IntPredicate.NE -> false
+            else -> return
+        }
+        if (values.isNeverNull(index, left)) function.fold(comparison, !isEquality)
+        else if (values.isAlwaysNull(index, left)) function.fold(comparison, isEquality)
+    }
+}

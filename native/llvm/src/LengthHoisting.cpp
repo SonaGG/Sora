@@ -1,12 +1,17 @@
 #include "LengthHoisting.h"
 
 #include "AliasGroups.h"
+#include "FieldReuse.h"
 #include "Format.h"
 #include "llvm/ADT/PostOrderIterator.h"
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/IR/Dominators.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/Module.h"
+#include "llvm/Transforms/InstCombine/InstCombine.h"
+#include "llvm/Transforms/Scalar/EarlyCSE.h"
+#include "llvm/Transforms/Scalar/SimplifyCFG.h"
+#include "llvm/Transforms/Utils/LoopSimplify.h"
 
 namespace sora {
 
@@ -46,14 +51,26 @@ llvm::LoadInst* measure(llvm::LoadInst& load, llvm::Value* array, llvm::Instruct
     return length;
 }
 
+void simplify(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
+    analyses.invalidate(function, llvm::PreservedAnalyses::none());
+    llvm::FunctionPassManager cleanup;
+    cleanup.addPass(llvm::EarlyCSEPass(true));
+    cleanup.addPass(llvm::InstCombinePass());
+    cleanup.addPass(llvm::SimplifyCFGPass());
+    cleanup.addPass(llvm::LoopSimplifyPass());
+    cleanup.run(function, analyses);
+    analyses.invalidate(function, llvm::PreservedAnalyses::none());
+}
+
 }
 
 llvm::PreservedAnalyses LengthHoistingPass::run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
+    bool changed = reuseFields(function, analyses);
+    if (changed) simplify(function, analyses);
     auto& loops = analyses.getResult<llvm::LoopAnalysis>(function);
     auto& dominators = analyses.getResult<llvm::DominatorTreeAnalysis>(function);
-    if (loops.empty()) return llvm::PreservedAnalyses::all();
+    if (loops.empty()) return changed ? llvm::PreservedAnalyses::none() : llvm::PreservedAnalyses::all();
     llvm::DenseMap<llvm::Value*, llvm::SmallVector<llvm::LoadInst*, 2>> known;
-    bool changed = false;
     for (auto* block : llvm::ReversePostOrderTraversal<llvm::Function*>(&function)) {
         for (auto& instruction : llvm::make_early_inc_range(*block)) {
             auto* load = llvm::dyn_cast<llvm::LoadInst>(&instruction);
@@ -74,10 +91,7 @@ llvm::PreservedAnalyses LengthHoistingPass::run(llvm::Function& function, llvm::
             changed = true;
         }
     }
-    if (!changed) return llvm::PreservedAnalyses::all();
-    llvm::PreservedAnalyses preserved;
-    preserved.preserveSet<llvm::CFGAnalyses>();
-    return preserved;
+    return changed ? llvm::PreservedAnalyses::none() : llvm::PreservedAnalyses::all();
 }
 
 }

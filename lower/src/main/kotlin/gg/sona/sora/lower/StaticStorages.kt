@@ -39,10 +39,10 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     private fun create(name: String, scope: Scope, declared: List<Declaration>, owner: Declaration?, isRevocable: Boolean = false): StaticStorage {
         val fields = declared.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
-        val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
-        val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.module.add(shape.layout.typeInfo()), shape, constantsOf(shape))
+        val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) }, program.fields)
+        val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.classes.describe(shape), shape, constantsOf(shape))
         val pending = shape.own.filter { isPending(it) }.mapNotNull { it.declaration }.filterNot(::isEager).toSet()
-        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope, isRevocable) { flag ->
+        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope, isRevocable, setOf(global)) { flag ->
             initializers.fields(flag, owner, fields.filter { it in pending })
         }
         return StaticStorage(global, shape, initializer, isDeferred = owner == null && pending.all(purity::ofInitializer))
@@ -66,7 +66,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val values = if (isConstant) constantsOf(shape) else emptyMap()
         val global = program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape, values, storesConstants = isConstant)
         val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR }
-        val initializer = if (isConstant) null else program.initializer(type.name, type.scope) { flag ->
+        val initializer = if (isConstant) null else program.initializer(type.name, type.scope, globals = setOf(global)) { flag ->
             initializers.instance(flag, global, constructor)
         }
         return StaticStorage(global, shape, initializer).also { objects[type] = it }
@@ -86,7 +86,7 @@ internal class StaticStorages(private val program: ProgramLowering) {
             )
             instances[entry] = program.statics.instance("enum:${type.name}.$name", program.classes.of(instanceType).typeInfo, shape, values, isConstant)
         }
-        val initializer = if (isConstant) null else program.initializer(type.name, type.scope) { flag -> initializers.enumEntries(flag, type, instances) }
+        val initializer = if (isConstant) null else program.initializer(type.name, type.scope, globals = instances.values.toSet()) { flag -> initializers.enumEntries(flag, type, instances) }
         val values = program.statics.array("values:${type.name}", instances.values.toList())
         EnumStorage(instances, values, initializer) { entryList(type, it) }.also { enums[type] = it }
     }
