@@ -13,7 +13,7 @@ fun texts() {
     println(text.componentsSeparatedByString(" "))
     println(text.rangeOfString("world").useContents { "$location $length" })
     println(NSString.create(string = "gr\u00FC\u00DFe \uD83D\uDE00"))
-    println(NSString.stringWithFormat("%d-%@-%.1f", 7, "seven", 2.5))
+    println(NSString.stringWithFormat("%d-%@-%.1f", 7, "seven" as NSString, 2.5))
 }
 
 fun numbers() {
