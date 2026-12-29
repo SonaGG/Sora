@@ -66,7 +66,7 @@ uint8_t* Heap::allocateYoung(size_t size) {
     auto& thread = sora_thread;
     for (int attempt = 0; size > static_cast<size_t>(thread.bufferEnd - thread.top);) {
         if (__atomic_load_n(&sora_stop_requested, __ATOMIC_RELAXED)) world.poll();
-        else if (nursery_.refill(size)) break;
+        else if (!cleaners_.isCrowded() && nursery_.refill(size)) break;
         else if (++attempt == kAttempts) return nullptr;
         else collect();
     }
@@ -148,10 +148,12 @@ void Heap::visitRoots() {
         record.threadLocals += full_ && thread.locals;
         for (auto* scope = thread.roots; scope; scope = scope->previous) scope->visit(Tracer::visitRoot, &tracer);
     });
-    references_.visitStrong([&](Object* object) {
+    auto visit = [&](Object* object) {
         record.retainedReferences += full_;
         return tracer.forward(object);
-    });
+    };
+    if (full_) references_.visitStrong(visit);
+    else references_.visitFreshStrong(visit);
     dirty_.take([&](Object* array, CompressedReference* begin, CompressedReference* end) {
         if (!full_) tracer.scan(array, begin, end);
     });

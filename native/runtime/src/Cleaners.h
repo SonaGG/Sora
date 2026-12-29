@@ -16,8 +16,11 @@ class Cleaners {
 public:
     void add(Object* cleaner);
     void awaitCompletion();
+    bool isCrowded() const { return young_.size() >= kYoungLimit; }
 
 private:
+    static constexpr size_t kYoungLimit = 1024;
+
     static void run(void* cleaners);
     void collect(Object* cleaner) {
         collected_.push(static_cast<Cleaner*>(cleaner)->action);

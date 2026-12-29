@@ -16,6 +16,9 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
     fun bitFields() = checkRecorded("bitfields")
 
     @Test
+    fun cleanups() = checkRecorded("cleanups")
+
+    @Test
     fun collector() = checkRecorded("collector", NORMAL)
 
     @Test

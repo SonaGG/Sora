@@ -12,6 +12,7 @@ ReferenceSlot* ReferenceTable::create(Object* object, uint32_t count) {
         slot = &slots_[slots_.size() - 1];
     }
     *slot = {object, nullptr, count, true};
+    fresh_.push(slot);
     return slot;
 }
 

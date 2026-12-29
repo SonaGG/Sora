@@ -44,7 +44,10 @@ void Heap::countSurvivors(size_t scannedBefore, size_t rescanned) {
 }
 
 void Heap::examine() {
-    references_.updateWeak([this](Object* object) { return survivor(object); });
+    auto survivor = [this](Object* object) { return this->survivor(object); };
+    if (examinesOld()) references_.updateWeak(survivor);
+    else references_.updateFreshWeak(survivor);
+    references_.retainFresh([this](Object* object) { return isYoung(object); });
     for (auto* step : afterMarking_) {
         if (step) step(*this);
     }

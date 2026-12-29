@@ -1,8 +1,10 @@
-#include "String.h"
+#include "NameCache.h"
 
 namespace sora {
 
 namespace {
+
+NameCache relativeNames;
 
 String* nameOf(TypeInfo* type) { return inImage<String>(type->name); }
 
@@ -23,9 +25,11 @@ sora::String* Kotlin_TypeInfo_getPackageName(sora::TypeInfo* type, bool checksFl
 
 sora::String* Kotlin_TypeInfo_getRelativeName(sora::TypeInfo* type, bool checksFlags) {
     if (checksFlags && !(type->nameFlags & sora::TypeInfo::kShowsName)) return nullptr;
-    auto* name = sora::nameOf(type);
-    size_t packageLength = type->nameFlags & sora::TypeInfo::kPackageLength;
-    return sora::slice(name, packageLength ? packageLength + 1 : 0, name->length());
+    return sora::relativeNames.find(type, [type] {
+        auto* name = sora::nameOf(type);
+        size_t packageLength = type->nameFlags & sora::TypeInfo::kPackageLength;
+        return sora::slice(name, packageLength ? packageLength + 1 : 0, name->length());
+    });
 }
 
 }
