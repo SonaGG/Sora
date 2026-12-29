@@ -113,9 +113,15 @@ jobs:
       - name: Build a multiplatform project on Apple silicon
         if: always()
         run: ci/smoke.sh "server/build/archives/sora-$VERSION-macos-arm64.tar.gz" "$VERSION"
+      - name: Build an interface with Compose on Apple silicon
+        if: always()
+        run: ci/interface.sh "$VERSION"
       - name: Build a multiplatform project on Intel
         if: always()
         run: JAVA_HOME="$JAVA_HOME_25_X64" ci/smoke.sh "server/build/archives/sora-$VERSION-macos-x64.tar.gz" "$VERSION"
+      - name: Build an interface with Compose on Intel
+        if: always()
+        run: JAVA_HOME="$JAVA_HOME_25_X64" ci/interface.sh "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archives
