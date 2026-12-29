@@ -15,12 +15,25 @@ tailrec fun drain(remaining: Int) {
     }
 }
 
+tailrec fun turn(direction: Direction, steps: Int): Direction = when (direction) {
+    Direction.STILL -> direction
+    Direction.LEFT -> turn(if (steps > 0) Direction.RIGHT else Direction.STILL, steps - 1)
+    Direction.RIGHT -> turn(Direction.LEFT, steps - 1)
+}
+
+tailrec fun isReached(from: Int, limit: Int): Boolean =
+    if (from >= 1_000_000) from == limit else isReached(from + 1, limit)
+
+tailrec fun isPassed(from: Int, limit: Int): Boolean =
+    if (from >= 1_000_000) from > limit else isPassed(from + 1, limit)
+
 fun main() {
     println(isInterruptible())
     println(count(0))
     println(sum(1_000_000))
     drain(1_000_000)
     println(Walker.walk(1_000_000))
+    println("${turn(Direction.LEFT, 1_000_000)} ${isReached(0, 1_000_000)} ${isPassed(0, 1_000_000)}")
     val outer = Shelf("top")
     println(outer.Book().title + outer.Book("own").title + outer.Book(3).title)
 }
