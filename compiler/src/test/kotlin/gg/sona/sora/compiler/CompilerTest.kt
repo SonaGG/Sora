@@ -223,7 +223,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     @Test
     fun divisionByZeroStopsTheProgram() {
         val (code, output) = host.run(compile("failures/divides", OptimizationLevel.RELEASE))
-        assertEquals(134, code)
+        assertEquals(host.failureCode, code)
         val lines = output.lines()
         assertEquals(listOf("before", "Uncaught Kotlin exception: kotlin.ArithmeticException"), lines.take(2))
         assertContains(lines[2], "at failures.divides(")
@@ -238,7 +238,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = host.run(compile("failures/$name", level))
-        assertEquals(134, code)
+        assertEquals(host.failureCode, code)
         val lines = output.lines()
         assertEquals("Uncaught Kotlin exception: $message", lines.first())
         assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))

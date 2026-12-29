@@ -15,7 +15,7 @@ extern "C" {
         }
         output.append(uint32_t{'\n'});
     }
-    sora::exitProcess(134);
+    sora::exitProcess(sora::kFailureCode);
 }
 
 }

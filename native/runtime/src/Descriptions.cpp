@@ -56,7 +56,7 @@ sora::String* sora_cast_message(sora::Object* object, sora::String* target) {
         output.append(description);
         output.append(uint32_t{'\n'});
     }
-    sora::exitProcess(134);
+    sora::exitProcess(sora::kFailureCode);
 }
 
 }

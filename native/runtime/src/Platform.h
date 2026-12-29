@@ -25,8 +25,10 @@ size_t captureFrames(uintptr_t* addresses, size_t capacity);
 
 #ifdef _WIN32
 constexpr bool kExpandsNewlines = true;
+constexpr int kFailureCode = 3;
 #else
 constexpr bool kExpandsNewlines = false;
+constexpr int kFailureCode = 134;
 #endif
 
 uintptr_t imageEnd();
