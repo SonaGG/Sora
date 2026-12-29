@@ -17,6 +17,7 @@ dependencies {
     api(project(":link"))
     api(project(":interop"))
     testImplementation(testFixtures(project(":link")))
+    testImplementation("org.junit.platform:junit-platform-launcher:1.10.1")
     driver(project(":native:llvm", "nativeLibrary"))
     runtime(project(":native:runtime", "nativeLibrary"))
 }
@@ -122,6 +123,7 @@ tasks.test {
     maxHeapSize = "2g"
     systemProperty("junit.jupiter.execution.parallel.enabled", true)
     systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
+    providers.gradleProperty("sora.test.shard").orNull?.let { systemProperty("sora.test.shard", it) }
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
         listOf(
