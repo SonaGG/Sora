@@ -130,8 +130,9 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     private inline fun reserve(typeInfo: Int, fast: Int, slow: Int, end: (Int) -> Int): Int {
         val flags = AliasGroup.mask(AliasGroup.THREAD)
         val thread = builder.thread()
-        val top = builder.load(MirType.I64, thread, POINTER_SIZE, flags)
-        val limit = builder.load(MirType.I64, builder.offset(thread, LIMIT_OFFSET), POINTER_SIZE, flags)
+        val changing = flags or MemoryFlag.RELAXED.mask
+        val top = builder.load(MirType.I64, thread, POINTER_SIZE, changing)
+        val limit = builder.load(MirType.I64, builder.offset(thread, LIMIT_OFFSET), POINTER_SIZE, changing)
         val next = end(top)
         builder.branch(builder.compare(IntPredicate.ULE, next, limit), fast, slow)
         startBlock()
