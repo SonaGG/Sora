@@ -16,19 +16,21 @@ class ProgramOptions(
     val checksAssertions: Boolean,
     val debuggable: Boolean,
     val tuning: TuningOptions,
+    val exporting: Set<Path>,
 ) {
     companion object {
         private const val INCLUDE = "-Xinclude="
         private const val TARGET = "-target"
         private val LIBRARIES = setOf("-library", "-l")
         private val OUTPUTS = setOf("-output", "-o")
+        private val PRODUCES = setOf("-produce", "-p")
         private val ENTRIES = setOf("-entry", "-e")
         private val WITHOUT_PLATFORM = setOf("-no-default-libs", "-nodefaultlibs")
         private val ASSERTIONS = setOf("-enable-assertions", "-ea")
         private const val LINKER_OPTION = "-linker-option"
         private const val LINKER_OPTIONS = "-linker-options"
         private val OTHER_VALUES = setOf(
-            TARGET, "-produce", "-p", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
+            TARGET, "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
         )
         private const val TESTS = "kotlin.native.internal.test"
@@ -40,7 +42,7 @@ class ProgramOptions(
             "-generate-no-exit-test-runner" to "$TESTS.mainNoExit",
             "-trn" to "$TESTS.mainNoExit",
         )
-        private val VALUES = LIBRARIES + OUTPUTS + ENTRIES + OTHER_VALUES + LINKER_OPTION + LINKER_OPTIONS
+        private val VALUES = LIBRARIES + OUTPUTS + PRODUCES + ENTRIES + OTHER_VALUES + LINKER_OPTION + LINKER_OPTIONS
 
         fun parse(directory: Path, arguments: List<String>): ProgramOptions {
             val values = ArrayList<Pair<String, String>>()
@@ -58,10 +60,12 @@ class ProgramOptions(
             val target = Target.entries.first { it.klibName == name }
             val entry = values.lastOrNull { it.first in ENTRIES }?.second ?: runner ?: "main"
             val tuning = TuningOptions(flags, target)
+            val isShared = values.lastOrNull { it.first in PRODUCES }?.second == "dynamic"
+            val extension = if (isShared) target.sharedExtension else target.extension
             return ProgramOptions(
                 klibs = included + libraries,
                 entry = "${entry.substringBeforeLast('.', "")}/${entry.substringAfterLast('.')}",
-                output = directory.resolve(if (output.endsWith(target.extension)) output else output + target.extension),
+                output = directory.resolve(if (output.endsWith(extension)) output else output + extension),
                 target = target,
                 level = when {
                     "-opt" !in flags -> OptimizationLevel.DEBUG
@@ -80,6 +84,7 @@ class ProgramOptions(
                 checksAssertions = flags.any(ASSERTIONS::contains),
                 debuggable = "-g" in flags,
                 tuning = tuning,
+                exporting = if (isShared) included.toSet() else emptySet(),
             )
         }
     }

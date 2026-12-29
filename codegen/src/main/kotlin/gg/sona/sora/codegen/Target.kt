@@ -10,6 +10,7 @@ enum class Target(val triple: String, val baselineCpu: String, val klibName: Str
     ;
 
     val extension: String get() = if (name.startsWith("WINDOWS")) ".exe" else ".kexe"
+    val sharedExtension: String get() = if (name.startsWith("WINDOWS")) ".dll" else ".so"
 
     val directory: String get() = name.lowercase().replace('_', '-')
 }

@@ -37,6 +37,14 @@ class ProgramRequestTest {
     fun namesTheOptionThatNeedsTheStockCompiler() {
         assertEquals("-include-binary", ProgramRequest.obstacle(program + listOf("-Xinclude=main.klib", "-include-binary", "native.a")))
         assertNull(ProgramRequest.obstacle(program + "-Xinclude=main.klib"))
+        assertEquals("-produce static", ProgramRequest.obstacle(listOf("-target", "mingw_x64", "-produce", "static", "-Xinclude=main.klib")))
+        assertEquals("-produce dynamic", ProgramRequest.obstacle(listOf("-target", "linux_x64", "-produce", "dynamic", "-Xinclude=main.klib")))
+    }
+
+    @Test
+    fun sharedLibrariesAreAcceptedOnWindows() {
+        assertNotNull(ProgramRequest.of(listOf("-target", "mingw_x64", "-produce", "dynamic", "-Xinclude=main.klib")))
+        assertNull(ProgramRequest.of(listOf("-target", "linux_x64", "-produce", "dynamic", "-Xinclude=main.klib")))
         assertNull(ProgramRequest.obstacle(listOf("-target", "mingw_x64", "-produce", "library", "-include-binary", "native.a", "main.kt")))
     }
 
