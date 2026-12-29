@@ -6,7 +6,7 @@ version="$2"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 directory="$(mktemp -d)"
 case "$archive" in
-    *.zip) unzip -q "$archive" -d "$directory"; sora="$directory/sora-$version/bin/sora.bat" ;;
+    *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C "$(cygpath -m "$directory")"; sora="$directory/sora-$version/bin/sora.bat" ;;
     *) tar -xzf "$archive" -C "$directory"; sora="$directory/sora-$version/bin/sora" ;;
 esac
 expected='^{sora=2, compiles=1, kotlin=2, and=1, runs=1}'
