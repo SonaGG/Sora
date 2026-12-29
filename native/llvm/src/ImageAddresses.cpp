@@ -54,7 +54,7 @@ private:
         if (auto* address = addressOf(value)) {
             auto* missing = needsDefinitions(module_) ? undefined(address) : nullptr;
             positions_.push_back({position, missing != nullptr});
-            if (missing) address = llvm::ConstantExpr::getPtrToInt(indirection(*missing), long_);
+            if (missing) address = llvm::ConstantExpr::getPtrToInt(indirection(missing), long_);
             return difference(address, usesHeader(module_) ? header() : at(*global_, position));
         }
         if (!llvm::isa<llvm::ConstantStruct, llvm::ConstantArray>(value)) return value;
@@ -83,15 +83,21 @@ private:
         return llvm::isa<llvm::PtrToIntOperator>(base) ? wide : nullptr;
     }
 
-    llvm::GlobalValue* undefined(llvm::Constant* address) {
-        auto* target = llvm::dyn_cast<llvm::GlobalValue>(address->getOperand(0)->stripPointerCasts());
-        return target && target->isDeclarationForLinker() ? target : nullptr;
+    llvm::Constant* undefined(llvm::Constant* address) {
+        auto* conversion = llvm::dyn_cast<llvm::PtrToIntOperator>(address);
+        auto* addend = conversion ? nullptr : llvm::cast<llvm::Constant>(address->getOperand(1));
+        if (!conversion) conversion = llvm::cast<llvm::PtrToIntOperator>(address->getOperand(0));
+        auto* pointer = llvm::cast<llvm::Constant>(conversion->getPointerOperand());
+        llvm::APInt offset(layout_.getIndexTypeSizeInBits(pointer->getType()), 0);
+        auto* target = llvm::dyn_cast<llvm::GlobalValue>(pointer->stripAndAccumulateConstantOffsets(layout_, offset, true));
+        if (!target || !target->isDeclarationForLinker()) return nullptr;
+        return addend ? llvm::ConstantExpr::getGetElementPtr(llvm::Type::getInt8Ty(module_.getContext()), pointer, addend) : pointer;
     }
 
-    llvm::Constant* indirection(llvm::GlobalValue& target) {
-        auto& slot = indirections_[&target];
+    llvm::Constant* indirection(llvm::Constant* target) {
+        auto& slot = indirections_[target];
         if (slot) return slot;
-        slot = new llvm::GlobalVariable(module_, target.getType(), true, llvm::GlobalValue::PrivateLinkage, &target, kIndirect);
+        slot = new llvm::GlobalVariable(module_, target->getType(), true, llvm::GlobalValue::PrivateLinkage, target, kIndirect);
         slot->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
         return slot;
     }
@@ -135,7 +141,7 @@ private:
     llvm::Type* long_;
     llvm::GlobalVariable* global_ = nullptr;
     llvm::SmallVector<std::pair<uint64_t, bool>> positions_;
-    llvm::DenseMap<llvm::GlobalValue*, llvm::GlobalVariable*> indirections_;
+    llvm::DenseMap<llvm::Constant*, llvm::GlobalVariable*> indirections_;
 };
 
 }

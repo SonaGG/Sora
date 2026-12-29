@@ -150,7 +150,7 @@ llvm::Function* ForeignLinker::declare(const llvm::Function& placeholder) {
 std::string ForeignLinker::redirect(const Binding& binding) {
     auto& placeholder = *binding.placeholder;
     for (auto* user : llvm::make_early_inc_range(placeholder.users())) {
-        if (auto error = rewrite(*llvm::cast<llvm::CallBase>(user), *binding.target); !error.empty()) return error;
+        if (auto error = rewrite(*llvm::cast<llvm::CallBase>(user), *llvm::cast<llvm::Function>(binding.target)); !error.empty()) return error;
     }
     placeholder.eraseFromParent();
     return {};

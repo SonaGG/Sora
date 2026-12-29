@@ -7,6 +7,7 @@
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/IR/Module.h"
+#include "llvm/IR/ValueHandle.h"
 
 namespace sora {
 
@@ -18,7 +19,7 @@ public:
 private:
     struct Binding {
         llvm::Function* placeholder;
-        llvm::Function* target;
+        llvm::WeakTrackingVH target;
     };
 
     std::string linkLibrary(const SoraBitcode& library);

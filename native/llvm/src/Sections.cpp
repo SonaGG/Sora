@@ -34,7 +34,8 @@ void openDataSection(llvm::AsmPrinter& printer, llvm::StringRef name) {
     auto& stream = *printer.OutStreamer;
     stream.switchSection(dataSection(printer, name));
     stream.emitValueToAlignment(llvm::Align(4));
-    if (printer.TM.getTargetTriple().isOSBinFormatMachO()) stream.emitLabel(printer.OutContext.createLinkerPrivateTempSymbol());
+    auto& triple = printer.TM.getTargetTriple();
+    if (triple.isOSBinFormatMachO() && !triple.isAArch64()) stream.emitLabel(printer.OutContext.createLinkerPrivateTempSymbol());
 }
 
 }
