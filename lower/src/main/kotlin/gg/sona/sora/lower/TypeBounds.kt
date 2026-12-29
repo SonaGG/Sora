@@ -7,7 +7,7 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolKind
 import gg.sona.sora.klib.SymbolReference
 
-internal class TypeBounds(private val resolver: Resolver) {
+internal class TypeBounds(private val resolver: Resolver, private val types: TypeMapper) {
     fun of(scope: Scope, type: Int, container: Declaration?): Bounds {
         if (type < IrTree.NONE) return UNKNOWN
         val (tree, node) = scope.source.type(type)
@@ -17,7 +17,7 @@ internal class TypeBounds(private val resolver: Resolver) {
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return UNKNOWN
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
         val isNullable = tree[node, Slot.NULLABILITY] == Nullability.MARKED_NULLABLE.ordinal
-        if (symbol.kind == SymbolKind.CLASS) return Bounds(listOf(resolver.resolve(scope, symbol)), isNullable)
+        if (symbol.kind == SymbolKind.CLASS) return Bounds(listOf(types.boxed(resolver.resolve(scope, symbol))), isNullable)
         val argument = scope.typeArgument(symbol)?.takeIf(TypeArgument::isReified)
         val bounds = if (argument != null) of(argument.scope, argument.type, null) else ofParameter(symbol, container)
         val isNotNull = tree[node, Slot.NULLABILITY] == Nullability.DEFINITELY_NOT_NULL.ordinal

@@ -70,11 +70,13 @@ internal class TypeMapper(private val resolver: Resolver) {
         type.name == ForeignTypes.POINTED || type.name != ANY && resolver.supertypes(type).any(::isPointed)
     }
 
+    fun boxed(type: Declaration): Declaration = if (isPointed(type)) resolver.classNamed("kotlinx.cinterop", "NativePointed") else type
+
     fun ofValueClass(type: Declaration, isNullable: Boolean = false): Representation {
         if (type.name in NATIVE_POINTERS) {
             return if (isNullable && type.name == NATIVE_POINTER) Representation.REFERENCE else Representation(ValueKind.POINTER, type, isNullable)
         }
-        if (isPointed(type)) return Representation(ValueKind.POINTER, resolver.classNamed("kotlinx.cinterop", "NativePointed"), isNullable)
+        if (isPointed(type)) return Representation(ValueKind.POINTER, boxed(type), isNullable)
         if (!open.add(type)) {
             recursive.add(type)
             return Representation.REFERENCE

@@ -43,6 +43,10 @@ private fun primitives() = memScoped {
     pointer.value = int.ptr
     pointer.value!!.pointed.value++
     println(int.value)
+    val initialized = alloc<IntVar> { value = 42 }
+    println(initialized.value)
+    val untyped: Any = initialized
+    println((untyped as IntVar).value)
     println(sizeOf<IntVar>() + alignOf<LongVar>() + sizeOf<CPointerVar<ByteVar>>())
 }
 
