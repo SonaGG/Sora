@@ -34,7 +34,7 @@ internal class ModuleDigest private constructor() {
     }
 
     private fun add(global: MirGlobal) {
-        add("${global.name} ${global.alignment} ${global.isConstant} ${global.isExported} ${global.isObject}")
+        add("${global.name} ${global.alignment} ${global.isConstant} ${global.isExported} ${global.isObject} ${global.hasIdentity}")
         add(global.bytes.size)
         digest.update(global.bytes)
         for (relocation in global.relocations) add("${relocation.offset} ${relocation.kind} ${relocation.target}")

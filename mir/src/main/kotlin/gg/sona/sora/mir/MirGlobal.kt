@@ -8,4 +8,5 @@ class MirGlobal(
     val isExported: Boolean,
     val relocations: List<Relocation> = emptyList(),
     val isObject: Boolean = false,
+    val hasIdentity: Boolean = false,
 )

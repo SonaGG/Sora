@@ -95,6 +95,13 @@ class NativeCodegenTest {
         assertFalse(Regex("""(?<!no)tail call void @sora_return""").containsMatchIn(ir))
     }
 
+    @Test
+    fun keepsEqualTypesApart() {
+        val ir = ir(SampleModules.equalTypes())
+        assertContains(ir, Regex("""@"type:first.*" = """))
+        assertContains(ir, Regex("""@"type:second.*" = """))
+    }
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 

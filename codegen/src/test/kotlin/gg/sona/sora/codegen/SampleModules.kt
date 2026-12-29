@@ -4,6 +4,7 @@ import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirFunction
+import gg.sona.sora.mir.MirGlobal
 import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
@@ -46,6 +47,20 @@ internal object SampleModules {
         val text = builder.parameter(0)
         val count = builder.call(length, MirType.I64, text)
         builder.ret(builder.call(print, MirType.I32, text, count, builder.convert(MirOp.SITOFP, count, MirType.F64)))
+        return module
+    }
+
+    fun equalTypes(): MirModule {
+        val module = MirModule("sample")
+        val types = listOf("type:first", "type:second").map {
+            module.add(MirGlobal(it, ByteArray(16), 16, isConstant = true, isExported = false, hasIdentity = true))
+        }
+        val run = MirFunction("run", MirType.I1, listOf(MirType.PTR), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        builder.startBlock()
+        val matches = types.map { builder.compare(IntPredicate.EQ, builder.parameter(0), builder.globalAddress(it)) }
+        builder.ret(builder.binary(MirOp.XOR, matches[0], matches[1]))
         return module
     }
 

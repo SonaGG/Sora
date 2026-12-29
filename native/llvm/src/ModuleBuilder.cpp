@@ -179,7 +179,7 @@ void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
     auto* global = new llvm::GlobalVariable(*module_, globalType(record), record.flags & kConstantData, linkage, nullptr, record.name,
                                             nullptr, llvm::GlobalValue::NotThreadLocal, space);
     global->setAlignment(llvm::Align(record.alignment));
-    if (!exported) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    if (!exported && !(record.flags & kIdentityData)) global->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
     placeInProgram(*global);
     if (available || record.flags & kImportedData) global->setDSOLocal(true);
     globals_.push_back(global);

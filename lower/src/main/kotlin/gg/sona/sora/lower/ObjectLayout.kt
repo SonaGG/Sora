@@ -36,7 +36,7 @@ class ObjectLayout(
         val relocations = name + methods.withIndex().filter { it.value != NO_METHOD }.map { (slot, function) ->
             Relocation(TABLE_OFFSET + slot * Int.SIZE_BYTES, function, RelocationKind.FUNCTION_32)
         }
-        return MirGlobal(symbol ?: "type:${this.name}", bytes.array(), ALIGNMENT, isConstant = true, isExported = symbol != null, relocations)
+        return MirGlobal(symbol ?: "type:${this.name}", bytes.array(), ALIGNMENT, isConstant = true, isExported = symbol != null, relocations, hasIdentity = true)
     }
 
     companion object {

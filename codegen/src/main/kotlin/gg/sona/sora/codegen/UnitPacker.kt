@@ -111,7 +111,8 @@ class UnitPacker(private val plan: UnitPlan) {
         writer.word(0)
     }
 
-    private fun flags(global: MirGlobal): Int = (if (global.isConstant) CONSTANT_DATA else 0) or if (global.isObject) OBJECT_DATA else 0
+    private fun flags(global: MirGlobal): Int =
+        (if (global.isConstant) CONSTANT_DATA else 0) or (if (global.isObject) OBJECT_DATA else 0) or if (global.hasIdentity) IDENTITY_DATA else 0
 
     private fun function(index: Int, operands: IntArray, scopes: IntArray?, linkage: Int) {
         val function = module.functions[index]
@@ -168,12 +169,13 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 13
+        const val VERSION = 14
         const val CONSTANT_DATA = 1
         const val EXPORTED_DATA = 2
         const val OBJECT_DATA = 4
         const val IMPORTED_DATA = 8
         const val AVAILABLE_DATA = 16
+        const val IDENTITY_DATA = 32
         val SHARED = FunctionFlag.EXPORTED.mask or FunctionFlag.SHARED.mask
         val AVAILABLE = SHARED or FunctionFlag.AVAILABLE.mask
     }
