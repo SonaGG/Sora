@@ -68,7 +68,10 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
         for (edge in edges) connect(edge)
         restore(edges.first())
         count = minOf(join.variableCount, edges.minOf { it.variables.size })
-        for (variable in 0..<count) variables[variable] = merge(edges, checkNotNull(types[variable])) { it.variables[variable] }
+        for (variable in 0..<count) {
+            val representation = checkNotNull(types[variable])
+            variables[variable] = merge(edges, representation) { fitting(it.variables[variable], representation) }
+        }
         return merge(edges, join.representation, Edge::value)
     }
 
@@ -130,6 +133,9 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
         count = edge.variables.size
         edge.variables.copyInto(variables)
     }
+
+    private fun fitting(value: Int, representation: Representation): Int =
+        if (value != NONE && builder.type(value) == representation.type) value else NONE
 
     private inline fun merge(edges: List<Edge>, representation: Representation, value: (Edge) -> Int): Int {
         val first = value(edges.first())

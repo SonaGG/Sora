@@ -37,6 +37,9 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
     fun localTypesAppearInEnclosingSignatures() = checkRecorded("contexts")
 
     @Test
+    fun variablesOfDifferentPathsMeet() = checkRecorded("paths")
+
+    @Test
     fun programsForNewerProcessors() {
         for (name in listOf("numbers", "arrays", "exceptions", "coroutines", "simd")) {
             val executable = host.executable(directory, "newer-$name")
