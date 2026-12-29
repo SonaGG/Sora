@@ -123,6 +123,32 @@ internal object SampleModules {
         return module
     }
 
+    fun arraySum(count: Long?): MirModule {
+        val module = MirModule("sample")
+        val run = MirFunction("sum", MirType.I32, listOf(MirType.REF, MirType.I64), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        val entry = builder.startBlock()
+        val zero = builder.const(MirType.I64, 0)
+        val none = builder.const(MirType.I32, 0)
+        val limit = if (count == null) builder.parameter(1) else builder.const(MirType.I64, count)
+        builder.branch(1)
+        val loop = builder.startBlock()
+        val index = builder.phi(MirType.I64, 2)
+        val sum = builder.phi(MirType.I32, 2)
+        val value = builder.load(MirType.I32, builder.index(builder.offset(builder.parameter(0), 12), index, 4), 4)
+        val nextSum = builder.binary(MirOp.ADD, sum, value)
+        val nextIndex = builder.binary(MirOp.ADD, index, builder.const(MirType.I64, 1))
+        builder.branch(builder.compare(IntPredicate.EQ, nextIndex, limit), 2, 1)
+        builder.startBlock()
+        builder.ret(nextSum)
+        builder.setIncoming(index, 0, entry, zero)
+        builder.setIncoming(index, 1, loop, nextIndex)
+        builder.setIncoming(sum, 0, entry, none)
+        builder.setIncoming(sum, 1, loop, nextSum)
+        return module
+    }
+
     private fun foreign(name: String, result: MirType, parameters: List<MirType>): MirFunction =
         MirFunction("knifunptr_platform_posix_$name#0", result, parameters, FunctionFlag.FOREIGN.mask)
 
