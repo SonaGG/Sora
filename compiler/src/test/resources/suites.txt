@@ -1,0 +1,92 @@
+[==========] Running 13 tests from 7 test cases.
+[----------] Global test environment set-up.
+[----------] 1 tests from suites.Broken
+[ RUN      ] suites.Broken.unreachable
+> cleaned
+[  FAILED  ] suites.Broken.unreachable (0 ms)
+[----------] 1 tests from suites.Broken (0 ms total)
+[----------] 6 tests from suites.Derived
+[ RUN      ] suites.Derived.zebra
+> arrange
+> prepare derived
+> zebra
+> release derived first
+[       OK ] suites.Derived.zebra (0 ms)
+[ RUN      ] suites.Derived.replaced
+> arrange
+> prepare derived
+> replaced in derived
+> release derived first
+[       OK ] suites.Derived.replaced (0 ms)
+[ RUN      ] suites.Derived.required
+> arrange
+> prepare derived
+> required
+> release derived first
+[       OK ] suites.Derived.required (0 ms)
+[ RUN      ] suites.Derived.apple
+> arrange
+> prepare derived
+> apple
+> release derived first
+[       OK ] suites.Derived.apple (0 ms)
+[ RUN      ] suites.Derived.shared
+> arrange
+> prepare derived
+> shared derived
+> release derived first
+[       OK ] suites.Derived.shared (0 ms)
+[----------] 6 tests from suites.Derived (0 ms total)
+[----------] 3 tests from suites.Hooked
+> open
+[ RUN      ] suites.Hooked.first
+> created
+> items [1, 2]
+[       OK ] suites.Hooked.first (0 ms)
+[ RUN      ] suites.Hooked.second
+> created
+> items [1, 3]
+[       OK ] suites.Hooked.second (0 ms)
+> close
+[----------] 3 tests from suites.Hooked (0 ms total)
+[----------] 1 tests from suites.Hooked.Nested
+[ RUN      ] suites.Hooked.Nested.inside
+> inside
+[       OK ] suites.Hooked.Nested.inside (0 ms)
+[----------] 1 tests from suites.Hooked.Nested (0 ms total)
+[----------] 2 tests from suites.Single
+> begin 0
+[ RUN      ] suites.Single.one
+> one 1
+[       OK ] suites.Single.one (0 ms)
+[ RUN      ] suites.Single.two
+> two 2
+[       OK ] suites.Single.two (0 ms)
+> end 3
+[----------] 2 tests from suites.Single (0 ms total)
+[----------] 1 tests from suites.Unbuildable
+[ RUN      ] suites.Unbuildable.unreachable
+> attempt 1
+> attempt 2
+[  FAILED  ] suites.Unbuildable.unreachable (0 ms)
+[----------] 1 tests from suites.Unbuildable (0 ms total)
+[----------] 2 tests from suites.Top_levelKt
+> start
+[ RUN      ] suites.Top_levelKt.loose
+> set up
+> loose
+> tear down
+[       OK ] suites.Top_levelKt.loose (0 ms)
+> finish
+[----------] 2 tests from suites.Top_levelKt (0 ms total)
+[----------] Global test environment tear-down
+[==========] 17 tests from 7 test cases ran. (0 ms total)
+[  PASSED  ] 11 tests.
+[  SKIPPED ] 4 tests, listed below:
+[  SKIPPED ] suites.Derived.postponed
+[  SKIPPED ] suites.Dormant.sleeps
+[  SKIPPED ] suites.Hooked.skipped
+[  SKIPPED ] suites.Top_levelKt.looseIgnored
+[  FAILED  ] 2 tests, listed below:
+[  FAILED  ] suites.Broken.unreachable
+[  FAILED  ] suites.Unbuildable.unreachable

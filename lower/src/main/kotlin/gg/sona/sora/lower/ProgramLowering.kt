@@ -58,16 +58,17 @@ class ProgramLowering(
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
+    internal val tests = TestSuites(this)
 
     fun lower(entry: String, tested: List<Library> = emptyList(), exporting: List<Library> = emptyList()): MirModule {
         classes.string
         val entries = EntryPoint(libraries, types)
         val main = if (exporting.isEmpty()) entries.find(entry) else null
         if (main == null) exports = LibraryExports(this, exporting).declare()
-        val initializers = entries.testInitializers(tested)
+        val initializers = tests.initializers(tested)
         val signature = Signature(emptyList(), Representation.UNIT)
         val start = declare("sora_main", signature, MANAGED or FunctionFlag.EXPORTED.mask)
-        (initializers + listOfNotNull(main)).forEach(::function)
+        main?.let(::function)
         drain()
         val eager = entries.eagerSources().map(storages::eagerInitializer)
         val fill = declare("fill:boxes", signature, MANAGED)
@@ -99,7 +100,7 @@ class ProgramLowering(
     var exports = emptyList<ExportedFunction>()
         private set
 
-    val warnings: List<String> get() = inlining.warnings
+    val warnings: List<String> get() = inlining.warnings + tests.warnings
 
     val foreignLibraries: Set<Library> get() = foreignFunctions.libraries
 
