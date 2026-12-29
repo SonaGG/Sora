@@ -18,6 +18,7 @@ namespace sora {
 class Heap {
 public:
     static constexpr size_t kReservation = size_t{8} << 30;
+    static constexpr size_t kMinimumReservation = size_t{1} << 29;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
 
     void initialize();
@@ -46,7 +47,7 @@ public:
     void afterMarking(Step step, void (*action)(Heap&)) { __atomic_store_n(&afterMarking_[step], action, __ATOMIC_RELAXED); }
 
     bool contains(const void* address) const {
-        return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
+        return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < reservation_;
     }
     void collectFully();
     void collectYoung() { collect(); }
@@ -115,6 +116,7 @@ private:
     void (*afterMarking_[kSteps])(Heap&);
     size_t (*growth_)(size_t);
     uint8_t* base_;
+    size_t reservation_;
     size_t pinnedNurseryBytes_;
     size_t fullThreshold_;
     uint32_t hashSeed_;

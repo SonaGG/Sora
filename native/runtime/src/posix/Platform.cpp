@@ -55,6 +55,7 @@ void* reserveLow(size_t size, uintptr_t limit) {
         candidate += (size + kCandidateStep - 1) & ~(kCandidateStep - 1);
         return memory;
     }
+    candidate = kFirstCandidate;
     return nullptr;
 }
 
