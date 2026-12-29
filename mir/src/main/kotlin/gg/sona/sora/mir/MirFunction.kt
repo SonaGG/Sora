@@ -79,6 +79,13 @@ class MirFunction(
         third[condition] = 0
     }
 
+    fun replaceWithConstant(instruction: Int, value: Long) {
+        heads[instruction] = MirOp.CONST.ordinal or (type(instruction).ordinal shl 8)
+        first[instruction] = value.toInt()
+        second[instruction] = (value ushr Int.SIZE_BITS).toInt()
+        third[instruction] = 0
+    }
+
     fun keepStable(load: Int, stability: Int) {
         third[load] = stability
     }
