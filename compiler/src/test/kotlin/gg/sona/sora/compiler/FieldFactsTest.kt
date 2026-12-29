@@ -71,7 +71,8 @@ class FieldFactsTest {
 
     @Test
     fun theOptionIsPartOfTheProgramKey() {
-        val compiler = Compiler.fromSystemProperties(ObjectCache(directory.resolve("cache")))
+        val cache = ObjectCache(directory.resolve("cache"))
+        val compiler = Compiler.fromSystemProperties(cache)
         val results = listOf(true, false, true, false).map { usesFieldFacts ->
             val output = directory.resolve("facts.exe")
             compiler.compile(klibs, "facts/main", output, Target.host, OptimizationLevel.RELEASE, usesFieldFacts = usesFieldFacts)
@@ -80,6 +81,7 @@ class FieldFactsTest {
         assertFalse(results[0].contentEquals(results[1]))
         assertContentEquals(results[0], results[2])
         assertContentEquals(results[1], results[3])
+        cache.finish()
     }
 
     private fun lower(usesFieldFacts: Boolean): MirModule {
