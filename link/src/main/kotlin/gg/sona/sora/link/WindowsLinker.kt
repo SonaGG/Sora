@@ -17,15 +17,17 @@ internal class WindowsLinker(codegen: NativeCodegen, runtimeDirectory: Path, dep
         if (!keepsSymbols) add("--strip-all")
         addInputs(inputs, objectCount)
         LIBRARIES.forEach { add("-L${sysroot.resolve(it)}") }
-        addAll(options)
+        options.mapTo(this) { if (it == "-lstdc++") STATIC_CXX else it }
         addAll(SYSTEM_LIBRARIES)
     }
 
     private companion object {
+        const val STATIC_CXX = "-l:libstdc++.a"
         const val TOOLCHAIN = "msys2-mingw-w64-x86_64-2"
         val LIBRARIES = listOf("x86_64-w64-mingw32/lib", "lib", "lib/gcc/x86_64-w64-mingw32/9.2.0")
         val SYSTEM_LIBRARIES = listOf(
-            "-l:libwinpthread.a", "-lmingw32", "-lmoldname", "-lmingwex", "-lgcc", "-lmsvcrt", "-lbcrypt", "-ladvapi32", "-lshell32", "-luser32", "-lkernel32",
+            STATIC_CXX, "-lgcc_eh", "-l:libwinpthread.a", "-lmingw32", "-lmoldname", "-lmingwex", "-lgcc", "-lmsvcrt", "-lbcrypt", "-ladvapi32", "-lshell32",
+            "-luser32", "-lkernel32",
         )
     }
 }

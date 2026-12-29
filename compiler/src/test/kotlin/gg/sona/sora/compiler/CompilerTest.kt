@@ -193,7 +193,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun posix() = checkRecorded("posix")
 
     @Test
-    fun linksArchivesOfLibrariesWithoutCalledFunctions() = check("distance", "40")
+    fun linksArchivesOfLibrariesWithoutCalledFunctions() = check("distance", "40", "-1")
 
     @Test
     fun interop() = checkRecorded("interop")

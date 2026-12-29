@@ -129,8 +129,7 @@ llvm::MDNode* ModuleBuilder::aliasTag(uint32_t group) {
 llvm::Function* ModuleBuilder::personality() {
     if (!personality_) {
         auto* signature = llvm::FunctionType::get(type(Type::I32), true);
-        const char* name = module_->getTargetTriple().isOSWindows() ? "__gxx_personality_seh0" : "sora_personality";
-        personality_ = llvm::Function::Create(signature, llvm::GlobalValue::ExternalLinkage, name, *module_);
+        personality_ = llvm::Function::Create(signature, llvm::GlobalValue::ExternalLinkage, "sora_personality", *module_);
         placeInProgram(*personality_);
     }
     return personality_;

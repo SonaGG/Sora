@@ -3,4 +3,13 @@ package distance
 
 import distant.distant
 
-fun main() = println(distant(13))
+fun check(value: Int): Int = if (distant(value) == 0) throw IllegalArgumentException("$value") else distant(value)
+
+fun main() {
+    println(check(13))
+    try {
+        check(-1)
+    } catch (failure: IllegalArgumentException) {
+        println(failure.message)
+    }
+}

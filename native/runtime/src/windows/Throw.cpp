@@ -5,6 +5,8 @@
 #include "RootScope.h"
 #include "Thread.h"
 
+extern "C" EXCEPTION_DISPOSITION sora_personality(EXCEPTION_RECORD*, void*, CONTEXT*, void*) { return ExceptionContinueSearch; }
+
 namespace sora {
 
 namespace {
@@ -15,7 +17,9 @@ const uint8_t* handlerData(DWORD64 imageBase, const RUNTIME_FUNCTION* function) 
     auto* info = reinterpret_cast<const uint8_t*>(imageBase + function->UnwindData);
     if (!(info[0] >> 3 & kHasHandler)) return nullptr;
     uint32_t codeCount = (info[2] + 1u) & ~1u;
-    return info + 4 + codeCount * 2 + 4;
+    auto* handler = info + 4 + codeCount * 2;
+    bool isOwn = imageBase + *reinterpret_cast<const uint32_t*>(handler) == reinterpret_cast<DWORD64>(sora_personality);
+    return isOwn ? handler + 4 : nullptr;
 }
 
 }
@@ -23,9 +27,6 @@ const uint8_t* handlerData(DWORD64 imageBase, const RUNTIME_FUNCTION* function) 
 }
 
 extern "C" {
-
-EXCEPTION_DISPOSITION sora_ignore_exception(EXCEPTION_RECORD*, void*, CONTEXT*, void*) __asm__("__gxx_personality_seh0");
-EXCEPTION_DISPOSITION sora_ignore_exception(EXCEPTION_RECORD*, void*, CONTEXT*, void*) { return ExceptionContinueSearch; }
 
 [[noreturn]] void sora_throw(sora::Object* exception) {
     sora_thread.exception = exception;
