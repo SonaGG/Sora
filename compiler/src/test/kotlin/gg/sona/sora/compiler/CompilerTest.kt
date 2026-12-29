@@ -160,7 +160,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
-    fun elementsAndSteps() = listOf("bytes", "steps", "within").forEach { checkRecorded(it) }
+    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special").forEach { checkRecorded(it) }
 
     @Test
     fun workers() = checkRecorded("workers")
