@@ -54,7 +54,6 @@ sora::String* sora_cast_message(sora::Object* object, sora::String* target) {
         sora::OutputBuffer output(sora::writeError);
         output.append("Uncaught Kotlin exception: ");
         output.append(description);
-        output.append(uint32_t{'\n'});
     }
     sora::exitProcess(sora::kFailureCode);
 }

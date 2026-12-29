@@ -241,6 +241,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
         assertEquals(host.failureCode, code)
         val lines = output.lines()
         assertEquals("Uncaught Kotlin exception: $message", lines.first())
+        assertEquals(output.trimEnd() + host.lineEnding, output)
         assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))
     }
 
