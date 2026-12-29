@@ -12,7 +12,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private val classes = ArrayList<ClassInfo>()
     private val selectors = LinkedHashMap<Declaration, Selector>()
     private val index = InheritanceIndex(program.resolver)
-    private val choices = HashMap<Pair<Selector, Set<ClassInfo>>, Int>()
+    private val choices = HashMap<Pair<Selector, List<Int>>, Int>()
     private var acceptsUnsuspending = false
 
     val all: Collection<Selector> get() = selectors.values
@@ -112,10 +112,11 @@ internal class Dispatch(private val program: ProgramLowering) {
     }
 
     fun among(selector: Selector, types: List<Int>): Int? {
-        val targets = selector.targets.filterKeys { it.typeInfo in types }
-        val groups = targets.entries.groupBy({ it.value }, { it.key }).entries.sortedBy { it.value.size }
-        if (groups.size !in 2..MAXIMUM_CHOICES || targets.size > MAXIMUM_COMPARED) return null
-        return choices.getOrPut(selector to targets.keys) {
+        if (types.size > MAXIMUM_COMPARED) return null
+        return choices.getOrPut(selector to types) {
+            val targets = selector.targets.filterKeys { it.typeInfo in types }
+            val groups = targets.entries.groupBy({ it.value }, { it.key }).entries.sortedBy { it.value.size }
+            if (groups.size !in 2..MAXIMUM_CHOICES) return null
             val function = program.declare(selector.thunk.name, selector.signature, selector.thunk.flags)
             program.identify(function, selector.thunk.identity, targets.keys.map { it.name })
             program.module.functions[function].origin = selector.thunk.origin

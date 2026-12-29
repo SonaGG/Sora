@@ -47,18 +47,16 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
         if (matches == null && targets == null) return
         val types = values.types(index, function.extra[function.second[call]])
         if (types.isUnknown || types.isEmpty) return
+        val candidates = types.toList()
         if (targets != null) {
-            val reached = types.toList().mapTo(HashSet(), targets::get)
-            val target = reached.singleOrNull() ?: if (usesFields && reached.size > 1) choose(callee, types) else null
+            val reached = candidates.mapTo(HashSet(), targets::get)
+            val target = reached.singleOrNull() ?: if (usesFields && null !in reached) program.dispatch.among(byIndex.getValue(callee), candidates) else null
             if (target != null) function.redirect(call, target)
         } else if (matches != null) {
-            val count = types.toList().count { it in matches }
-            if (count == 0 || count == types.toList().size) function.fold(call, count > 0)
+            val count = candidates.count { it in matches }
+            if (count == 0 || count == candidates.size) function.fold(call, count > 0)
         }
     }
-
-    private fun choose(selector: Int, types: TypeSet): Int? =
-        if (null in types.toList().map(targets.getValue(selector)::get)) null else program.dispatch.among(byIndex.getValue(selector), types.toList())
 
     private fun compare(index: Int, function: MirFunction, comparison: Int) {
         val left = function.first[comparison]
