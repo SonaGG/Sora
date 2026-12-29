@@ -1,16 +1,11 @@
 package gg.sona.sora.lower
 
-import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.IrTree
-import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
-import gg.sona.sora.klib.TypeOperator
 
 internal class ForeignCallLowering(private val context: LoweringContext, private val function: FunctionLowering) {
     private val program = context.program
-    private val tree = context.tree
     private val builder = context.builder
-    private val flow = context.flow
     private val conversions = ForeignConversions(context, function)
 
     fun lower(node: Int, callee: Declaration, symbol: String): Int {

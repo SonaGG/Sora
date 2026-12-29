@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.TypeOperator
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirType
