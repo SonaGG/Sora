@@ -135,7 +135,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun coerce(value: Int, from: Representation, to: Representation): Int =
         when {
             !flow.isReachable -> Flow.NONE
-            to == Representation.NOTHING -> fail("KotlinNothingValueException")
+            to == Representation.NOTHING || from == Representation.NOTHING && to.isValue -> fail("KotlinNothingValueException")
             else -> coercion.coerce(value, from, to)
         }
 

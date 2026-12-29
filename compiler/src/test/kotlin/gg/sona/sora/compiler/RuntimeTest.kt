@@ -22,6 +22,9 @@ abstract class RuntimeTest(host: ProgramHost) : ProgramTest(host) {
     fun collectsWhileOutputIsBlocked() = checkRecorded("output", NORMAL)
 
     @Test
+    fun presentValuesIgnoreTheirReplacement() = checkRecorded("elvis")
+
+    @Test
     fun programsForNewerProcessors() {
         for (name in listOf("numbers", "arrays", "exceptions", "coroutines", "simd")) {
             val executable = host.executable(directory, "newer-$name")
