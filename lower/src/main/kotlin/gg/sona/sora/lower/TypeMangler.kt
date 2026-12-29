@@ -10,7 +10,7 @@ import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.TypeProjection
 import gg.sona.sora.klib.Variance
 
-internal class TypeMangler(private val resolver: Resolver, private val scope: Scope) {
+internal class TypeMangler(private val mangler: Mangler, private val resolver: Resolver, private val scope: Scope) {
     fun name(type: Int, containers: List<Declaration?>): String = name(type) { reference(it, containers) }
 
     fun arguments(tree: IrTree, node: Int, parameter: (SymbolReference) -> String): List<String> {
@@ -50,7 +50,7 @@ internal class TypeMangler(private val resolver: Resolver, private val scope: Sc
             for (container in LocalContainers.of(local, resolver).asReversed() + local) {
                 when (container.kind) {
                     NodeKind.FUNCTION, NodeKind.CONSTRUCTOR -> append('#').append(container.simpleName)
-                    NodeKind.FIELD -> append(container.parent?.takeIf { it.kind == NodeKind.PROPERTY }?.simpleName.orEmpty())
+                    NodeKind.FIELD -> append(container.parent?.takeIf { it.kind == NodeKind.PROPERTY }?.let(mangler::propertyName).orEmpty())
                     NodeKind.ANONYMOUS_INITIALIZER -> segment(initializerName(container))
                     else -> segment(container.simpleName)
                 }

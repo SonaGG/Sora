@@ -18,6 +18,8 @@ internal class Mangler(private val resolver: Resolver) {
 
     fun signature(function: Declaration): String = described(function) ?: compute(function)
 
+    fun propertyName(property: Declaration): String = SIGNATURE_MARKS.replace(propertySignature(property), "").replace(EMPTY_ELEMENTS, "")
+
     fun typeArguments(type: Declaration): Map<Declaration, List<String>> {
         val result = LinkedHashMap<Declaration, List<String>>()
         val containers = listOf(null) + containers(type)
@@ -27,7 +29,7 @@ internal class Mangler(private val resolver: Resolver) {
             val block = current[Slot.SUPER_TYPES]
             val supertypes = resolver.supertypes(current)
             if (current.isSynthetic) return
-            val names = TypeMangler(resolver, current.scope)
+            val names = TypeMangler(this, resolver, current.scope)
             supertypes.forEachIndexed { index, supertype ->
                 val node = current.source.file.type(current.tree.element(block, index), IrDecoder(tree))
                 val own = result[current]
@@ -63,7 +65,7 @@ internal class Mangler(private val resolver: Resolver) {
         NodeKind.FUNCTION, NodeKind.CONSTRUCTOR -> shifted(signature(container), position)
         NodeKind.FIELD -> {
             val property = container.parent?.takeIf { it.kind == NodeKind.PROPERTY }
-            if (property == null) "" else shifted(described(property) ?: computeProperty(property), position)
+            if (property == null) "" else shifted(propertySignature(property), position)
         }
         else -> ""
     }
@@ -91,18 +93,20 @@ internal class Mangler(private val resolver: Resolver) {
         append(function.simpleName)
         val isStatic = function.kind == NodeKind.FUNCTION && function[Slot.DISPATCH_RECEIVER] == IrTree.NONE
         if (isStatic) append(STATIC_MARK)
-        val types = TypeMangler(resolver, function.scope)
+        val types = TypeMangler(this@Mangler, resolver, function.scope)
         val containers = containers(function)
         append(receivers(function, types, containers))
         append('(').append(parameters(function, Slot.PARAMETERS, types, containers)).append(')')
         append(typeParameters(function, types, containers))
     }
 
+    private fun propertySignature(property: Declaration): String = described(property) ?: computeProperty(property)
+
     private fun computeProperty(property: Declaration): String = buildString {
         val accessor = property.members.firstOrNull { it.kind == NodeKind.FUNCTION }
             ?: throw UnsupportedFeatureException("Local class in a property without accessors")
         if (accessor[Slot.DISPATCH_RECEIVER] == IrTree.NONE) append(STATIC_MARK)
-        val types = TypeMangler(resolver, accessor.scope)
+        val types = TypeMangler(this@Mangler, resolver, accessor.scope)
         val containers = containers(accessor)
         append(receivers(accessor, types, containers))
         append(typeParameters(accessor, types, containers))
@@ -134,6 +138,8 @@ internal class Mangler(private val resolver: Resolver) {
     companion object {
         private const val OWNER_POSITION = 1
         private const val STATIC_MARK = "#static"
+        private val SIGNATURE_MARKS = Regex("""#static|\.{3}|\b\d+:\d+|\b\d+§|\b(?:in|out)\||[@?*]""")
+        private val EMPTY_ELEMENTS = Regex("""(?<=[<({,;&])[,;&]+|[,;&]+(?=[>)}])""")
         private val PARAMETER = Regex("""\b(\d+):(\d+)(\??)""")
 
         fun parameterIndex(container: Declaration, symbol: Int): Int {
