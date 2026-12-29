@@ -40,7 +40,7 @@ for (platform in RuntimePlatform.entries) {
     }
 
     val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
-        sources.from(fileTree("src/test/programs") { if (platform.isLinux) exclude("windows/**") })
+        sources.from(fileTree("src/test/programs") { exclude(if (platform.isLinux) "windows/**" else "linux/**") })
         libraries.from(interop.map { it.outputs.files.asFileTree.matching { include("*.klib") } })
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
