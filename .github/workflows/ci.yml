@@ -36,9 +36,27 @@ jobs:
       - id: hosts
         run: echo "hosts=$(jq -c . ci/hosts.json)" >> "$GITHUB_OUTPUT"
 
+  interop:
+    name: C library tests for arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: linux-x64
+      - run: ./gradlew :compiler:testInterop -Psora.targets=linux-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interop-klibs
+          path: compiler/build/test-interop
+          if-no-files-found: error
+
   test:
     name: ${{ matrix.host }}${{ !matrix.required && ' (allowed to fail)' || '' }}
-    needs: rules
+    needs: [rules, interop]
     runs-on: ${{ matrix.runner }}
     continue-on-error: ${{ !matrix.required }}
     timeout-minutes: 90
@@ -53,6 +71,14 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           host: ${{ matrix.host }}
+      - if: endsWith(matrix.host, '-arm64') && !startsWith(matrix.host, 'macos')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: interop-klibs
+          path: build/interop-klibs
+      - if: endsWith(matrix.host, '-arm64') && !startsWith(matrix.host, 'macos')
+        shell: bash
+        run: echo "GRADLE_OPTS=-Dorg.gradle.project.sora.interop.klibs=build/interop-klibs" >> "$GITHUB_ENV"
       - name: Build the driver and the runtime
         shell: bash
         run: ./gradlew :native:llvm:assemble :native:runtime:check

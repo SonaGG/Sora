@@ -1,4 +1,5 @@
 [
   {"host": "linux-x64", "runner": "ubuntu-24.04", "required": true},
-  {"host": "windows-x64", "runner": "windows-2025", "required": true}
+  {"host": "windows-x64", "runner": "windows-2025", "required": true},
+  {"host": "linux-arm64", "runner": "ubuntu-24.04-arm", "required": false}
 ]

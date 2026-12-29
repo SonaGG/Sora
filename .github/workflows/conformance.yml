@@ -68,7 +68,7 @@ jobs:
         env:
           LEVEL: ${{ inputs.level || 'debug' }}
           SHARD: ${{ matrix.shard }}
-        run: ci/conformance.sh --full --level "$LEVEL" --shard "$SHARD/$SHARDS"
+        run: ci/conformance.sh --full --minimum 100 --level "$LEVEL" --shard "$SHARD/$SHARDS"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
