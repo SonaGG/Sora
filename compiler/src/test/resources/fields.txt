@@ -1,7 +1,7 @@
 name! 0 nothing nothing;name! 4 name? nothing; name! 4 name? 48 true
 text 4 16 from nothing 0 nothing
 first second second nothing
-[START:0:0, MIDDLE:5:0, END:12:5]
+[START:0:0, MIDDLE:5:0, END:12:5, START 0 0, MIDDLE 5 0, END 12 330]
 nothing SECOND
 failed: IllegalStateException
 before3 nothing 3
@@ -13,6 +13,7 @@ true 3
 9
 27
 16 true
+162067
 3 6
 5
 false true

@@ -35,7 +35,7 @@ fun construction() {
     println("${Registry.seen} ${leaked.describe()} ${Registry.last === leaked}")
     println(Derived("text").describe())
     println("${First.name} ${First.seen} ${Second.name} ${Second.seen}")
-    println(Phase.entries.map { "${it.name}:${it.weight}:${it.seen}" })
+    println(Phase.entries.map { "${it.name}:${it.weight}:${it.seen}" } + Trace.names)
     println("${Early().first} ${Early().second}")
     attempt("failed") { Failing(3) }
     println("${describe(Registry.failed?.before)} ${describe(Registry.failed?.after)} ${Registry.failed?.number}")
@@ -58,6 +58,7 @@ fun atomics() {
     println(property.get().area())
     property.set(Square(4))
     println("${cell.plain.area()} ${property.get() is Square}")
+    println(cell.direct())
     println("${cell.count()} ${cell.count()}")
 }
 
