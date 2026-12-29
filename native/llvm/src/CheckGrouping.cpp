@@ -51,11 +51,12 @@ struct Span {
 class Group {
 public:
     Group(const RangeCheck& first, const llvm::DominatorTree& dominators) : first_(first), dominators_(dominators) {
-        cover(first);
-        while (extend()) {}
+        bool grows = cover(first);
+        while (grows) grows = extend();
     }
 
     bool isWorthwhile() {
+        if (checks_.empty()) return false;
         needsCopy_ = writes_ || !failsAlone();
         size_t saved = checks_.size() - spans_.size();
         return needsCopy_ ? saved >= kFewestSaved && !isShared(*end()) : saved > 0;
