@@ -2,6 +2,7 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
+import gg.sona.sora.link.ProgramResult
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
 import org.junit.jupiter.api.AfterEach
@@ -159,6 +160,9 @@ abstract class CompilerTest(private val host: ProgramHost) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
+    fun groupsChecksOfNeighbouringElements() = checkRecorded("bytes")
+
+    @Test
     fun workers() = checkRecorded("workers")
 
     @Test
@@ -270,16 +274,13 @@ abstract class CompilerTest(private val host: ProgramHost) {
     }
 
     private fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true) {
+        val expected = ProgramResult(0, lines(lines.asList()))
         for (level in OptimizationLevel.entries) {
             for (collectsAlways in collections) {
-                val (code, output) = host.run(compile("$name/main", level, collectsAlways))
-                assertEquals(0, code, "$level, $collectsAlways: $output")
-                assertEquals(lines(lines.asList()), output, "$level, $collectsAlways")
+                assertEquals(expected, host.run(compile("$name/main", level, collectsAlways)), "$level, $collectsAlways")
             }
         }
-        val (code, output) = host.run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting))
-        assertEquals(0, code, "split: $output")
-        assertEquals(lines(lines.asList()), output, "split")
+        assertEquals(expected, host.run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting)), "split")
     }
 
     private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false, compiler: Compiler = this.compiler): Path {

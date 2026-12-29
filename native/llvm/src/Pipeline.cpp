@@ -1,6 +1,7 @@
 #include "Pipeline.h"
 
 #include "Allocations.h"
+#include "CheckGrouping.h"
 #include "Conversions.h"
 #include "FailureOutlining.h"
 #include "Format.h"
@@ -20,6 +21,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/raw_ostream.h"
+#include "llvm/Transforms/AggressiveInstCombine/AggressiveInstCombine.h"
 #include "llvm/Transforms/IPO/AlwaysInliner.h"
 #include "llvm/Transforms/InstCombine/InstCombine.h"
 #include "llvm/Transforms/Scalar/EarlyCSE.h"
@@ -52,6 +54,9 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());
+    passes.addPass(CheckGroupingPass());
+    passes.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(llvm::AggressiveInstCombinePass());
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
 }
