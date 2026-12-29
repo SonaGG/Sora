@@ -25,6 +25,9 @@ abstract class RuntimeTest(host: ProgramHost) : ProgramTest(host) {
     fun presentValuesIgnoreTheirReplacement() = checkRecorded("elvis")
 
     @Test
+    fun valueClassesStartTheirCompanions() = checkRecorded("companions")
+
+    @Test
     fun programsForNewerProcessors() {
         for (name in listOf("numbers", "arrays", "exceptions", "coroutines", "simd")) {
             val executable = host.executable(directory, "newer-$name")

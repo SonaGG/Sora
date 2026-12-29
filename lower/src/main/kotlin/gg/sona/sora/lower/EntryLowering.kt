@@ -17,7 +17,10 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         val captures = program.capturesOf(declaration)
         val first = if (returnsSelf) 0 else 1 + captures.size
         parameters(declaration, signature, first)
-        if (returnsSelf) return
+        if (returnsSelf) {
+            program.storages.initializerOfCompanion(owner)?.let(members::ensure)
+            return
+        }
         locals.enter(owner, builder.parameter(0), Representation.REFERENCE)
         if (owner.name == CLEANER) builder.call(program.external(REGISTER_CLEANER, REGISTRATION), MirType.VOID, locals.self)
         captures(captures, first = 1)
