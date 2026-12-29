@@ -1,0 +1,67 @@
+blue berry
+blue berry
+blue berry
+dark berry
+pale berry
+tiny berry
+null
+late berry
+only berry
+full berry
+apple0, made berry, apple2
+false true
+true
+true
+swapped berry compared berry stored berry
+apple1next berry
+behind berry
+behind berry
+behind berry
+apple2
+sweet, sour
+sour
+sour
+front berry added berry many berry end berry
+built berry
+alone berry
+set berry inserted berry
+part berry
+reversed berry
+replaced berry
+apple1, apple9, b berry, z berry
+z berry
+apple1, apple9, b berry, z berry
+c9 berry apple1
+[1, 2, 3, a, b]
+cast berry
+[4, 1]
+[array berry]
+merged berry
+read berry
+chosen berry apple2
+deep berry
+apple1, bagged berry
+bagged berry
+first berry apple1
+mapped berry apple1 true
+entry berry, mapped berry
+[apple1, key berry]
+key berry
+apple39entry berry
+late berry
+[apple1, unique berry]
+grouped berryapple3
+[sequence berry]
+flat berry
+zipped berry
+boxed berry
+open berry
+true
+captured berry
+current berry
+resumed berry
+[apple1, yielded berry]
+callback berry
+stable berry
+worker berry worker berry
+shared berry
