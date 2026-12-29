@@ -1,0 +1,17 @@
+119900
+true [-1, 7, 8, 3, 0, 280, 234, 0, 91] [entered, entered, entered, gentle 7, gentle 8, trusting false, trusting false, trusting false, trusting false, trusting true, trusting true, trusting true, trusting true, trusting true, trusting true, trusting true, expecting false, expecting true]
+1059 2028
+3 6 6
+true false true
+1799836668 400 4009467
+passed 3, refused 9 27 true
+6 -8 -8
+1310997 1667
+0.0 3.0 2.0 5.0 2.0
+12.0 18.0 20.0
+4.5 20.5 18.0
+34 10 24 23
+6809 144673 24009 52
+32 2407 108
+45 false
+28
