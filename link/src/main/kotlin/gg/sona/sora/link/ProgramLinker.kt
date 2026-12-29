@@ -30,7 +30,7 @@ abstract class ProgramLinker internal constructor(
         try {
             val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
             inputs.add(program)
-            archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
+            archives.forEach { inputs.add(temporary(".a", prepare(it.asByteBuffer()))) }
             inputs.plusElement(runtime).let {
                 codegen.link(arguments(output, it, LinkerOptions.of(options), keepsSymbols, objects.size))
             }
@@ -38,6 +38,8 @@ abstract class ProgramLinker internal constructor(
             inputs.forEach(Path::deleteIfExists)
         }
     }
+
+    protected open fun prepare(archive: ByteBuffer): ByteBuffer = archive
 
     protected abstract fun arguments(output: Path, inputs: List<Path>, options: List<String>, keepsSymbols: Boolean, objectCount: Int): List<String>
 

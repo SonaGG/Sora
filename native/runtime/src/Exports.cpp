@@ -46,6 +46,7 @@ void sora_print_long(int64_t value) {
     sora::world.attach();
     sora::constructForeignObjects();
     sora_main();
+    sora::world.detach();
     sora::exitProcess(0);
 }
 

@@ -39,10 +39,12 @@ class Compiler(
         vectors: VectorLevel = VectorLevel.AVX2,
         processorLimit: VectorLevel? = null,
         usesFieldFacts: Boolean = level != OptimizationLevel.DEBUG,
+        cpu: String = target.baselineCpu,
+        features: String = "",
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
-        val options = CompileOptions(target, level, debuggable = debuggable, vectors = vectors)
+        val options = CompileOptions(target, level, cpu = cpu, features = features, debuggable = debuggable, vectors = vectors)
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {

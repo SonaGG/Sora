@@ -1,3 +1,4 @@
+#include "Outside.h"
 #include "Platform.h"
 #include "String.h"
 
@@ -37,7 +38,10 @@ int64_t Kotlin_system_getSteadyTimeMillis() { return sora::monotonicNanoseconds(
 
 int64_t Kotlin_system_getSystemTimeNanos() { return sora::systemNanoseconds(); }
 
-[[noreturn]] void Kotlin_system_exitProcess(int32_t code) { sora::exitProcess(code); }
+[[noreturn]] void Kotlin_system_exitProcess(int32_t code) {
+    sora::outside([code] { sora::exitProcess(code); });
+    __builtin_unreachable();
+}
 
 int32_t Konan_Platform_canAccessUnaligned() { return sora::kUnalignedAccess; }
 

@@ -1,6 +1,7 @@
 package gg.sona.sora.server
 
 import gg.sona.sora.client.Protocol
+import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
 import gg.sona.sora.lower.UnresolvedSymbolException
@@ -15,7 +16,8 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
 
     fun run(directory: Path, arguments: List<String>, report: (String) -> Unit): Int = try {
         val options = ProgramOptions.parse(directory, arguments)
-        options.ignored.forEach { report("warning: Sora ignores $it") }
+        val tuning = options.tuning
+        tuning.warnings.forEach { report("warning: $it") }
         val platform = if (options.usesPlatform) platformLibraries(options.target) else emptyList()
         val klibs = (options.klibs + platform).plusElement(standardLibrary).distinctBy(Path::toRealPath)
         options.output.parent?.let(Files::createDirectories)
@@ -25,10 +27,14 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
             options.output,
             options.target,
             options.level,
+            tuning.collectsAlways,
             tested = options.tested,
             linkerOptions = options.linkerOptions,
             checksAssertions = options.checksAssertions,
             debuggable = options.debuggable,
+            checksCasts = tuning.checksCasts ?: (options.level == OptimizationLevel.DEBUG),
+            cpu = tuning.cpu,
+            features = tuning.features,
         ).warnings.forEach { report("warning: $it") }
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {

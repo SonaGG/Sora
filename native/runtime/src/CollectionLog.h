@@ -10,7 +10,7 @@ namespace sora {
 class CollectionLog {
 public:
     void begin(size_t usedBytes);
-    void finish(size_t usedBytes, size_t markedObjects);
+    void finish(size_t usedBytes, int64_t markedObjects, int64_t objectsBefore);
     void add(const Pause& pause);
     CollectionRecord& current() { return current_; }
     CollectionRecord last();

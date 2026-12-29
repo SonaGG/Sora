@@ -1,14 +1,13 @@
 package failures
 
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.vectorOf
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 
 lateinit var missing: String
 
 @OptIn(ExperimentalForeignApi::class)
-fun vector() {
-    println(vectorOf(1, 2, 3, 4))
-}
+fun locatesText() = println("text".usePinned { it.addressOf(0) } == null)
 
 fun box(value: Int): Any? = if (value == 0) null else Box(value)
 
@@ -58,6 +57,3 @@ fun asserts() {
     assert(++evaluations == 0) { "evaluated $evaluations" }
     println("evaluated $evaluations")
 }
-
-@OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
-fun queriesMemory() = println(kotlin.native.runtime.Debugging.dumpMemory(1))

@@ -35,6 +35,8 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
         WEAK_REFERENCE -> create(type, program.shapes.of(type).also(program.fields::hide).layout.weak())
+        BlobLowering.CLASS -> create(type, ObjectLayout(type.name, ArrayType.ByteArray.dataOffset, elementSize = 1))
+        ForeignTypes.VECTOR -> create(type, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE + ValueKind.VECTOR.size))
         in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
         else -> ArrayType.of(type.name)?.let { create(type, it.layout) } ?: plain(type)
     }
@@ -85,6 +87,13 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     fun emptyArray(type: ArrayType): Int = staticObject("empty:${type.name}", array(type), ByteArray(EMPTY_ARRAY_SIZE))
+
+    fun blob(type: Declaration, elements: ByteArray): Int {
+        val dataOffset = ArrayType.ByteArray.dataOffset
+        val bytes = ByteBuffer.allocate(dataOffset + elements.size + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.putInt(ArrayType.LENGTH_OFFSET, elements.size).put(dataOffset, elements)
+        return staticObject("blob", of(type), bytes.array())
+    }
 
     fun number(required: Set<ClassInfo>) {
         val children = HashMap<Any?, LinkedHashSet<Any>>()

@@ -2,41 +2,17 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
-import gg.sona.sora.link.ProgramResult
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.io.CleanupMode
-import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.fileSize
-import kotlin.io.path.listDirectoryEntries
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-abstract class CompilerTest(private val host: ProgramHost) {
-    @TempDir(cleanup = CleanupMode.NEVER)
-    lateinit var directory: Path
-
-    private val compiler = Compiler.fromSystemProperties()
-    private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
-    private val klibs = listOf(
-        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
-        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "older.klib"),
-        Path.of(System.getProperty("sora.test.stdlib")),
-    ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries()
-
-    @BeforeEach
-    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs need a WSL distribution that starts")
-
-    @AfterEach
-    fun discardPrograms() = host.discard(directory)
-
+abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     @Test
     fun helloWorld() = check("hello", "Hello, world!")
 
@@ -255,15 +231,10 @@ abstract class CompilerTest(private val host: ProgramHost) {
 
     @Test
     fun unsupportedCodeIsRejected() {
-        val vector = assertFailsWith<UnsupportedFeatureException> { compile("failures/vector", OptimizationLevel.DEBUG) }
-        assertContains(vector.message.orEmpty(), "Vector128")
-        val reference = assertFailsWith<UnsupportedFeatureException> { compile("failures/queriesMemory", OptimizationLevel.DEBUG) }
+        val reference = assertFailsWith<UnsupportedFeatureException> { compile("failures/locatesText", OptimizationLevel.DEBUG) }
         assertContains(reference.message.orEmpty(), "Runtime function")
         assertFailsWith<UnresolvedSymbolException> { compile("missing/main", OptimizationLevel.DEBUG) }
     }
-
-    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true) =
-        check(name, *checkNotNull(CompilerTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines().toTypedArray(), collections = collections)
 
     private fun checkFailure(name: String, message: String, level: OptimizationLevel = OptimizationLevel.RELEASE) {
         val (code, output) = host.run(compile("failures/$name", level))
@@ -273,27 +244,7 @@ abstract class CompilerTest(private val host: ProgramHost) {
         assertContains(output, Regex("""\n    at failures\.\w+\(\w+\.kt:\d+\)\r?\n"""))
     }
 
-    private fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true) {
-        val expected = ProgramResult(0, lines(lines.asList()))
-        for (level in OptimizationLevel.entries) {
-            for (collectsAlways in collections) {
-                assertEquals(expected, host.run(compile("$name/main", level, collectsAlways)), "$level, $collectsAlways")
-            }
-        }
-        assertEquals(expected, host.run(compile("$name/main", OptimizationLevel.RELEASE, compiler = splitting)), "split")
-    }
-
-    private fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false, compiler: Compiler = this.compiler): Path {
-        val executable = host.executable(directory, "${entry.replace('/', '-')}-$level")
-        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
-        return executable
-    }
-
-    private fun lines(texts: List<String>): String = texts.joinToString("") { "$it\r\n" }.replace("\r\n", host.lineEnding)
-
-    protected companion object {
-        val NORMAL = listOf(false)
-        private val INTEROP = listOf("shapes.klib", "distant.klib", "carrier.klib")
-        private val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
+    private companion object {
+        val DWARF_DUMP: Path = Path.of(System.getProperty("user.home"), ".konan/dependencies/llvm-21-x86_64-windows-dev-150/bin/llvm-dwarfdump.exe")
     }
 }

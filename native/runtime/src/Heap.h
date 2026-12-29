@@ -18,6 +18,7 @@ namespace sora {
 class Heap {
 public:
     static constexpr size_t kReservation = size_t{8} << 30;
+    static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
 
     void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
@@ -48,9 +49,18 @@ public:
         return static_cast<size_t>(static_cast<const uint8_t*>(address) - base_) < kReservation;
     }
     void collectFully();
+    void collectYoung() { collect(); }
+    void requestMarking();
+    bool isMarkingPending() const { return __atomic_load_n(&markingRequested_, __ATOMIC_ACQUIRE) || marker_.isActive(); }
+    bool canAdvanceMarking() const { return !marker_.isActive() || marker_.isIdle(); }
     CollectionLog& log() { return log_; }
     size_t fullThreshold() const { return fullThreshold_; }
-    void setFullThreshold(size_t bytes) { fullThreshold_ = bytes; }
+    void setGrowth(size_t (*growth)(size_t), size_t threshold) {
+        growth_ = growth;
+        fullThreshold_ = threshold;
+    }
+    void setStopsAtLimit(bool stops) { stopsAtLimit_ = stops; }
+    size_t usedOldBytes() const { return old_.usedBytes(); }
     void setStress(bool enabled);
     uint32_t identityHash(Object* object);
     int64_t youngCollections() const { return youngCollections_; }
@@ -62,7 +72,6 @@ private:
     static constexpr size_t kYoungLargeLimit = size_t{32} << 20;
     static constexpr size_t kSharedListSize = 4096;
     static constexpr size_t kPinnedNurseryLimit = Nursery::kShare / 8;
-    static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
     static constexpr size_t kMinimumHeadroom = size_t{128} << 20;
     static constexpr size_t kConcurrentMinimum = size_t{96} << 20;
 
@@ -80,9 +89,10 @@ private:
     void finishMarking();
     void examine();
     bool shouldCompact() const;
-    size_t headroom() const { return fullThreshold_ / 2 > kMinimumHeadroom ? fullThreshold_ / 2 : kMinimumHeadroom; }
+    size_t headroom() const { return stopsAtLimit_ ? 0 : fullThreshold_ / 2 > kMinimumHeadroom ? fullThreshold_ / 2 : kMinimumHeadroom; }
     size_t limit() const { return marker_.isActive() ? fullThreshold_ + headroom() : fullThreshold_; }
     void resetThreshold();
+    void countSurvivors(size_t scannedBefore, size_t rescanned);
     void visitRoots();
     void visitRemembered();
 
@@ -103,6 +113,7 @@ private:
     WeakReferences weakReferences_;
     Cleaners cleaners_;
     void (*afterMarking_[kSteps])(Heap&);
+    size_t (*growth_)(size_t);
     uint8_t* base_;
     size_t pinnedNurseryBytes_;
     size_t fullThreshold_;
@@ -110,8 +121,11 @@ private:
     int64_t youngCollections_;
     int64_t fullCollections_;
     int64_t compactions_;
+    int64_t oldObjects_;
     bool full_;
     bool fullRequested_;
+    bool markingRequested_;
+    bool stopsAtLimit_;
     bool stress_;
     bool sweeping_;
 };

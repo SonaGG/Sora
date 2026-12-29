@@ -10,7 +10,7 @@ internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<A
         var offset = parent?.end ?: ObjectLayout.HEADER_SIZE
         own = buildList {
             while (remaining.isNotEmpty()) {
-                val index = remaining.indexOfFirst { offset % it.second.size == 0 }
+                val index = remaining.indexOfFirst { offset % it.second.alignment == 0 }
                 if (index < 0) {
                     offset++
                     continue

@@ -1,0 +1,32 @@
+package gg.sona.sora.compiler
+
+import gg.sona.sora.codegen.OptimizationLevel
+import gg.sona.sora.link.ProgramHost
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+abstract class RuntimeTest(host: ProgramHost) : ProgramTest(host) {
+    @Test
+    fun simd() = checkRecorded("simd")
+
+    @Test
+    fun blobs() = checkRecorded("blobs")
+
+    @Test
+    fun bitFields() = checkRecorded("bitfields")
+
+    @Test
+    fun collector() = checkRecorded("collector", NORMAL)
+
+    @Test
+    fun collectsWhileOutputIsBlocked() = checkRecorded("output", NORMAL)
+
+    @Test
+    fun programsForNewerProcessors() {
+        for (name in listOf("numbers", "arrays", "exceptions", "coroutines", "simd")) {
+            val executable = host.executable(directory, "newer-$name")
+            compiler.compile(klibs, "$name/main", executable, host.target, OptimizationLevel.RELEASE, collectsAlways = true, cpu = "x86-64-v3")
+            assertEquals(lines(recorded(name)), host.run(executable).output, name)
+        }
+    }
+}
