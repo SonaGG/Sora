@@ -10,7 +10,7 @@ abstract class TestSuitesTest(host: ProgramHost) : ProgramTest(host) {
     fun testsOfOlderLanguageVersionsRun() {
         for (level in OptimizationLevel.entries) {
             for (collectsAlways in listOf(false, true)) {
-                val (report, code, output) = run("older.klib", level, collectsAlways)
+                val (report, code, output) = run(extras.single(), level, collectsAlways)
                 assertEquals(1, code, "$level, $collectsAlways: $output")
                 val marked = output.lines().filter { it.startsWith("[") || it.startsWith(">") }.map { it.replace(DURATION, "(0 ms") }
                 assertEquals(recorded("suites"), marked, "$level, $collectsAlways")

@@ -156,6 +156,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun older() = checkRecorded("older")
 
     @Test
+    fun captured() = checkRecorded("captured")
+
+    @Test
     fun coroutines() = checkRecorded("coroutines")
 
     @Test

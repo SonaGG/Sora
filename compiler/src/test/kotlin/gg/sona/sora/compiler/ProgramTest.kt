@@ -16,12 +16,15 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     lateinit var directory: Path
 
     protected val compiler = Compiler.fromSystemProperties()
+    protected open val extras = listOf("older.klib")
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
-    protected val klibs by lazy { listOf(
-        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "programs.klib"),
-        Path.of(System.getProperty("sora.test.programs"), host.target.klibName, "older.klib"),
-        Path.of(System.getProperty("sora.test.stdlib")),
-    ) + INTEROP.map { Path.of(System.getProperty("sora.test.interop"), host.target.klibName, it) } + Path.of(System.getProperty("sora.test.platform"), host.target.klibName).listDirectoryEntries() }
+    protected val klibs by lazy {
+        val klibName = host.target.klibName
+        (extras + "programs.klib").map { Path.of(System.getProperty("sora.test.programs"), klibName, it) } +
+            listOf(Path.of(System.getProperty("sora.test.stdlib"))) +
+            INTEROP.map { Path.of(System.getProperty("sora.test.interop"), klibName, it) } +
+            Path.of(System.getProperty("sora.test.platform"), klibName).listDirectoryEntries()
+    }
 
     @BeforeEach
     fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")

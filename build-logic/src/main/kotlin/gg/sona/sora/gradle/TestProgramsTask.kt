@@ -4,6 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -44,6 +45,9 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Optional
     abstract val olderFormat: Property<String>
 
+    @get:Input
+    abstract val options: ListProperty<String>
+
     @get:Internal
     abstract val sourceRoot: DirectoryProperty
 
@@ -68,6 +72,7 @@ abstract class TestProgramsTask @Inject constructor(
             libraries.files.forEach { args("-l", it.path) }
             if (sourceRoot.isPresent) args("-Xklib-relative-path-base=${sourceRoot.get().asFile.path}")
             if (olderFormat.isPresent) args(olderFormatArguments(olderFormat.get()))
+            args(options.get())
             args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve(libraryName.get()).path)
         }
     }

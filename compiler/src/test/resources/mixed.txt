@@ -1,0 +1,11 @@
+repeated 4 6
+postponed 1 2 27
+kept 3
+kept 6
+kept 108
+called 219 110
+accumulator 3 7 5
+outer 2 2 3
+nested 3 113
+late lateinit property name has not been initialized false
+late name 1 true 1

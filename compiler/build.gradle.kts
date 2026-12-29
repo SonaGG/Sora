@@ -60,6 +60,45 @@ for (platform in toolchain.targets.get()) {
         outputDirectory.set(layout.buildDirectory.dir("older-programs/${platform.directory}"))
     }
 
+    val version = { version: String -> listOf("-language-version", version, "-api-version", version) }
+    val inliner = "IrIntraModuleInlinerBeforeKlibSerialization"
+    val variants = mapOf(
+        "language-2.2" to version("2.2"),
+        "language-2.3" to version("2.3"),
+        "language-2.3-inlined" to version("2.3") + "-XXLanguage:+$inliner",
+        "language-2.4-plain" to listOf("-XXLanguage:-$inliner"),
+    ).map { (name, options) ->
+        tasks.register<TestProgramsTask>("testPrograms$suffix-$name") {
+            sources.from(fileTree("src/test/older"))
+            kotlinNativeHome.set(kotlinNative)
+            target.set(platform.klibName)
+            libraryName.set(name)
+            this.options.set(options)
+            outputDirectory.set(layout.buildDirectory.dir("variant-programs/${platform.directory}/$name"))
+        }
+    }
+
+    val mixtures = listOf("2.3" to "2.4", "2.4" to "2.3").flatMap { (libraryVersion, programVersion) ->
+        val library = tasks.register<TestProgramsTask>("testMixedLibrary$suffix-$libraryVersion") {
+            sources.from(fileTree("src/test/mixed/library"))
+            kotlinNativeHome.set(kotlinNative)
+            target.set(platform.klibName)
+            libraryName.set("mixed-library-$libraryVersion")
+            options.set(version(libraryVersion))
+            outputDirectory.set(layout.buildDirectory.dir("mixed-programs/${platform.directory}/library-$libraryVersion"))
+        }
+        val program = tasks.register<TestProgramsTask>("testMixedProgram$suffix-$programVersion") {
+            sources.from(fileTree("src/test/mixed/program"))
+            libraries.from(files(library).asFileTree)
+            kotlinNativeHome.set(kotlinNative)
+            target.set(platform.klibName)
+            libraryName.set("mixed-program-$programVersion")
+            options.set(version(programVersion))
+            outputDirectory.set(layout.buildDirectory.dir("mixed-programs/${platform.directory}/program-$programVersion"))
+        }
+        listOf(library, program)
+    }
+
     for (edit in listOf("original", "body", "text", "addition")) {
         val name = edit.replaceFirstChar(Char::uppercase)
         val root = layout.buildDirectory.dir("edit-sources/${platform.directory}/$edit")
@@ -81,7 +120,7 @@ for (platform in toolchain.targets.get()) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
-    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms) } }
+    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms, variants, mixtures) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {

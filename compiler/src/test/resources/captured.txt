@@ -1,0 +1,14 @@
+lambdas [2, 4, 6] 26
+nested aabb
+functions 3
+recursive 10
+objects true
+coroutine 6
+coroutines 6
+parameters 49 50
+late lateinit property name has not been initialized
+late assigned
+late lateinit property label has not been initialized false
+late tally true
+counter 1 2
+tally 5
