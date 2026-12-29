@@ -35,7 +35,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
             checksCasts = tuning.checksCasts ?: (options.level == OptimizationLevel.DEBUG),
             cpu = tuning.cpu,
             features = tuning.features,
-        )
+        ).warnings.forEach { report("warning: $it") }
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
         fallBack(failure, report)

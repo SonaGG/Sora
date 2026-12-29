@@ -34,7 +34,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         } while (reached.isNotEmpty())
     }
 
-    fun isReached(function: Int): Boolean = instances[function]?.any { it.values != null } == true
+    fun isReached(function: Int): Boolean = function == reader.allocator || instances[function]?.any { it.values != null } == true
 
     fun types(function: Int, value: Int): TypeSet {
         var result = TypeSet.EMPTY
@@ -82,7 +82,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     private fun interfaces(index: Int, function: MirFunction): IntArray = IntArray(function.parameterTypes.size + 1) { position ->
         val type = if (position == function.parameterTypes.size) function.returnType else function.parameterTypes[position]
-        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isInert(index, position))
+        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isIgnored(index, position))
         if (isKnown) graph.node() else graph.unknown
     }
 
@@ -161,7 +161,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     }
 
     private fun pass(argument: Int, instance: FunctionInstance, parameter: Int) {
-        if (!inert.isInert(instance.function, parameter)) graph.connect(argument, instance.interfaces[parameter])
+        if (!inert.isIgnored(instance.function, parameter)) graph.connect(argument, instance.interfaces[parameter])
     }
 
     private fun enter(site: ContextSite) {

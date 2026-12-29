@@ -1,51 +1,29 @@
 package constants
 
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.startCoroutine
-import kotlin.math.pow
+fun countdown(depth: Int, step: Int): Int = if (depth <= 0) depth else countdown(depth - step, step)
 
-fun interface Action : suspend () -> Unit
+fun same(value: Int, unused: Long) = value * 2 + unused.toInt()
 
-const val MARK = "$"
+fun different(value: Int) = value * 3
 
-fun price(): String = "12${3}$MARK${'x'}${true}${null}"
+fun referenced(value: Int) = value + 100
 
-fun indented(): String = """
-    first
-      second $MARK
-    """.trimIndent()
-
-fun margined(): String = """
-    |first
-    |  second
-    """.trimMargin()
-
-fun hashed(): String = """
-    #first
-    """.trimMargin("#")
-
-fun start(block: (Continuation<String>) -> Any?) {
-    @Suppress("UNCHECKED_CAST")
-    (block as suspend () -> String).startCoroutine(Continuation(EmptyCoroutineContext) { println(it.getOrThrow()) })
-}
+fun divide(value: Int, by: Int) = value / by
 
 fun main() {
-    println(price() === price())
-    println(price())
-    println(indented() === indented())
-    println(indented())
-    println(margined())
-    println(hashed())
-    println(Side.LEFT.name)
-    println(Side.RIGHT)
-    println(shared())
-    println(plain())
-    println("${Shown().text} ${Shown().own()}")
-    println("${Float.NaN.pow(0f)} ${Double.NaN.pow(0.0)}")
-    println(Bounded(Bounded(Bounded(4))))
-    start { "started" }
-    val action = Action(suspend { println("acted") })
-    println(action == action)
-    action.startCoroutine(Continuation(EmptyCoroutineContext) { println(it) })
+    val grid = Grid(256, 2)
+    println("${grid.columns} ${grid.isWide} ${grid.scale} ${(0..600 step 97).map(grid::index)}")
+    println(List(3) { Mixed(it, 0.5) }.sumOf { it.value * it.ratio })
+    val early = Early()
+    println("${early.seen} ${early.own} ${early.limit}")
+    val branching = listOf(true, false).map(::Branching)
+    branching.last().changes++
+    println(branching.map { "${it.number} ${it.changes}" })
+    println(listOf(false, true).map { Partial(it).depth })
+    println("${Settings.volume} ${1 / Settings.factor} ${Settings.broken == Settings.broken} ${Settings.letter} ${Settings.flag}")
+    println("${Settings.large} ${Settings.tiny} ${Settings.measured}")
+    println("${countdown(10, 3)} ${same(4, 5L)} ${same(4, 5L)} ${different(1)} ${different(2)}")
+    println(listOf(1, 2).map(::referenced) + referenced(7))
+    println(listOf(Square(), Triangle()).map { it.area(6, 5) })
+    println(runCatching { divide(8, 0) }.exceptionOrNull() is ArithmeticException)
 }

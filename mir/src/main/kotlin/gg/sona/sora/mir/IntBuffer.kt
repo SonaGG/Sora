@@ -26,5 +26,7 @@ class IntBuffer(capacity: Int = 16) {
         if (size < words.size) words = words.copyOf(size)
     }
 
+    fun copy(): IntBuffer = IntBuffer(size).also { copy -> repeat(size) { copy.add(words[it]) } }
+
     fun array(): IntArray = words
 }

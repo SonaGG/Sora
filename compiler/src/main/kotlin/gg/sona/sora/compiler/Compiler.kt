@@ -57,6 +57,7 @@ class Compiler(
         val libraries = opened.map(OpenKlib::library)
         val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }) }
+        report.warnings += program.warnings
         val foreign = program.foreignLibraries
         val name = target.klibName
         val plan = report.measure(BuildPhase.PARTITION) { if (level == OptimizationLevel.DEBUG) UnitPlan.split(module) else UnitPlan.optimized(module, smallestSplit, largestUnit) }

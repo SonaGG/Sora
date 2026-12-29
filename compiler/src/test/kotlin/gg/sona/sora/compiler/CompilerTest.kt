@@ -136,6 +136,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
+    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests").forEach { checkRecorded(it) }
+
+    @Test
     fun workers() = checkRecorded("workers")
 
     @Test
@@ -163,7 +166,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun pointers() = checkRecorded("pointers")
 
     @Test
-    fun allocations() = listOf("replacement", "prebuilt", "delayed").forEach { checkRecorded(it) }
+    fun allocations() = listOf("replacement", "prebuilt", "delayed", "promotion").forEach { checkRecorded(it) }
 
     @Test
     fun transitions() = checkRecorded("transitions")

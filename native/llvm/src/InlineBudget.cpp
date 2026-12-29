@@ -18,6 +18,10 @@ bool isInlinable(const llvm::Function& function) {
     return !function.isDeclaration() && !function.hasFnAttribute(llvm::Attribute::NoInline);
 }
 
+void keepApart(llvm::Function& function) {
+    if (!function.hasFnAttribute(llvm::Attribute::AlwaysInline)) function.addFnAttr(llvm::Attribute::NoInline);
+}
+
 bool isAbsorbed(const llvm::Function& function) {
     if (!function.hasLocalLinkage() || !function.hasOneUse()) return false;
     auto* call = llvm::dyn_cast<llvm::CallBase>(function.user_back());
@@ -78,7 +82,7 @@ private:
             auto size = sizes_.lookup(callee);
             if (isAbsorbed(*callee)) absorbed.push_back(callee);
             else if (size > kLargestDuplicate || active_.contains(callee)) {
-                if (cycles_.lookup(target) == cycles_.lookup(node)) callee->addFnAttr(llvm::Attribute::NoInline);
+                if (cycles_.lookup(target) == cycles_.lookup(node)) keepApart(*callee);
                 continue;
             }
             total += size;
@@ -87,7 +91,7 @@ private:
         for (auto* callee : absorbed) {
             auto size = sizes_.lookup(callee);
             if (total <= kLargestCaller || size < kSmallestAbsorbed) break;
-            callee->addFnAttr(llvm::Attribute::NoInline);
+            keepApart(*callee);
             total -= size;
         }
         sizes_[caller] = total;

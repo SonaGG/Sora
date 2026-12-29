@@ -2,6 +2,7 @@ package gg.sona.sora.lower
 
 internal class FieldTable {
     private val shapes = HashMap<Int, ClassShape>()
+    private val declaring = HashMap<Int, ClassShape>()
     private val tracked = HashSet<Int>()
     private val hidden = HashSet<Int>()
     private val mutableContents = ArrayList<StaticContent>()
@@ -17,8 +18,12 @@ internal class FieldTable {
     fun next(): Int = ++count
 
     fun register(typeInfo: Int, shape: ClassShape) {
-        if (shapes.put(typeInfo, shape) == null) shape.all.mapTo(tracked) { it.number }
+        if (shapes.put(typeInfo, shape) != null) return
+        shape.all.mapTo(tracked) { it.number }
+        shape.own.forEach { declaring[it.number] = shape }
     }
+
+    fun areTogether(first: Int, second: Int): Boolean = declaring[first]?.let { it === declaring[second] } == true
 
     fun hide(shape: ClassShape) {
         shape.all.mapTo(hidden) { it.number }
