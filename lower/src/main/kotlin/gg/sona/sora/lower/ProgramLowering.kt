@@ -78,8 +78,15 @@ class ProgramLowering(
         statics.complete()
         threadStorages.complete()
         classes.complete()
+        if (!checksCasts && usesFieldFacts) specialize()
         if (!checksCasts) ProgramFacts(this, usesFieldFacts).apply()
         return module
+    }
+
+    private fun specialize() {
+        val constructions = Constructions(module, fields, runtime, initialized, dispatch.all)
+        constructions.analyze()
+        Specialization(this, constructions).run()
     }
 
     val foreignLibraries: Set<Library> get() = foreignFunctions.libraries

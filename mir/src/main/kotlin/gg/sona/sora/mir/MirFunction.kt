@@ -51,6 +51,18 @@ class MirFunction(
         locations = body.locations
     }
 
+    fun duplicate(): MirFunction {
+        val copy = MirFunction(name, returnType, parameterTypes, flags, copies)
+        copy.adopt(this)
+        copy.heads = heads.copy()
+        copy.first = first.copy()
+        copy.second = second.copy()
+        copy.third = third.copy()
+        copy.origin = origin
+        copy.identity = identity
+        return copy
+    }
+
     fun trim() {
         listOf(heads, first, second, third, blockStarts, extra, locations).forEach(IntBuffer::trim)
         sources?.trim()
