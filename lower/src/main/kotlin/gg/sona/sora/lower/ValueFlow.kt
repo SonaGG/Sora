@@ -148,7 +148,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     }
 
     private fun enter(site: CallSite, type: Int, target: Int) {
-        val context = if (contexts.isContext(type) && !inert.isInert(target, 0)) type else Contexts.NONE
+        val context = if (contexts.isContext(type) && !fields.isHollow(type) && !inert.isInert(target, 0)) type else Contexts.NONE
         val instance = instance(target, context)
         pass(graph.nodeOf(type), instance, 0)
         enter(instance, site.arguments, site.result, 1)
