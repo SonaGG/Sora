@@ -24,6 +24,7 @@ private:
     std::string linkLibrary(const SoraBitcode& library);
     void internalize();
     void importDirectly();
+    llvm::Function* declare(const llvm::Function& placeholder);
     std::string redirect(const Binding& binding);
     std::string rewrite(llvm::CallBase& call, llvm::Function& target);
 
