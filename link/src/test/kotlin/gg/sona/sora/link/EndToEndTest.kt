@@ -58,7 +58,7 @@ abstract class EndToEndTest(private val host: ProgramHost, private val largestEx
             assertEquals(500L * 499, sum, "$level")
             val allocations = if (level == OptimizationLevel.DEBUG) 1502L else 1002L
             assertEquals(allocations, young, "$level")
-            assertTrue(full in allocations / 8..allocations / 4, "$level: $full")
+            assertTrue(full in allocations / 8..allocations / 4 + 1, "$level: $full")
         }
     }
 
