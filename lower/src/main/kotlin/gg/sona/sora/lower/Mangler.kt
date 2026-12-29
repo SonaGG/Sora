@@ -3,23 +3,22 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
-import gg.sona.sora.klib.PropertyFlags
 import gg.sona.sora.klib.Slot
 
 internal class Mangler(private val resolver: Resolver) {
     fun prefix(type: Declaration): String {
         var position = OWNER_POSITION
-        var inner = type
         val parts = ArrayList<String>()
         for (container in LocalContainers.of(type, resolver)) {
-            parts.add(prefix(container, inner, position + 1))
+            parts.add(prefix(container, position + 1))
             if (container.kind != NodeKind.ANONYMOUS_INITIALIZER) position++
-            inner = container
         }
         return parts.asReversed().joinToString("")
     }
 
     fun signature(function: Declaration): String = described(function) ?: compute(function)
+
+    fun propertyName(property: Declaration): String = SIGNATURE_MARKS.replace(propertySignature(property), "").replace(EMPTY_ELEMENTS, "")
 
     fun typeArguments(type: Declaration): Map<Declaration, List<String>> {
         val result = LinkedHashMap<Declaration, List<String>>()
@@ -30,7 +29,7 @@ internal class Mangler(private val resolver: Resolver) {
             val block = current[Slot.SUPER_TYPES]
             val supertypes = resolver.supertypes(current)
             if (current.isSynthetic) return
-            val names = TypeMangler(resolver, current.scope)
+            val names = TypeMangler(this, resolver, current.scope)
             supertypes.forEachIndexed { index, supertype ->
                 val node = current.source.file.type(current.tree.element(block, index), IrDecoder(tree))
                 val own = result[current]
@@ -62,12 +61,11 @@ internal class Mangler(private val resolver: Resolver) {
         return arguments.getOrNull(types.take(skipped).sumOf { it.typeParameters.size } + index)
     }
 
-    private fun prefix(container: Declaration, inner: Declaration, position: Int): String = when (container.kind) {
+    private fun prefix(container: Declaration, position: Int): String = when (container.kind) {
         NodeKind.FUNCTION, NodeKind.CONSTRUCTOR -> shifted(signature(container), position)
         NodeKind.FIELD -> {
             val property = container.parent?.takeIf { it.kind == NodeKind.PROPERTY }
-            val isDelegate = property != null && PropertyFlags(property[Slot.FLAGS]).isDelegated
-            if (property == null || isDelegate && inner.kind == NodeKind.FUNCTION) "" else shifted(described(property) ?: computeProperty(property), position)
+            if (property == null) "" else shifted(propertySignature(property), position)
         }
         else -> ""
     }
@@ -95,18 +93,20 @@ internal class Mangler(private val resolver: Resolver) {
         append(function.simpleName)
         val isStatic = function.kind == NodeKind.FUNCTION && function[Slot.DISPATCH_RECEIVER] == IrTree.NONE
         if (isStatic) append(STATIC_MARK)
-        val types = TypeMangler(resolver, function.scope)
+        val types = TypeMangler(this@Mangler, resolver, function.scope)
         val containers = containers(function)
         append(receivers(function, types, containers))
         append('(').append(parameters(function, Slot.PARAMETERS, types, containers)).append(')')
         append(typeParameters(function, types, containers))
     }
 
+    private fun propertySignature(property: Declaration): String = described(property) ?: computeProperty(property)
+
     private fun computeProperty(property: Declaration): String = buildString {
         val accessor = property.members.firstOrNull { it.kind == NodeKind.FUNCTION }
             ?: throw UnsupportedFeatureException("Local class in a property without accessors")
         if (accessor[Slot.DISPATCH_RECEIVER] == IrTree.NONE) append(STATIC_MARK)
-        val types = TypeMangler(resolver, accessor.scope)
+        val types = TypeMangler(this@Mangler, resolver, accessor.scope)
         val containers = containers(accessor)
         append(receivers(accessor, types, containers))
         append(typeParameters(accessor, types, containers))
@@ -138,6 +138,8 @@ internal class Mangler(private val resolver: Resolver) {
     companion object {
         private const val OWNER_POSITION = 1
         private const val STATIC_MARK = "#static"
+        private val SIGNATURE_MARKS = Regex("""#static|\.{3}|\b\d+:\d+|\b\d+§|\b(?:in|out)\||[@?*]""")
+        private val EMPTY_ELEMENTS = Regex("""(?<=[<({,;&])[,;&]+|[,;&]+(?=[>)}])""")
         private val PARAMETER = Regex("""\b(\d+):(\d+)(\??)""")
 
         fun parameterIndex(container: Declaration, symbol: Int): Int {

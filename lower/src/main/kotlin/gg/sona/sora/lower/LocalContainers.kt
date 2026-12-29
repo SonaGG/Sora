@@ -9,7 +9,8 @@ import gg.sona.sora.klib.SymbolReference
 
 internal object LocalContainers {
     val KINDS = listOf(
-        SymbolKind.FUNCTION, SymbolKind.CLASS, SymbolKind.CONSTRUCTOR, SymbolKind.FIELD, SymbolKind.ANONYMOUS_INITIALIZER,
+        SymbolKind.FUNCTION, SymbolKind.CLASS, SymbolKind.CONSTRUCTOR, SymbolKind.FIELD, SymbolKind.STANDALONE_FIELD,
+        SymbolKind.ANONYMOUS_INITIALIZER,
     )
 
     fun of(declaration: Declaration, resolver: Resolver): List<Declaration> =
