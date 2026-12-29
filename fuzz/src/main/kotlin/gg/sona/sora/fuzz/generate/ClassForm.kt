@@ -7,4 +7,5 @@ enum class ClassForm {
     DATA,
     VALUE,
     ENUM,
+    OBJECT,
 }

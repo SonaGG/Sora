@@ -5,16 +5,14 @@ class ProgramWriter(choices: Choices, private val packageName: String) {
     private val lines = Lines()
     private val expressions = Expressions(program)
     private val statements = Statements(program, expressions, lines)
-    private val classes = ClassWriter(program, expressions, lines, statements)
+    private val functions = FunctionWriter(program, expressions, lines, statements)
+    private val classes = ClassWriter(program, expressions, lines, statements, functions)
+    private val statics = StaticWriter(program, expressions, lines, statements)
     private val choices = program.choices
 
     fun write(): String {
         lines.add(Preamble.of(packageName))
-        program.measured(GLOBAL_COST) {
-            repeat(choices.count(0..3)) { classes.hierarchy(null) }
-            repeat(choices.count(0..3)) { global() }
-        }
-        repeat(choices.count(0..5)) { function() }
+        repeat(choices.count(0..12)) { declaration() }
         lines.block("fun entry() {") {
             val isGuarded = choices.next(20) != 19
             if (isGuarded) lines.block("try {", "} catch (e: Throwable) { trace(describe(e)) }") { body() } else body()
@@ -30,35 +28,24 @@ class ProgramWriter(choices: Choices, private val packageName: String) {
         }
     }
 
-    private fun global() {
-        val type = program.type()
-        val isMutable = choices.chance(50)
-        val variable = Variable(program.name("global"), type, isMutable)
-        val scope = Scope(null, isSuspending = false, weight = 1, 0, variables = program.globals)
-        lines.add("${if (isMutable) "var" else "val"} ${variable.name}: ${type.name} = ${expressions.of(type, scope, 2)}")
-        program.globals.add(variable)
+    private fun declaration() {
+        when (choices.next(8)) {
+            0, 1, 2 -> functions.write("")
+            3, 4 -> program.globals.addAll(statics.properties("", 1..1, program.order()))
+            5, 6 -> classes.hierarchy(null)
+            else -> holder()
+        }
     }
 
-    private fun function() {
-        val isSuspending = choices.chance(35)
-        val function = FunctionModel(program.name("function"), List(choices.count(0..4)) { program.type() }, program.type(), program.order(), isSuspending)
-        val parameters = function.parameters.mapIndexed { index, type -> Variable("a$index", type) }
-        val modifier = if (isSuspending) "suspend " else if (parameters.none { it.type.kind == Kind.FUNCTION } && choices.chance(25)) "inline " else ""
-        program.allowsFunctions = modifier != "inline "
-        lines.block("${modifier}fun ${function.name}(${parameters.joinToString { "${it.name}: ${it.type.name}" }}): ${function.result.name} {") {
-            function.cost = program.measured(FUNCTION_COST) {
-                val scope = Scope(function.result, isSuspending, weight = 1, function.order, variables = program.globals + parameters)
-                statements.block(scope, 0..6, 2)
-                lines.add("return ${expressions.of(function.result, scope, 4)}")
-            }.second
+    private fun holder() {
+        val name = program.name("Holder")
+        lines.block("object $name {") {
+            program.globals.addAll(statics.members("$name."))
+            repeat(choices.count(0..2)) { functions.write("$name.") }
         }
-        program.allowsFunctions = true
-        program.functions.add(function)
     }
 
     private companion object {
-        const val GLOBAL_COST = 2000
-        const val FUNCTION_COST = 1500
         const val MAIN_COST = 15_000
     }
 }

@@ -1,10 +1,12 @@
 package gg.sona.sora.fuzz
 
 import gg.sona.sora.conformance.StockCompiler
+import gg.sona.sora.fuzz.generate.Preamble
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.writeText
 
 class Toolchain(private val directory: Path, private val home: Path) : AutoCloseable {
     private val stock = StockCompiler(home)
@@ -13,8 +15,11 @@ class Toolchain(private val directory: Path, private val home: Path) : AutoClose
     private val count = AtomicInteger()
     private val libraries by lazy { home.resolve("klib/platform/mingw_x64").listDirectoryEntries().plusElement(home.resolve("klib/common/stdlib")) }
 
-    fun library(sources: List<Path>, output: Path): String? =
-        stock.compile(listOf("-p", "library", "-nowarn", "-o", output.toString()) + OPTIONS + sources.map(Path::toString))
+    fun library(sources: List<Path>, output: Path): String? {
+        val annotations = output.resolveSibling("annotations.kt")
+        annotations.writeText(Preamble.annotations)
+        return stock.compile(listOf("-p", "library", "-nowarn", "-o", output.toString()) + OPTIONS + sources.plusElement(annotations).map(Path::toString))
+    }
 
     fun stock(library: Path, entry: String, output: Path): String? =
         stock.compile(listOf("-nowarn", "-Xinclude=$library", "-e", entry, "-o", output.toString()))

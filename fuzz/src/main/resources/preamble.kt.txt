@@ -1,3 +1,5 @@
+import gg.sona.sora.ForceInline
+import gg.sona.sora.NeverInline
 import kotlin.coroutines.*
 import kotlin.coroutines.intrinsics.*
 

@@ -63,7 +63,7 @@ class Expressions(private val program: Program) {
 
     private fun instance(model: ClassModel, scope: Scope, depth: Int): String {
         val concrete = literals.concrete(model)
-        if (concrete.form == ClassForm.ENUM) return literals.of(Type(Kind.CLASS, declared = concrete))
+        if (concrete.form == ClassForm.ENUM || concrete.form == ClassForm.OBJECT) return literals.of(Type(Kind.CLASS, declared = concrete))
         return "${concrete.name}(${arguments(concrete.fields.map(Variable::type), scope, depth)})"
     }
 

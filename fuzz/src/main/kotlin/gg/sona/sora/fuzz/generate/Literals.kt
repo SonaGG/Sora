@@ -38,6 +38,7 @@ class Literals(private val program: Program) {
 
     private fun instance(model: ClassModel): String {
         val concrete = concrete(model)
+        if (concrete.form == ClassForm.OBJECT) return concrete.name
         if (concrete.form == ClassForm.ENUM) return "${concrete.name}.${choices.pick(concrete.entries)}"
         return "${concrete.name}(${concrete.fields.joinToString { if (it.type.isNullable) "none<${it.type.required.name}>()" else of(it.type) }})"
     }
