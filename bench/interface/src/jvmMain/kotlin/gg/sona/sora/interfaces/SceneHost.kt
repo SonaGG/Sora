@@ -10,8 +10,10 @@ import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.PictureRecorder
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 
 class SceneHost(private val width: Int, private val height: Int, content: @Composable () -> Unit) : FrameHost {
     private val recomposer = FrameRecomposer(Dispatchers.Unconfined)
@@ -28,6 +30,12 @@ class SceneHost(private val width: Int, private val height: Int, content: @Compo
         val canvas = recorder.beginRecording(Rect.makeWH(width.toFloat(), height.toFloat()))
         scene.draw(canvas.asComposeCanvas())
         return recorder.finishRecordingAsPicture().use { it.approximateOpCount }
+    }
+
+    override fun capture(): ByteArray {
+        val surface = Surface.makeRasterN32Premul(width, height)
+        scene.draw(surface.canvas.asComposeCanvas())
+        return checkNotNull(surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)).bytes
     }
 
     override fun close() {

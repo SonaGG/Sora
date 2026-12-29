@@ -6,7 +6,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import kotlin.math.sin
 import kotlin.time.TimeSource
 
-class Measurement(private val frames: Int, private val warmup: Int) {
+class Measurement(private val frames: Int, private val warmup: Int, private val save: (ByteArray) -> Unit) {
     fun run(create: (@Composable () -> Unit) -> FrameHost) {
         val feed = Feed(POSTS)
         val list = LazyListState()
@@ -23,8 +23,11 @@ class Measurement(private val frames: Int, private val warmup: Int) {
             drawn += host.render(frame * FRAME_NANOSECONDS)
             if (frame > warmup) times[frame - warmup - 1] = mark.elapsedNow().inWholeNanoseconds
         }
+        val image = host.capture()
         host.close()
+        save(image)
         report(first, times, drawn, list.firstVisibleItemIndex)
+        println("image ${image.contentHashCode()}")
     }
 
     private fun report(first: Long, times: LongArray, drawn: Long, position: Int) {

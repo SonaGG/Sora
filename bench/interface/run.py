@@ -36,9 +36,9 @@ def main():
     for _ in range(options.rounds):
         for tool in options.tools:
             runs[tool].append(measure(tool, options.frames, options.warmup))
-    positions = {run["position"] for results in runs.values() for run in results}
-    if len(positions) != 1:
-        raise SystemExit(f"The tools scrolled to different positions: {positions}")
+    images = {run["image"] for results in runs.values() for run in results}
+    if len(images) != 1:
+        raise SystemExit(f"The tools drew different images: {images}")
     print("| Tool | " + " | ".join(f"{name} µs" for name in METRICS) + " |")
     print("|---" * (len(METRICS) + 1) + "|")
     for tool, results in runs.items():

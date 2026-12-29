@@ -30,8 +30,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.PictureRecorder
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 
 class RootHost(private val width: Int, private val height: Int, content: @Composable () -> Unit) : FrameHost {
     private val dispatcher = FrameDispatcher()
@@ -59,6 +61,12 @@ class RootHost(private val width: Int, private val height: Int, content: @Compos
         host.drawRoot(canvas.asComposeCanvas())
         val picture = recorder.finishRecordingAsPicture()
         return picture.approximateOpCount.also { picture.close() }
+    }
+
+    override fun capture(): ByteArray {
+        val surface = Surface.makeRasterN32Premul(width, height)
+        host.drawRoot(surface.canvas.asComposeCanvas())
+        return checkNotNull(surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)).bytes
     }
 
     override fun close() {
