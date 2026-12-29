@@ -45,6 +45,8 @@ internal class ConstructionLowering(
     fun literal(node: Int): Int {
         val type = checkNotNull(ArrayType.ofVararg(program.types.className(context.scope, tree[node, Slot.TYPE]))) { "Unknown array type" }
         val nodes = context.children(node, Slot.ELEMENTS)
+        val hasSpread = nodes.any { tree.kind(it) == NodeKind.SPREAD }
+        if (!hasSpread && type.element.isReference && nodes.size > MOST_HELD) return fillStepwise(type, nodes)
         val values = IntArray(nodes.size) { index ->
             val element = nodes[index]
             val isSpread = tree.kind(element) == NodeKind.SPREAD
@@ -52,17 +54,29 @@ internal class ConstructionLowering(
             if (!flow.isReachable) return Flow.NONE
             value
         }
-        return if (nodes.any { tree.kind(it) == NodeKind.SPREAD }) spread(type, nodes, values) else fill(type, values)
+        return if (hasSpread) spread(type, nodes, values) else fill(type, values)
     }
 
     private fun elements(node: Int): Int = function.lower(node, function.representation(node))
+
+    private fun fillStepwise(type: ArrayType, nodes: List<Int>): Int {
+        val array = flow.call(program.arrays.allocator(type), MirType.REF, builder.const(MirType.I32, nodes.size.toLong()))
+        nodes.forEachIndexed { index, node ->
+            val value = function.lower(node, type.element)
+            if (!flow.isReachable) return Flow.NONE
+            heap.storeElement(array, element(array, type, index), type, value)
+        }
+        return array
+    }
+
+    private fun element(array: Int, type: ArrayType, index: Int): Int =
+        builder.offset(array, type.dataOffset + index * type.element.size, FieldTable.ELEMENTS)
 
     private fun fill(type: ArrayType, values: IntArray): Int {
         if (values.isEmpty()) return builder.objectAddress(program.arrays.empty(type))
         val array = builder.call(program.arrays.allocator(type), MirType.REF, builder.const(MirType.I32, values.size.toLong()))
         values.forEachIndexed { index, value ->
-            val address = builder.offset(array, type.dataOffset + index * type.element.size, FieldTable.ELEMENTS)
-            heap.initialize(address, type.element, value, AliasGroup.elements(type.element.kind))
+            heap.initialize(element(array, type, index), type.element, value, AliasGroup.elements(type.element.kind))
         }
         return array
     }
@@ -89,6 +103,7 @@ internal class ConstructionLowering(
     private fun add(left: Int, right: Int): Int = builder.binary(MirOp.ADD, left, right)
 
     private companion object {
+        const val MOST_HELD = 64
         const val ANY_CONSTRUCTOR = "kotlin/Any.<init>"
         const val ENUM_CONSTRUCTOR = "kotlin/Enum.<init>"
     }
