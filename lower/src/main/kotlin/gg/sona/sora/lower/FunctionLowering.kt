@@ -24,6 +24,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val control = ControlLowering(context, this)
     private val tailCalls = TailCallLowering(context, this, calls, control)
     val thunks = ThunkLowering(context, this, calls)
+    val objectives by lazy { ObjectiveLowering(context, this, calls) }
+    val messages by lazy { ObjectiveCallLowering(context, this) }
     val initializers = InitializerLowering(context, this, calls, members)
     val lateness = LateInitialization(context, this)
     val locals = LocalTable(context, this, members)

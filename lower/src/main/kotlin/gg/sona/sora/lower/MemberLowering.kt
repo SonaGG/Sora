@@ -40,7 +40,10 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         return Flow.NONE
     }
 
-    fun instance(node: Int): Int = instanceOf(context.resolve(node))
+    fun instance(node: Int): Int {
+        val type = context.resolve(node)
+        return if (program.objective.isClassObject(type)) function.objectives.classObject(checkNotNull(type.owner)) else instanceOf(type)
+    }
 
     fun instanceOf(type: Declaration): Int {
         val storage = program.storages.ofObject(type)

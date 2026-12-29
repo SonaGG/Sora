@@ -1,9 +1,11 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.MirOp
+import gg.sona.sora.mir.MirType
 
 internal class ForeignLowering(private val context: LoweringContext, private val function: FunctionLowering) {
     private val program = context.program
@@ -22,6 +24,8 @@ internal class ForeignLowering(private val context: LoweringContext, private val
             "INTEROP_WRITE_BITS" -> BitFieldLowering(context, function).write(node)
             "INTEROP_FUNPTR_INVOKE" -> invokePointer(node)
             "INTEROP_STATIC_C_FUNCTION" -> callback(node)
+            "OBJC_GET_SELECTOR" -> selector(node)
+            "OBJC_GET_OBJC_CLASS" -> function.objectives.classPointer(argumentType(node, 0))
             else -> null
         }
     }
@@ -60,7 +64,7 @@ internal class ForeignLowering(private val context: LoweringContext, private val
             ForeignArgument(type, value, type.managed)
         }
         val result = types.of(context.scope, typeArgument(node, arguments.size))
-        val value = conversions.call(arguments, result) { type, values -> builder.callForeign(pointer, type, *values) }
+        val value = conversions.call(arguments, result) { builder.callForeign(pointer, it.result, *it.values) }
         return function.coerce(value, result.managed, function.representation(node))
     }
 
@@ -71,6 +75,12 @@ internal class ForeignLowering(private val context: LoweringContext, private val
         }
         val target = context.scope.declare(tree, tree[reference, Slot.INVOKE_FUNCTION])
         return builder.functionAddress(program.callbacks.of(target))
+    }
+
+    private fun selector(node: Int): Int {
+        val name = ConstantValue.of(context.source, tree, tree[node, Slot.ARGUMENTS])?.takeIf { it.kind == ConstKind.STRING }
+            ?: throw UnsupportedFeatureException("Selector that is not constant")
+        return builder.call(program.objective.selector(context.source.string(name.bits.toInt())), MirType.PTR)
     }
 
     private fun companion(type: Declaration): Declaration =

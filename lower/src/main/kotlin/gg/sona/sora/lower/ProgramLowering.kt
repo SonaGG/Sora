@@ -37,6 +37,7 @@ class ProgramLowering(
     internal val closures = ClosureTable(this)
     internal val foreignTypes = ForeignTypeTable(this)
     internal val foreignFunctions = ForeignFunctionTable(module)
+    internal val objective = ObjectiveTable(this)
     internal val callbacks = CallbackTable(this)
     internal val arrays = ArrayTable(this)
     internal val boxes = BoxTable(this)
@@ -101,8 +102,8 @@ class ProgramLowering(
         private set
 
     val warnings: List<String> get() = inlining.warnings + tests.warnings
-
     val foreignLibraries: Set<Library> get() = foreignFunctions.libraries
+    val linkerOptions: List<String> get() = objective.linkerOptions
 
     internal fun signature(function: Declaration): Signature {
         val parameters = capturesOf(function).map { it.representation } + types.ofParameters(function)
@@ -137,7 +138,7 @@ class ProgramLowering(
         if (external == COLLECTION_RECORD) runtimeCalls.exportMembers(checkNotNull(declaration.owner))
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
-            external != null && !ExternalLowering.isInline(external) -> external(external, signature)
+            external != null && !ExternalLowering.isInline(external) -> external(external, signature).also { objective.use(external, isDeclared = true) }
             else -> declare(declaration.name, signature, MANAGED or inlining.flags(declaration)).also {
                 inlining.add(it)
                 module.functions[it].identity = declaration.identity
@@ -200,13 +201,9 @@ class ProgramLowering(
         return index
     }
 
-    internal fun identify(function: Int, vararg parts: Any?) {
-        module.functions[function].identity = Identity.of(*parts)
-    }
+    internal fun identify(function: Int, vararg parts: Any?) = module.functions[function].run { identity = Identity.of(*parts) }
 
-    private fun place(function: Int, scope: Scope) {
-        module.functions[function].origin = scope.unit
-    }
+    private fun place(function: Int, scope: Scope) = module.functions[function].run { origin = scope.unit }
 
     private fun lowerSuspending(scope: Scope, function: Int, signature: Signature, lower: FunctionLowering.() -> Unit) {
         val target = module.functions[function]
@@ -241,13 +238,18 @@ class ProgramLowering(
     }
 
     internal fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {
+        require(name)
+        declare(name, signature, RuntimeFunctions.flags(name))
+    }
+
+    internal fun require(name: String) {
+        objective.use(name, isDeclared = false)
         for (symbol in RuntimeRequirements.of(name)) {
             val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
             if (type != null) classes.array(type).symbol = symbol
             else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
             else if (!runtimeCalls.export(symbol) && symbol != STRING_TYPE) throwers.export(symbol)
         }
-        declare(name, signature, RuntimeFunctions.flags(name))
     }
 
     private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {

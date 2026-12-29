@@ -105,11 +105,15 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         calls.invoke(program.function(main), signature, arguments)
     }
 
-    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {
+    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) = guarded {
+        ForeignConversions(context, function).callback(target, signature, types, passing)
+    }
+
+    fun guarded(body: () -> Unit) {
         flow.start()
         val onFailure = flow.join()
         flow.handler = onFailure
-        ForeignConversions(context, function).callback(target, signature, types, passing)
+        body()
         flow.handler = null
         reportFailure(onFailure)
     }

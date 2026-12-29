@@ -9,6 +9,7 @@ import java.nio.ByteOrder
 internal class ClassTable(private val program: ProgramLowering) {
     private val classes = LinkedHashMap<Any, ClassInfo>()
     private val descriptors = LinkedHashMap<Declaration, Int>()
+    private val symbols = HashMap<Declaration, String>()
     private val references = HashMap<Declaration, Int>()
 
     val string: ClassInfo by lazy {
@@ -35,6 +36,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
         WEAK_REFERENCE -> create(type, program.shapes.of(type).also(program.fields::hide).layout.weak())
+        in FOREIGN -> create(type, program.shapes.of(type).also(program.fields::hide).layout.foreign())
         BlobLowering.CLASS -> create(type, ObjectLayout(type.name, ArrayType.ByteArray.dataOffset, elementSize = 1))
         ForeignTypes.VECTOR -> create(type, ObjectLayout(type.name, ObjectLayout.HEADER_SIZE + ValueKind.VECTOR.size))
         in PRIMITIVES -> create(type, ObjectLayout(type.name, BOX_SIZE))
@@ -46,10 +48,10 @@ internal class ClassTable(private val program: ProgramLowering) {
     fun box(representation: Representation): ClassInfo =
         of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
 
-    fun closure(name: String, function: Declaration, types: List<Declaration>, closure: Closure): ClassInfo {
-        val typeInfo = describe(closure.shape)
+    fun closure(name: String, function: Declaration, types: List<Declaration>, closure: Closure, layout: ObjectLayout = closure.shape.layout): ClassInfo {
+        val typeInfo = describe(closure.shape, layout)
         val typeName = TypeName.ofReference(function, program.resolver)
-        return ClassInfo(name, types, null, closure.shape.layout, typeInfo, typeName, closure, function).also { add(closure, it) }
+        return ClassInfo(name, types, null, layout, typeInfo, typeName, closure, function).also { add(closure, it) }
     }
 
     fun frame(name: String, base: Declaration, closure: Closure): ClassInfo {
@@ -58,7 +60,12 @@ internal class ClassTable(private val program: ProgramLowering) {
         return ClassInfo(name, listOf(base), base, closure.shape.layout, typeInfo, typeName, closure).also { add(closure, it) }
     }
 
-    fun describe(shape: ClassShape): Int = program.module.add(shape.layout.typeInfo()).also { program.fields.register(it, shape) }
+    fun export(type: Declaration, symbol: String) {
+        symbols[type] = symbol
+        descriptor(type)
+    }
+
+    fun describe(shape: ClassShape, layout: ObjectLayout = shape.layout): Int = program.module.add(layout.typeInfo()).also { program.fields.register(it, shape) }
 
     fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {
         needsNames = true
@@ -117,6 +124,7 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     fun complete() {
         val instances = if (needsInstances) InstanceTable(program.resolver, classes.values) else null
+        for ((type, symbol) in symbols) classes[type]?.symbol = symbol
         for (type in classes.values) describe(type, instances?.of(type))
         for ((type, index) in descriptors) if (type !in classes) describe(type, index, instances?.of(type))
     }
@@ -140,7 +148,7 @@ internal class ClassTable(private val program: ProgramLowering) {
     private fun describe(type: Declaration, index: Int, instances: List<IntRange>?) {
         val name = TypeName.of(type, program.resolver)
         val layout = ObjectLayout(type.name, ObjectLayout.HEADER_SIZE)
-        program.module.replace(index, layout.typeInfo(nameObject = nameObject(name), packageLength = name.flags, instances = instances))
+        program.module.replace(index, layout.typeInfo(symbol = symbols[type], nameObject = nameObject(name), packageLength = name.flags, instances = instances))
     }
 
     private fun nameObject(name: TypeName): Int? = if (needsNames) program.string(name.text) else null
@@ -152,13 +160,20 @@ internal class ClassTable(private val program: ProgramLowering) {
         MirGlobal(name, bytes, ObjectLayout.ALIGNMENT, isConstant = true, isExported = false, relocations, isObject = true)
 
     private fun plain(type: Declaration): ClassInfo {
-        if (program.resolver.ancestors(type).any { it.name == OBJECTIVE }) throw UnsupportedFeatureException("Objective-C class ${type.name}")
         val shape = program.shapes.of(type)
+        if (program.objective.isObjective(type)) return objective(type, shape)
         if (type.name == PINNED || program.types.isUnboxed(type)) program.fields.hide(shape)
         return create(type, shape.layout).also {
             program.fields.register(it.typeInfo, shape)
             if (type.isContainer) program.fields.distinguish(it.typeInfo)
         }
+    }
+
+    private fun objective(type: Declaration, shape: ClassShape): ClassInfo {
+        val isMeta = program.resolver.ancestors(type).any { program.objective.isExternal(it) && program.objective.isMeta(it) }
+        if (isMeta || !program.objective.isSubclass(type)) throw UnsupportedFeatureException("Objective-C class ${type.name}")
+        program.fields.hide(shape)
+        return create(type, shape.layout.foreign(isSubclass = true)).also { program.fields.register(it.typeInfo, shape) }
     }
 
     private fun create(declaration: Declaration, layout: ObjectLayout): ClassInfo {
@@ -176,13 +191,14 @@ internal class ClassTable(private val program: ProgramLowering) {
     private companion object {
         const val STRING = "kotlin/String"
         const val WEAK_REFERENCE = "kotlin.native.ref/RegularWeakReferenceImpl"
-        const val OBJECTIVE = "kotlinx.cinterop/ObjCObject"
         const val PINNED = "kotlinx.cinterop/Pinned"
         const val STRING_SYMBOL = "sora_string_type"
         const val BOX_SIZE = 16
         const val EMPTY_ARRAY_SIZE = 16
         const val STRING_HEADER_SIZE = 16
         const val LATIN_LIMIT = 0xFF
+        val FOREIGN = listOf("NSArrayAsKList", "NSMutableArrayAsKMutableList", "NSSetAsKSet", "NSDictionaryAsKMap", "NSEnumeratorAsKIterator")
+            .map { "kotlin.native.internal/$it" }.toSet() + setOf("kotlinx.cinterop/ForeignObjCObject", "kotlinx.cinterop/ObjCWeakReferenceImpl")
         val PRIMITIVES = ValueKind.entries.mapNotNull { it.className }.mapTo(HashSet()) { "kotlin/$it" }
     }
 }

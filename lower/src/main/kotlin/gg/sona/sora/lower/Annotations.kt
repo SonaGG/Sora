@@ -36,6 +36,20 @@ internal object Annotations {
         return null
     }
 
+    fun texts(declaration: Declaration, annotation: String): List<String>? {
+        val tree = declaration.tree
+        tree.forEachChild(declaration.node, Slot.ANNOTATIONS) { node ->
+            if (!isConstructor(declaration.source.name(SymbolReference(tree[node, Slot.SYMBOL])), annotation)) return@forEachChild
+            return buildList {
+                tree.forEachChild(node, Slot.ARGUMENTS) { argument ->
+                    val isText = tree.kind(argument) == NodeKind.CONST && tree[argument, Slot.CONST_KIND] == ConstKind.STRING.ordinal
+                    add(if (isText) declaration.source.string(tree[argument, Slot.CONST_LOW]) else "")
+                }
+            }
+        }
+        return null
+    }
+
     fun isConstructor(name: String, annotation: String): Boolean =
         name.length == annotation.length + CONSTRUCTOR.length && name.startsWith(annotation) && name.endsWith(CONSTRUCTOR)
 

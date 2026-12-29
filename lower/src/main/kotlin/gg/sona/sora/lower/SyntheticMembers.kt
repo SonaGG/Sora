@@ -6,7 +6,7 @@ import gg.sona.sora.mir.FunctionFlag
 internal class SyntheticMembers(private val program: ProgramLowering) {
     fun member(type: ClassInfo, selector: Selector): Int? {
         val closure = type.closure
-        return if (closure == null) ofAnnotation(type, selector) else ofReference(type, closure, selector)
+        return if (closure == null) ofAnnotation(type, selector) ?: ofForeign(type, selector) else ofReference(type, closure, selector)
     }
 
     private fun ofAnnotation(type: ClassInfo, selector: Selector): Int? {
@@ -14,6 +14,15 @@ internal class SyntheticMembers(private val program: ProgramLowering) {
         val known = program.known
         val member = overridden(selector, listOf(known.equals, known.hashCode, known.toString)) ?: return null
         return lowered(annotation.name, annotation.scope, selector, member) { annotations.lower(annotation, member) }
+    }
+
+    private fun ofForeign(type: ClassInfo, selector: Selector): Int? {
+        if (!type.layout.isForeign) return null
+        val known = program.known
+        val member = overridden(selector, listOf(known.equals, known.hashCode, known.toString)) ?: return null
+        val declaration = type.supertypes.single()
+        if (program.resolver.implementation(declaration, member)?.owner?.name?.let { it != ANY } == true) return null
+        return lowered(declaration.name, declaration.scope, selector, member) { objectives.member(member) }
     }
 
     private fun ofReference(type: ClassInfo, closure: Closure, selector: Selector): Int? {
@@ -41,6 +50,7 @@ internal class SyntheticMembers(private val program: ProgramLowering) {
         program.lowered("$owner.${member.simpleName}", selector.signature, scope, FunctionFlag.MANAGED.mask, body = body)
 
     private companion object {
+        const val ANY = "kotlin/Any"
         const val CONSTRUCTOR = "<init>"
     }
 }

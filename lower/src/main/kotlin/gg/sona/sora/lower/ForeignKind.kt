@@ -7,4 +7,9 @@ internal enum class ForeignKind {
     REFERENCE,
     TEXT,
     WIDE_TEXT,
+    OBJECT,
+    BLOCK,
+    ;
+
+    val isManaged: Boolean get() = this == OBJECT || this == BLOCK
 }

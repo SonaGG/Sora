@@ -4,7 +4,7 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
-internal class ForeignMemberLowering(context: LoweringContext, private val function: FunctionLowering) {
+internal class ForeignMemberLowering(context: LoweringContext, function: FunctionLowering) {
     private val program = context.program
     private val builder = context.builder
     private val conversions = ForeignConversions(context, function)
@@ -18,9 +18,9 @@ internal class ForeignMemberLowering(context: LoweringContext, private val funct
         val type = program.foreignTypes.of(accessor.scope, typeNode)
         if (!isSetter) {
             val value = if (member.isBitField) readBits(base, member, type) else read(base, member.offset, type)
-            return import(value, type)
+            return conversions.import(value, type)
         }
-        val value = export(arguments[1], type)
+        val value = conversions.exportField(arguments[1], type)
         if (member.isBitField) writeBits(base, member, value) else builder.store(address(base, member.offset), value, alignment(member.offset, type.representation.size))
         return Flow.NONE
     }
@@ -31,15 +31,6 @@ internal class ForeignMemberLowering(context: LoweringContext, private val funct
 
     private fun read(base: Int, offset: Long, type: ForeignType): Int =
         builder.load(type.stored, address(base, offset), alignment(offset, type.representation.size))
-
-    private fun import(value: Int, type: ForeignType): Int =
-        if (type.kind == ForeignKind.ENUMERATION) function.enumerationOf(checkNotNull(type.declaration), value)
-        else ForeignValues.import(builder, value, type.representation)
-
-    private fun export(value: Int, type: ForeignType): Int {
-        if (type.kind != ForeignKind.ENUMERATION) return ForeignValues.export(builder, value, type.representation)
-        return conversions.enumerationValue(type, value)
-    }
 
     private fun readBits(base: Int, member: ForeignMember, type: ForeignType): Int {
         val unit = unit(member)

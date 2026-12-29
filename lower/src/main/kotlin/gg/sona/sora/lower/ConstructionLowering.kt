@@ -20,6 +20,7 @@ internal class ConstructionLowering(
     fun create(node: Int): Int {
         val constructor = context.resolve(node)
         val type = checkNotNull(constructor.owner)
+        if (program.objective.isExternal(type)) return function.messages.construct(node, constructor)
         val array = ArrayType.of(type.name)
         if (array != null && constructor.parameters.size > 1) return generation.generate(node, array)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
@@ -28,7 +29,7 @@ internal class ConstructionLowering(
             return function.coerce(calls.constructValue(arguments), arguments.signature.result, function.representation(node))
         }
         val info = program.classes.of(type)
-        val instance = heap.allocate(info.typeInfo, info.layout)
+        val instance = if (info.layout.isForeign) function.objectives.instantiate(type) else heap.allocate(info.typeInfo, info.layout)
         calls.construct(arguments, instance)
         return instance
     }
@@ -36,6 +37,7 @@ internal class ConstructionLowering(
     fun delegate(node: Int, self: Int): Int {
         val constructor = context.resolve(node)
         if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) return Flow.NONE
+        if (program.objective.isExternal(checkNotNull(constructor.owner))) return function.messages.delegate(node, constructor, self)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
         if (program.types.isUnboxed(checkNotNull(constructor.owner))) function.enterValue(calls.constructValue(arguments))
         else calls.construct(arguments, self)

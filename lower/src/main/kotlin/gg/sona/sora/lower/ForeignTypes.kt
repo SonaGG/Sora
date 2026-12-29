@@ -17,7 +17,7 @@ internal object ForeignTypes {
     )
 
     fun isForeign(function: Declaration, resolver: Resolver): Boolean =
-        function.kind == NodeKind.FUNCTION && (symbolOf(function) != null || ForeignMember.of(function, resolver) != null)
+        function.kind == NodeKind.FUNCTION && (symbolOf(function) != null || ForeignMember.of(function, resolver) != null || ObjectiveMessage.of(function) != null)
 
     fun symbolOf(function: Declaration): String? =
         Annotations.argument(function, CALL) ?: if (function.function.isExternal) Annotations.argument(function, SYMBOL_NAME) else null

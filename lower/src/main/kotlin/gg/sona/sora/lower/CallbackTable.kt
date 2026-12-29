@@ -16,9 +16,13 @@ internal class CallbackTable(private val program: ProgramLowering) {
 
     private fun create(target: Declaration, name: String): Int {
         val types = program.foreignTypes.of(target)
+        return define(name, types, target.scope) { thunks.callback(target, program.signature(target), types, it) }
+    }
+
+    fun define(name: String, types: ForeignSignature, scope: Scope, body: FunctionLowering.(ForeignPassing) -> Unit): Int {
         val passing = program.abi.convention.passing(types.parameters, types.result)
         val function = MirFunction(name, returned(passing, types.result), passing.parameterTypes(), FLAGS, copies(passing, types))
-        return program.lowered(function, target.scope) { thunks.callback(target, program.signature(target), types, passing) }
+        return program.lowered(function, scope) { body(passing) }
     }
 
     private fun marksTarget(passing: ForeignPassing): Boolean = passing.hasTarget && program.abi.convention.marksTarget

@@ -65,6 +65,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (callee.name == TYPE_OF) {
             return builder.objectAddress(program.reflection.of(context.scope, tree.element(tree[node, Slot.TYPE_ARGUMENTS], 0), context.container))
         }
+        ObjectiveMessage.of(callee)?.let { return function.messages.lower(node, callee, it) }
         foreignSymbol(callee)?.let { return foreignCalls.lower(node, callee, it) }
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
@@ -120,6 +121,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun target(callee: Declaration): Int = if (callee.isVirtual) program.dispatch.selector(callee).index else program.function(callee)
 
     fun foreignBody(callee: Declaration, signature: Signature) {
+        ObjectiveMessage.of(callee)?.let { return function.messages.lowerBody(callee, it, signature) }
         val symbol = ForeignTypes.symbolOf(callee)
         if (symbol != null) return foreignCalls.lowerBody(callee, symbol, signature)
         val member = checkNotNull(ForeignMember.of(callee, program.resolver))

@@ -68,7 +68,7 @@ class Compiler(
         val foreignOptions = linked.flatMap { it.linkerOptions(name) }
         RuntimeSymbolCheck.guard(module) {
             report.measure(BuildPhase.LINK) {
-                linker.link(objects, output, linked.flatMap { it.included(name) }, foreignOptions + linkerOptions, debuggable, program.exports.map { it.name })
+                linker.link(objects, output, linked.flatMap { it.included(name) }, foreignOptions + program.linkerOptions + linkerOptions, debuggable, program.exports.map { it.name })
             }
         }
         val header = if (exporting.isEmpty()) null else ExportHeader.write(output, program.exports)

@@ -11,6 +11,10 @@ internal class ForeignFunctionTable(private val module: MirModule) {
 
     val libraries: Set<Library> get() = used
 
+    fun use(library: Library) {
+        used.add(library)
+    }
+
     fun of(symbol: String, library: Library, parameters: List<MirType>, result: MirType): Int {
         used.add(library)
         return functions.getOrPut(symbol to parameters) {

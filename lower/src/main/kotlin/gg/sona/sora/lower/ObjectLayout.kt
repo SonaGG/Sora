@@ -8,18 +8,24 @@ import java.nio.ByteOrder
 
 class ObjectLayout(
     val name: String,
-    size: Int,
+    private val size: Int,
     val referenceOffsets: List<Int> = emptyList(),
     val elementSize: Int = 0,
     val elementsAreReferences: Boolean = false,
     val isWeak: Boolean = false,
+    private val foreignTraits: Int = 0,
 ) {
     val instanceSize: Int = if (elementSize == 0) maxOf(size, SMALLEST_OBJECT) else size
 
     fun weak(): ObjectLayout = ObjectLayout(name, instanceSize, referenceOffsets, isWeak = true)
 
+    val isForeign: Boolean get() = foreignTraits != 0
+
+    fun foreign(isSubclass: Boolean = false): ObjectLayout =
+        ObjectLayout(name, size + Long.SIZE_BYTES, referenceOffsets, foreignTraits = if (isSubclass) FOREIGN or FOREIGN_SUBCLASS else FOREIGN)
+
     private fun traits(neverSuspends: Boolean): Byte =
-        ((if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0) or (if (neverSuspends) NEVER_SUSPENDS else 0)).toByte()
+        (foreignTraits or (if (elementsAreReferences) 1 else 0) or (if (isWeak) 2 else 0) or (if (neverSuspends) NEVER_SUSPENDS else 0)).toByte()
 
     fun typeInfo(
         id: Int = 0,
@@ -54,6 +60,8 @@ class ObjectLayout(
         const val TRAITS_OFFSET = 9
         const val TABLE_OFFSET = 24
         const val NEVER_SUSPENDS = 4
+        const val FOREIGN = 8
+        private const val FOREIGN_SUBCLASS = 16
         const val SMALLEST_OBJECT = 16
         private const val NAME_OFFSET = 20
         const val NO_METHOD = -1

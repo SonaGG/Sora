@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 import gg.sona.sora.mir.ParameterCopy
@@ -9,9 +10,10 @@ internal class ForeignConversions(context: LoweringContext, private val function
     private val builder = context.builder
     private val flow = context.flow
     private val frame = ForeignFrame(context)
+    private val objects = ObjectConversions(context)
     private val convention = program.abi.convention
 
-    fun call(arguments: List<ForeignArgument>, result: ForeignType, emit: (MirType, IntArray) -> Int): Int {
+    fun call(arguments: List<ForeignArgument>, result: ForeignType, emit: (ForeignInvocation) -> Int): Int {
         frame.open(
             usesStack = result.layout != null || arguments.any { it.type.kind in STACKED },
             usesScope = arguments.any { it.representation.isReference && it.type.kind == ForeignKind.REFERENCE },
@@ -19,17 +21,32 @@ internal class ForeignConversions(context: LoweringContext, private val function
         val passing = convention.passing(arguments.map { it.type }, result)
         val target = result.layout?.let { frame.allocate(it.size) } ?: Flow.NONE
         val values = ArrayList<Int>()
+        var fixedCount = Flow.NONE
         if (passing.hasTarget) values.add(if (convention.marksTarget) builder.byValue(target, sizeOf(result), ParameterCopy.RESULT_TARGET) else target)
         arguments.forEachIndexed { index, argument ->
+            if (argument.isVariadic && fixedCount == Flow.NONE) fixedCount = values.size
             val value = export(argument)
             if (argument.type.layout == null) values.add(extend(argument, value, argument.isVariadic || convention.extendsIntegers))
             else carry(value, argument.type.layout, passing.parameters[index], values)
         }
-        val value = emit(if (passing.hasTarget) MirType.VOID else passing.result.returned, values.toIntArray())
+        val returned = if (passing.hasTarget) MirType.VOID else passing.result.returned
+        if (fixedCount == Flow.NONE) fixedCount = values.size
+        val value = emit(ForeignInvocation(returned, values.toIntArray(), fixedCount, passing.hasTarget))
         if (result.layout != null && !passing.hasTarget) builder.store(target, value, 1)
         val imported = import(if (result.layout == null) value else target, result)
+        objects.close()
         frame.close()
+        if (result.kind.isManaged && !result.acceptsNull) requirePresent(imported)
         return imported
+    }
+
+    private fun requirePresent(value: Int) {
+        val present = flow.join()
+        val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
+        function.fail("NullPointerException")
+        flow.enterFalse(isNull)
+        flow.jump(present)
+        flow.place(present)
     }
 
     private fun carry(pointer: Int, layout: ForeignLayout, carrier: ForeignCarrier, values: MutableList<Int>) {
@@ -44,7 +61,13 @@ internal class ForeignConversions(context: LoweringContext, private val function
 
     private fun word(pointer: Int, index: Int): Int = if (index == 0) pointer else builder.offset(pointer, index * Long.SIZE_BYTES)
 
-    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) {
+    fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) = receive(types, passing) { imported ->
+        val arguments = IntArray(imported.size) { function.coerce(imported[it], types.parameters[it].managed, signature.parameters[it]) }
+        val value = flow.call(program.function(target), signature.result.type, *arguments)
+        if (types.result.managed == Representation.UNIT) Flow.NONE else function.coerce(value, signature.result, types.result.managed)
+    }
+
+    fun receive(types: ForeignSignature, passing: ForeignPassing, invoke: (IntArray) -> Int) {
         frame.open(usesStack = types.result.layout != null || types.parameters.any { it.layout != null }, usesScope = false)
         var next = if (passing.hasTarget) 1 else 0
         val arguments = IntArray(types.parameters.size) { index ->
@@ -52,12 +75,11 @@ internal class ForeignConversions(context: LoweringContext, private val function
             val carrier = passing.parameters[index]
             val value = if (type.layout == null || carrier.mode != ForeignMode.DIRECT) builder.parameter(next) else spill(next, type.layout, carrier)
             next += carrier.types.size
-            function.coerce(import(value, type), type.managed, signature.parameters[index])
+            import(value, type)
         }
-        val value = flow.call(program.function(target), signature.result.type, *arguments)
+        val managed = invoke(arguments)
         if (!flow.isReachable) return
         val result = types.result
-        val managed = if (result.managed == Representation.UNIT) Flow.NONE else function.coerce(value, signature.result, result.managed)
         val exported = when {
             managed == Flow.NONE -> Flow.NONE
             passing.hasTarget -> {
@@ -71,6 +93,7 @@ internal class ForeignConversions(context: LoweringContext, private val function
     }
 
     private fun exportResult(result: ForeignArgument, carrier: ForeignCarrier): Int {
+        if (result.type.kind.isManaged) return objects.exportResult(result.value, result.type)
         val value = export(result)
         return if (result.type.layout == null) extend(result, value, convention.extendsIntegers) else builder.load(carrier.returned, value, 1)
     }
@@ -81,12 +104,19 @@ internal class ForeignConversions(context: LoweringContext, private val function
         return pointer
     }
 
+    fun exportField(value: Int, type: ForeignType): Int = when {
+        type.kind == ForeignKind.ENUMERATION -> enumerationValue(type, value)
+        type.kind.isManaged -> objects.exportResult(value, type)
+        else -> ForeignValues.export(builder, value, type.representation)
+    }
+
     private fun export(argument: ForeignArgument): Int = when (argument.type.kind) {
         ForeignKind.VALUE -> ForeignValues.export(builder, argument.value, argument.representation)
         ForeignKind.ENUMERATION -> enumerationValue(argument.type, argument.value)
         ForeignKind.TEXT -> frame.text(argument.value)
         ForeignKind.WIDE_TEXT -> frame.wideText(argument.value)
         ForeignKind.REFERENCE -> if (argument.representation.isReference) frame.pointer(argument.value) else argument.value
+        ForeignKind.OBJECT, ForeignKind.BLOCK -> objects.export(argument.value, argument.type)
         ForeignKind.STRUCTURE -> frame.allocate(checkNotNull(argument.type.layout).size).also { place(argument.value, it) }
     }
 
@@ -111,8 +141,9 @@ internal class ForeignConversions(context: LoweringContext, private val function
         }
     }
 
-    private fun import(value: Int, type: ForeignType): Int = when (type.kind) {
+    fun import(value: Int, type: ForeignType): Int = when (type.kind) {
         ForeignKind.ENUMERATION -> function.enumerationOf(checkNotNull(type.declaration), value)
+        ForeignKind.OBJECT, ForeignKind.BLOCK -> objects.import(value, type)
         ForeignKind.STRUCTURE -> {
             val layout = checkNotNull(type.layout)
             val size = builder.const(MirType.I64, layout.size)
