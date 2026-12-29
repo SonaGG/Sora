@@ -1,13 +1,18 @@
 #include "Pipeline.h"
 
 #include "Conversions.h"
+#include "FailureOutlining.h"
 #include "FrameTables.h"
+#include "InitializationChecks.h"
+#include "InlineBudget.h"
 #include "InlineCredits.h"
 #include "LengthHoisting.h"
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
+#include "RecursionInlining.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Verifier.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/raw_ostream.h"
@@ -33,13 +38,45 @@ llvm::OptimizationLevel levelOf(unsigned level) {
 }
 
 void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel level) {
+    bool isFast = !level.isOptimizingForSize() && level.getSpeedupLevel() >= 2;
+    passes.addPass(InitializationChecksPass(isFast));
     passes.addPass(LengthHoistingPass());
-    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    if (!isFast) return;
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(RangeSplittingPass());
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
+}
+
+void unrollRecursion(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {
+    if (level.isOptimizingForSize() || level.getSpeedupLevel() < 2) return;
+    passes.addPass(RecursionInliningPass());
+    llvm::FunctionPassManager cleanup;
+    cleanup.addPass(llvm::EarlyCSEPass(true));
+    cleanup.addPass(llvm::InstCombinePass());
+    cleanup.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
+}
+
+void forgetReturnedArguments(llvm::Module& module) {
+    for (auto& function : module) {
+        for (auto& instruction : llvm::instructions(function)) {
+            auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+            if (!call) continue;
+            for (unsigned index = 0; index < call->arg_size(); ++index) call->removeParamAttr(index, llvm::Attribute::Returned);
+        }
+    }
+}
+
+void separateSafepoints(llvm::Module& module) {
+    unsigned next = 0;
+    for (auto& function : module) {
+        for (auto& instruction : llvm::instructions(function)) {
+            auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+            if (call && call->hasFnAttr(llvm::Attribute::NoMerge)) call->addFnAttr(llvm::Attribute::get(module.getContext(), "statepoint-id", std::to_string(++next)));
+        }
+    }
 }
 
 std::string verify(llvm::Module& module) {
@@ -54,7 +91,11 @@ std::string verify(llvm::Module& module) {
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
-    if (level != 0) creditCheapCalls(module);
+    if (level != 0) {
+        outlineFailures(module);
+        creditCheapCalls(module);
+        limitAbsorption(module);
+    }
     llvm::LoopAnalysisManager loops;
     llvm::FunctionAnalysisManager functions;
     llvm::CGSCCAnalysisManager components;
@@ -68,6 +109,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerLoopAnalyses(loops);
     builder.crossRegisterProxies(loops, functions, components, modules);
 
+    builder.registerOptimizerEarlyEPCallback(unrollRecursion);
     builder.registerVectorizerStartEPCallback(addRangeChecks);
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
@@ -76,6 +118,8 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     passes.run(module, modules);
     if (auto message = verifySafepoints(module); !message.empty()) return message;
 
+    forgetReturnedArguments(module);
+    separateSafepoints(module);
     llvm::ModulePassManager lowering;
     lowering.addPass(llvm::RewriteStatepointsForGC());
     lowering.addPass(ConversionLoweringPass(compressedShift));

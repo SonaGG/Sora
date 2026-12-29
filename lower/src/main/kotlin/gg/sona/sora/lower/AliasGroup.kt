@@ -8,6 +8,7 @@ internal object AliasGroup {
     const val THREAD = 3
     const val LENGTH = 4
     const val BOX = 5
+    const val INITIALIZATION = 6
     private const val FIRST_ELEMENT = 8
     private const val FIRST_FIELD = 32
 

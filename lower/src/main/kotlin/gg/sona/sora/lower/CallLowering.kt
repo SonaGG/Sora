@@ -23,6 +23,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val foreignMembers = ForeignMemberLowering(context, function)
     private val folding = ConstantFolding(context, function)
     private val atomics = AtomicLowering(context, function, externals)
+    private val ranges = RangeLowering(context, function)
 
     fun lower(node: Int, expected: Representation): Int {
         val own = function.representation(node)
@@ -50,6 +51,9 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (name.startsWith(BUILTIN_PACKAGE)) return builtins.lower(name.removePrefix(BUILTIN_PACKAGE), node)
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node)
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
+        ranges.contains(name, node)?.let { return it }
+        function.lateness.isInitialized(name, node)?.let { return it }
+        if (name == ASSERT && !program.checksAssertions) return Flow.NONE
         return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, if (program.checksAssertions) 1 else 0) else null
     }
 
@@ -57,7 +61,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (callee.name == TYPE_OF) {
             return builder.objectAddress(program.reflection.of(context.scope, tree.element(tree[node, Slot.TYPE_ARGUMENTS], 0), context.container))
         }
-        Annotations.argument(callee, ForeignTypes.CALL)?.let { return foreignCalls.lower(node, callee, it) }
+        foreignSymbol(callee)?.let { return foreignCalls.lower(node, callee, it) }
         val intrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION)
         AtomicOperation.onField(intrinsic)?.let { return atomics.lowerField(it, node) }
         AtomicOperation.onElement(intrinsic)?.let { return atomics.lowerElement(it, node) }
@@ -66,6 +70,8 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
         return ENUM_OPERATIONS[intrinsic]?.let { enumOperation(it, node) }
     }
+
+    private fun foreignSymbol(callee: Declaration): String? = if (callee.kind == NodeKind.FUNCTION) ForeignTypes.symbolOf(callee) else null
 
     private fun enumOperation(kind: SyntheticBodyKind, node: Int): Int {
         val argument = tree.element(tree[node, Slot.TYPE_ARGUMENTS], 0)
@@ -109,7 +115,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun target(callee: Declaration): Int = if (callee.isVirtual) program.dispatch.selector(callee).index else program.function(callee)
 
     fun foreignBody(callee: Declaration, signature: Signature) {
-        val symbol = Annotations.argument(callee, ForeignTypes.CALL)
+        val symbol = ForeignTypes.symbolOf(callee)
         if (symbol != null) return foreignCalls.lowerBody(callee, symbol, signature)
         val member = checkNotNull(ForeignMember.of(callee, program.resolver))
         val arguments = IntArray(signature.parameters.size, builder::parameter)
@@ -200,6 +206,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     }
 
     private companion object {
+        const val ASSERT = "kotlin/assert"
         val ENUM_OPERATIONS = mapOf(
             "ENUM_VALUES" to SyntheticBodyKind.ENUM_VALUES,
             "ENUM_ENTRIES" to SyntheticBodyKind.ENUM_ENTRIES,

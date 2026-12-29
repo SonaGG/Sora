@@ -3,6 +3,7 @@
 #include "ChunkSpace.h"
 #include "Cleaners.h"
 #include "CollectionLog.h"
+#include "DirtySlices.h"
 #include "Marker.h"
 #include "Nursery.h"
 #include "PinTable.h"
@@ -21,6 +22,7 @@ public:
     void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
     void remember(Object* object);
+    void remember(Object* array, const CompressedReference* begin, size_t count);
     void keep(Object* object) { marker_.add(object); }
     Object* pin(Object* object);
     void unpin(Object* object);
@@ -57,6 +59,7 @@ public:
 private:
     static constexpr int kAttempts = 3;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
+    static constexpr size_t kYoungLargeLimit = size_t{32} << 20;
     static constexpr size_t kSharedListSize = 4096;
     static constexpr size_t kPinnedNurseryLimit = Nursery::kShare / 8;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
@@ -64,6 +67,7 @@ private:
     static constexpr size_t kConcurrentMinimum = size_t{96} << 20;
 
     uint8_t* allocateYoung(size_t size);
+    Object* allocateLarge(size_t size);
     Object* allocateOld(size_t size);
     void releasePins();
     void collect();
@@ -87,6 +91,7 @@ private:
     StackMapTable stackMaps_;
     ChunkSpace old_;
     RememberedSet remembered_;
+    DirtySlices dirty_;
     ObjectList retained_;
     Tracing tracing_;
     Marker marker_;

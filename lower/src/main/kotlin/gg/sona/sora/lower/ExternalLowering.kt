@@ -19,7 +19,7 @@ internal class ExternalLowering(
         if (operation == ArrayOperation.getArrayLength) return heap.arrayLength(array)
         val address = if (name.endsWith(UNCHECKED)) address(type, array, arguments[1]) else elementAddress(type, array, arguments[1])
         if (operation == ArrayOperation.get) return heap.load(address, type.element, AliasGroup.elements(type.element.kind))
-        heap.store(array, address, type.element, arguments[2], AliasGroup.elements(type.element.kind))
+        heap.storeElement(array, address, type, arguments[2])
         return Flow.NONE
     }
 

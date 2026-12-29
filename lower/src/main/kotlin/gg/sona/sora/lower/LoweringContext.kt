@@ -40,12 +40,15 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
         return program.resolver.resolve(scope, symbol)
     }
 
-    fun statements(owner: Declaration): Int =
-        declarations.add(source.file.statementBody(owner[Slot.BODY], owner[Slot.START_OFFSET], IrDecoder(tree)))
+    fun statements(owner: Declaration): Int {
+        val body = source.file.statementBody(owner[Slot.BODY], owner[Slot.START_OFFSET], IrDecoder(tree))
+        program.sharedVariables.find(owner, tree, body)
+        return declarations.add(body)
+    }
 
     fun initializer(owner: Declaration, node: Int = owner.node): Int {
         val body = source.file.expressionBody(owner.tree[node, Slot.INITIALIZER], owner.tree[node, Slot.START_OFFSET], IrDecoder(tree))
-        if (owner.tree.kind(node) == NodeKind.VALUE_PARAMETER) program.sharedVariables.find(source, tree, body)
+        if (!source.library.sharesVariables || owner.tree.kind(node) == NodeKind.VALUE_PARAMETER) program.sharedVariables.find(source, tree, body)
         return declarations.add(body)
     }
 

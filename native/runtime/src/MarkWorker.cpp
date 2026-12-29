@@ -39,8 +39,7 @@ void MarkWorker::visit(uint64_t entry) {
     auto* info = object->typeInfo();
     if (!slice) {
         ++visited_;
-        size_t size = object->size(info);
-        space_->marks().markLines(object, size < Chunk::kUnit ? size : kObjectAlignment);
+        if (!space_->isLarge(object)) space_->marks().markLines(object, object->size(info));
         for (uint32_t index = 0; index < info->referenceCount; ++index) visitReference(*object->field(info->referenceOffsets()[index]));
         if (info->isWeak()) heap.addMarkedWeak(object);
     }

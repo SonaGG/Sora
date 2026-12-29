@@ -16,8 +16,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     private val lineTables = HashMap<Int, LineTable>()
     private val bounds = HashMap<Int, Int>()
     private val types = arrayOfNulls<DecodedType>(file.typeCount)
-    internal val resolved = arrayOfNulls<Declaration>(file.signatureCount)
-    internal val declared = arrayOfNulls<Declaration>(file.signatureCount)
+    internal val resolved = SymbolCache(file.signatureCount)
+    internal val declared = SymbolCache(file.signatureCount)
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
 
     internal val scope = Scope(this)
@@ -46,7 +46,8 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     fun declaration(position: Int): Declaration = topLevel[position] ?: decode(position)
 
     fun name(symbol: SymbolReference): String =
-        names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
+        if (symbol.signature >= names.size) file.wrapperName(symbol.signature)
+        else names[symbol.signature] ?: SignatureName(file).of(symbol.signature).also { names[symbol.signature] = it }
 
     internal fun identity(symbol: SymbolReference): Long {
         hasher.hash(file, symbol.signature)

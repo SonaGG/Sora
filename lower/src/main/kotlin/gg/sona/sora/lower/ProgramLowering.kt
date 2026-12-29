@@ -140,11 +140,11 @@ class ProgramLowering(
                 .also { identify(it, target.identity, target.source.unit, isMissing.toList()) }
         }
 
-    internal fun initializer(name: String, scope: Scope, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
+    internal fun initializer(name: String, scope: Scope, isRevocable: Boolean = false, body: FunctionLowering.(Int) -> Unit): LazyInitializer {
         val flag = statics.flag(name)
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
         val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
-        return LazyInitializer(flag, index)
+        return LazyInitializer(flag, index, isRevocable)
     }
 
     internal fun lowered(

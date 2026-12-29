@@ -87,6 +87,8 @@ internal object CallSchemas {
         }
         catalog.add(Message.FUNCTION_EXPRESSION) {
             require(child(1, Slot.INVOKE_FUNCTION, Message.FUNCTION), int(2, Slot.ORIGIN))
+            for (slot in listOf(Slot.SYMBOL, Slot.ARGUMENTS, Slot.ARGUMENTS + 1, Slot.REFLECTION_TARGET)) default(slot, IrTree.NONE)
+            default(Slot.REFERENCE_FLAGS, 0)
         }
     }
 

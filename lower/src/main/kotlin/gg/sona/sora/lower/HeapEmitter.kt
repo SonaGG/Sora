@@ -14,8 +14,11 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
 
     fun startBlock(): Int = builder.startBlock().also { block = it }
 
-    fun isInitialized(flag: Int): Int =
-        builder.compare(IntPredicate.EQ, builder.load(MirType.I32, builder.globalAddress(flag), 4, MemoryFlag.ACQUIRE.mask), builder.const(MirType.I32, 1))
+    internal fun isInitialized(initializer: LazyInitializer): Int {
+        val group = if (initializer.isRevocable) 0 else AliasGroup.mask(AliasGroup.INITIALIZATION)
+        val state = builder.load(MirType.I32, builder.globalAddress(initializer.flag), 4, MemoryFlag.ACQUIRE.mask or group)
+        return builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, 1))
+    }
 
     internal inline fun <T> outOfLine(action: () -> T): T {
         val outer = isCold
@@ -105,14 +108,21 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         initialize(address, representation, value, aliasGroup, isVolatile)
     }
 
-    fun remember(holder: Int) {
+    internal fun storeElement(array: Int, address: Int, type: ArrayType, value: Int) {
+        if (type.element.isReference) remember(array) { builder.call(runtime.rememberElement, MirType.VOID, array, address) }
+        initialize(address, type.element, value, AliasGroup.elements(type.element.kind))
+    }
+
+    fun remember(holder: Int) = remember(holder) { builder.call(runtime.remember, MirType.VOID, holder) }
+
+    private inline fun remember(holder: Int, log: () -> Unit) {
         val flags = AliasGroup.mask(AliasGroup.STATE) or MemoryFlag.RELAXED.mask
         val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE, flags)
         val unlogged = builder.binary(MirOp.AND, state, builder.const(MirType.I32, UNLOGGED))
         val logging = builder.nextBlock
         builder.branch(builder.compare(IntPredicate.EQ, unlogged, builder.const(MirType.I32, 0)), logging + 1, logging)
         startBlock()
-        builder.call(runtime.remember, MirType.VOID, holder)
+        log()
         builder.branch(logging + 1)
         startBlock()
     }

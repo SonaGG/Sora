@@ -55,7 +55,8 @@ std::string ForeignLinker::link(llvm::ArrayRef<SoraBitcode> libraries) {
     for (const auto& library : libraries) {
         if (auto error = linkLibrary(library); !error.empty()) return error;
     }
-    for (const auto& binding : bindings_) {
+    for (auto& binding : bindings_) {
+        if (!binding.target) binding.target = declare(*binding.placeholder);
         if (auto error = redirect(binding); !error.empty()) return error;
     }
     if (module_.getTargetTriple().isOSBinFormatELF()) importDirectly();
@@ -114,9 +115,16 @@ void ForeignLinker::internalize() {
     }
 }
 
+llvm::Function* ForeignLinker::declare(const llvm::Function& placeholder) {
+    auto symbol = symbolOf(placeholder);
+    if (auto* existing = module_.getFunction(symbol)) return existing;
+    auto* function = llvm::Function::Create(placeholder.getFunctionType(), llvm::GlobalValue::ExternalLinkage, symbol, module_);
+    function->setDoesNotThrow();
+    return function;
+}
+
 std::string ForeignLinker::redirect(const Binding& binding) {
     auto& placeholder = *binding.placeholder;
-    if (!binding.target) return ("no C function for " + symbolOf(placeholder)).str();
     for (auto* user : llvm::make_early_inc_range(placeholder.users())) {
         if (auto error = rewrite(*llvm::cast<llvm::CallBase>(user), *binding.target); !error.empty()) return error;
     }

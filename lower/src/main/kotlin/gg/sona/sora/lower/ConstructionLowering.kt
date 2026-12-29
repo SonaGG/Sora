@@ -15,13 +15,15 @@ internal class ConstructionLowering(
     private val builder = context.builder
     private val heap = context.heap
     private val flow = context.flow
+    private val generation = ArrayGeneration(context, function)
 
     fun create(node: Int): Int {
         val constructor = context.resolve(node)
         val type = checkNotNull(constructor.owner)
-        val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
         val array = ArrayType.of(type.name)
-        if (array != null) return createArray(array, arguments)
+        if (array != null && constructor.parameters.size > 1) return generation.generate(node, array)
+        val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
+        if (array != null) return flow.call(program.arrays.allocator(array), MirType.REF, arguments.values.single())
         if (program.types.isUnboxed(type)) {
             return function.coerce(calls.constructValue(arguments), arguments.signature.result, function.representation(node))
         }
@@ -55,11 +57,6 @@ internal class ConstructionLowering(
 
     private fun elements(node: Int): Int = function.lower(node, function.representation(node))
 
-    private fun createArray(type: ArrayType, arguments: CallArguments): Int {
-        if (arguments.values.size != 1) throw UnsupportedFeatureException("Array constructor with an initializer")
-        return flow.call(program.arrays.allocator(type), MirType.REF, arguments.values.single())
-    }
-
     private fun fill(type: ArrayType, values: IntArray): Int {
         if (values.isEmpty()) return builder.objectAddress(program.arrays.empty(type))
         val array = builder.call(program.arrays.allocator(type), MirType.REF, builder.const(MirType.I32, values.size.toLong()))
@@ -82,7 +79,7 @@ internal class ConstructionLowering(
                 position = add(position, heap.arrayLength(value))
             } else {
                 val address = builder.index(builder.offset(array, type.dataOffset), position, type.element.size)
-                heap.store(array, address, type.element, value, AliasGroup.elements(type.element.kind))
+                heap.storeElement(array, address, type, value)
                 position = add(position, builder.const(MirType.I32, 1))
             }
         }

@@ -1,0 +1,13 @@
+0
+0
+first 1
+palette
+768
+first 2
+780
+180
+0 FileFailedToInitializeException
+1 FileFailedToInitializeException
+2 FileFailedToInitializeException
+3
+6 306

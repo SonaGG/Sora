@@ -17,6 +17,8 @@ void sora_set_stress(bool enabled) { sora::heap.setStress(enabled); }
 
 void sora_remember(sora::Object* object) { sora::heap.remember(object); }
 
+void sora_remember_element(sora::Object* array, const sora::CompressedReference* element) { sora::heap.remember(array, element, 1); }
+
 int64_t sora_young_collections() { return sora::heap.youngCollections(); }
 
 int64_t sora_full_collections() { return sora::heap.fullCollections(); }

@@ -134,7 +134,7 @@ internal class FileVerifier(
     }
 
     private fun type(type: Int) {
-        if (type == IrTree.NONE || types[type]) return
+        if (type <= IrTree.NONE || types[type]) return
         types.set(type)
         val decoder = IrDecoder()
         val tree = decoder.tree

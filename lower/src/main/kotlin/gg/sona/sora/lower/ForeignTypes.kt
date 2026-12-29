@@ -5,8 +5,9 @@ import gg.sona.sora.klib.NodeKind
 internal object ForeignTypes {
     const val POINTED = "kotlinx.cinterop/NativePointed"
     const val POINTER = "kotlinx.cinterop/CPointer"
-    const val CALL = "kotlinx.cinterop.internal/CCall"
+    private const val CALL = "kotlinx.cinterop.internal/CCall"
     const val PACKAGE = "kotlinx.cinterop/"
+    private const val SYMBOL_NAME = "kotlin.native/SymbolName"
     private const val STRUCT_LAYOUT = "kotlinx.cinterop.internal/CStruct.VarType"
     private const val ENUM_LAYOUT = "kotlinx.cinterop.internal/CEnumVarTypeSize"
     private val SIZES = mapOf(
@@ -15,7 +16,10 @@ internal object ForeignTypes {
     )
 
     fun isForeign(function: Declaration, resolver: Resolver): Boolean =
-        function.kind == NodeKind.FUNCTION && (Annotations.has(function, CALL) || ForeignMember.of(function, resolver) != null)
+        function.kind == NodeKind.FUNCTION && (symbolOf(function) != null || ForeignMember.of(function, resolver) != null)
+
+    fun symbolOf(function: Declaration): String? =
+        Annotations.argument(function, CALL) ?: if (function.function.isExternal) Annotations.argument(function, SYMBOL_NAME) else null
 
     fun layout(type: Declaration): ForeignLayout? {
         SIZES[type.name.removePrefix(PACKAGE)]?.let { return ForeignLayout(it, it) }

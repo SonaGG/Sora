@@ -7,8 +7,12 @@ namespace sora {
 
 namespace {
 
-void beforeStore(Array* array) {
-    if (array->state & Object::kUnlogged) heap.remember(array);
+void beforeStore(Array* array, uint32_t index, uint32_t count) {
+    if (array->state & Object::kUnlogged) heap.remember(array, array->elements<CompressedReference>() + index, count);
+}
+
+[[gnu::always_inline]] inline bool isInside(const Array* array, int32_t index, int32_t count) {
+    return (index | count) >= 0 && static_cast<uint32_t>(index) + static_cast<uint32_t>(count) <= array->count;
 }
 
 template <typename T>
@@ -48,7 +52,7 @@ uint8_t* checkedAddress(Array* array, int32_t index) {
 }
 
 void Array::store(uint32_t index, Object* value) {
-    beforeStore(this);
+    beforeStore(this, index, 1);
     elements<CompressedReference>()[index] = compress(value);
 }
 
@@ -58,9 +62,7 @@ extern "C" {
 
 void Kotlin_ByteArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count) {
     auto size = static_cast<uint32_t>(count);
-    if ((from | to | count) < 0 || static_cast<uint32_t>(from) + size > source->count || static_cast<uint32_t>(to) + size > target->count) {
-        sora_throw_array_index_out_of_bounds_exception();
-    }
+    if (!sora::isInside(source, from, count) || !sora::isInside(target, to, count)) sora_throw_array_index_out_of_bounds_exception();
     size_t elementSize = source->typeInfo()->elementSize;
     __builtin_memmove(target->bytes() + static_cast<uint32_t>(to) * elementSize, source->bytes() + static_cast<uint32_t>(from) * elementSize,
                       size * elementSize);
@@ -75,12 +77,14 @@ void Kotlin_ByteArray_copyImpl(sora::Array* source, int32_t from, sora::Array* t
 [[gnu::alias("Kotlin_ByteArray_copyImpl")]] void Kotlin_DoubleArray_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count);
 
 void Kotlin_Array_copyImpl(sora::Array* source, int32_t from, sora::Array* target, int32_t to, int32_t count) {
-    sora::beforeStore(target);
+    if (sora::isInside(target, to, count)) sora::beforeStore(target, static_cast<uint32_t>(to), static_cast<uint32_t>(count));
     Kotlin_ByteArray_copyImpl(source, from, target, to, count);
 }
 
 void Kotlin_Array_fillImpl(sora::Array* array, int32_t from, int32_t to, sora::Object* value) {
-    sora::beforeStore(array);
+    if (from <= to && sora::isInside(array, from, to - from)) {
+        sora::beforeStore(array, static_cast<uint32_t>(from), static_cast<uint32_t>(to - from));
+    }
     sora::fillWith<uint32_t>(array, from, to, sora::compress(value));
 }
 

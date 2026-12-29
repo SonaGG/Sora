@@ -9,7 +9,7 @@ template <typename T>
 class ReservedList {
 public:
     void initialize() {
-        entries_ = static_cast<T*>(reserveLow(kReservedBytes, kAddressLimit));
+        entries_ = static_cast<T*>(reserve(kReservedBytes));
         if (!entries_) fail("cannot reserve a collector list");
     }
 

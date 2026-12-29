@@ -24,8 +24,11 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         if (!isStatic && program.types.isUnboxed(checkNotNull(field.owner))) return underlying(field, node)
         val holder = holder(field, node)
         if (!flow.isReachable) return Flow.NONE
-        return convert(load(holder, slot(field), isVolatile(field)), field, node)
+        return convert(function.lateness.check(field, load(holder, slot(field), isVolatile(field))), field, node)
     }
+
+    fun read(field: Declaration, receiver: Int): Int =
+        load(if (field.field.isStatic) holder(program.storages.holding(field)) else receiver, slot(field), isVolatile(field))
 
     fun set(node: Int): Int {
         val field = field(node)
@@ -45,8 +48,10 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         return holder(storage)
     }
 
-    fun holder(storage: StaticStorage): Int =
-        if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
+    fun holder(storage: StaticStorage): Int {
+        if (storage.isDeferred) storage.initializer?.let(::ensure)
+        return if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
+    }
 
     private fun ensureOwner(owner: Declaration) {
         val storage = if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer
@@ -55,7 +60,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun ensure(initializer: LazyInitializer) {
         val done = flow.join()
-        val isPending = flow.split(heap.isInitialized(initializer.flag))
+        val isPending = flow.split(heap.isInitialized(initializer))
         flow.jump(done)
         flow.enterFalse(isPending)
         flow.call(initializer.function, MirType.VOID)

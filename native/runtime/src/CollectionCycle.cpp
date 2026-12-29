@@ -8,7 +8,7 @@ namespace sora {
 
 bool Heap::shouldCompact() const {
     if (fullRequested_ || (stress_ && youngCollections_ % 8 == 7)) return true;
-    size_t used = old_.usedBytes();
+    size_t used = old_.usedBytes() - old_.youngLargeBytes();
     return used > limit() && (marker_.isActive() || used < kConcurrentMinimum);
 }
 
@@ -17,7 +17,7 @@ void Heap::collectStopped() {
     if (full_) prepareFull();
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
     tracing_.begin();
-    if (full_) pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
+    pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
     visitRoots();
     tracing_.run();
     examine();
@@ -63,6 +63,7 @@ void Heap::resetThreshold() {
 void Heap::collectNursery() {
     releasePins();
     remembered_.clear();
+    old_.settleLarge();
     size_t allocating = 0;
     world.visitThreads([&](Thread& thread) {
         allocating += thread.bufferEnd != nullptr;

@@ -11,6 +11,7 @@ public:
     void initialize(uint8_t* base, size_t size);
     uint8_t* allocate(size_t size);
     Object* allocateLarge(size_t size);
+    void settleLarge();
     void retain(const void* address);
 
     void beginMarking();
@@ -23,6 +24,7 @@ public:
     Chunk* takeWithHoles();
     MarkMap& marks() { return marks_; }
     bool isCondemned(const void* address) const { return stateOf(address) == kCondemned; }
+    bool isYoungLarge(const void* address) const { return youngLarge_ && stateOf(address) == kYoungLarge; }
     bool isLarge(const void* address) const { return stateOf(address) == kLarge; }
     bool staysInPlace(const void* address) const {
         auto state = stateOf(address);
@@ -35,12 +37,14 @@ public:
     bool isLive(const void* address) const { return !isMarkable(address) || marks_.isMarked(address); }
     size_t reservedBytes() const { return usedUnits_ * Chunk::kUnit; }
     size_t usedBytes() const { return reservedBytes() - freeBytes_; }
+    size_t youngLargeBytes() const { return youngLargeBytes_; }
+    static size_t bytesOfLarge(size_t size) { return unitsOfLarge(size) * Chunk::kUnit; }
 
 private:
     static constexpr size_t kMaxUnits = size_t{1} << 15;
     static constexpr size_t kMinimumHoles = Chunk::kUnit / 8;
 
-    enum State : uint8_t { kFree, kUsed, kFresh, kCondemned, kLarge, kRetained, kPooled };
+    enum State : uint8_t { kFree, kUsed, kFresh, kCondemned, kLarge, kRetained, kPooled, kYoungLarge };
     static constexpr size_t kMinimumPool = 8;
 
     Chunk* acquire(size_t units, State state);
@@ -56,6 +60,12 @@ private:
     void condemn();
     void sweep();
     void sweepLarge();
+    static size_t unitsOfLarge(size_t size) { return (size + Chunk::kHeaderSize + Chunk::kUnit - 1) / Chunk::kUnit; }
+    Chunk* reuseLarge(size_t units);
+    void keepAllLarge();
+    void keepLarge(Chunk* chunk);
+    void releaseSpareLarge();
+    void setState(Chunk* chunk, State state);
     void clearMarks();
     State stateOfNew() const { return isMarking_ ? kFresh : kUsed; }
     void add(Chunk* chunk);
@@ -70,6 +80,9 @@ private:
     Chunk* current_;
     Chunk* condemned_;
     Chunk* large_;
+    Chunk* youngLarge_;
+    Chunk* spareLarge_;
+    size_t youngLargeBytes_;
     Chunk* withHoles_;
     size_t freeBytes_;
     bool isMarking_;

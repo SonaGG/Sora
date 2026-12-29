@@ -10,11 +10,12 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private val classes = HashMap<Declaration, StaticStorage>()
     private val objects = HashMap<Declaration, StaticStorage>()
     private val locals = HashMap<SourceFile, StaticStorage>()
+    private val purity = Purity(program)
     private val enums = HashMap<Declaration, EnumStorage>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
         val name = "statics:${source.unit}"
-        create(name, source.scope, source.staticFields.filterNot(::isThreadLocal), null).also { files[source] = it }
+        create(name, source.scope, source.staticFields.filterNot(::isThreadLocal), null, source.staticFields.any(::isThreadLocal)).also { files[source] = it }
     }
 
     fun of(type: Declaration): StaticStorage = classes[type] ?: run {
@@ -35,15 +36,15 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     private fun isThreadLocal(field: Declaration): Boolean = ThreadStorages.holds(field) || field.parent?.let(ThreadStorages::holds) == true
 
-    private fun create(name: String, scope: Scope, declared: List<Declaration>, owner: Declaration?): StaticStorage {
+    private fun create(name: String, scope: Scope, declared: List<Declaration>, owner: Declaration?, isRevocable: Boolean = false): StaticStorage {
         val fields = declared.filterNot { it.field.isFinal && it.constant?.isImmediate(program.types.ofField(it)) == true }
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) })
         val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.module.add(shape.layout.typeInfo()), shape)
         val pending = shape.own.filter { needsCode(it) }.mapNotNull { it.declaration }.filterNot(::isEager).toSet()
-        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope) { flag ->
+        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope, isRevocable) { flag ->
             initializers.fields(flag, owner, fields.filter { it in pending })
         }
-        return StaticStorage(global, shape, initializer)
+        return StaticStorage(global, shape, initializer, isDeferred = owner == null && pending.all(purity::ofInitializer))
     }
 
     fun eagerInitializer(source: SourceFile): Int {

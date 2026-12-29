@@ -18,6 +18,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun representation(scope: Scope, type: Int): Representation {
         if (type == FunctionInterfaceBuilder.ANY_TYPE) return Representation.REFERENCE
+        if (type == FunctionInterfaceBuilder.UNIT_TYPE) return Representation.UNIT
         scope.representations?.let { known -> return known[type] ?: compute(scope, type).also { known[type] = it } }
         return scope.source.representations[type] ?: compute(scope, type).also { scope.source.representations[type] = it }
     }
@@ -28,10 +29,13 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun ofParameters(function: Declaration): List<Representation> = function.parameters.map { ofParameter(function, it) }
 
-    fun ofField(field: Declaration): Representation = stored(field.scope, field[Slot.TYPE])
+    fun ofField(field: Declaration): Representation {
+        val representation = stored(field.scope, field[Slot.TYPE])
+        return if (representation.isReference || !field.isUncheckedLateinit) representation else Representation.REFERENCE
+    }
 
     fun className(scope: Scope, type: Int): String? {
-        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        if (type < IrTree.NONE) return null
         val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])
@@ -40,7 +44,7 @@ internal class TypeMapper(private val resolver: Resolver) {
     }
 
     fun declaration(scope: Scope, type: Int): Declaration? {
-        if (type == FunctionInterfaceBuilder.ANY_TYPE) return null
+        if (type < IrTree.NONE) return null
         val (tree, node) = scope.source.type(type)
         if (tree.kind(node) != NodeKind.SIMPLE_TYPE) return null
         val symbol = SymbolReference(tree[node, Slot.SYMBOL])

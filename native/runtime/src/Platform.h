@@ -5,6 +5,7 @@
 
 namespace sora {
 
+void* reserve(size_t size);
 void* reserveLow(size_t size, uintptr_t limit);
 bool commit(void* address, size_t size);
 void decommit(void* address, size_t size);
