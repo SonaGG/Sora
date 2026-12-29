@@ -63,12 +63,16 @@ abstract class TestProgramsTask @Inject constructor(
             args("-Xmx2g", "-Dkonan.home=${kotlinNativeHome.get()}", "-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED")
             args("-cp", "${kotlinNativeHome.get()}/konan/lib/kotlin-native-compiler-embeddable.jar")
             args("org.jetbrains.kotlin.cli.utilities.MainKt", "konanc")
-            args(sources.files.map { it.path }.sorted())
+            args("@${sourceList().path}")
             libraries.files.forEach { args("-l", it.path) }
             if (sourceRoot.isPresent) args("-Xklib-relative-path-base=${sourceRoot.get().asFile.path}")
             if (olderFormat.isPresent) args(olderFormatArguments(olderFormat.get()))
             args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve(libraryName.get()).path)
         }
+    }
+
+    private fun sourceList(): File = temporaryDir.resolve("sources.txt").apply {
+        writeText(sources.files.map { it.path }.sorted().joinToString("\n") { "\"${it.replace('\\', '/')}\"" })
     }
 
     private fun olderFormatArguments(version: String): List<String> {
