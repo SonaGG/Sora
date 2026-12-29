@@ -183,15 +183,24 @@ bool replaceObjects(llvm::Function& function, llvm::DominatorTree& dominators) {
     return isChanged;
 }
 
+llvm::PreservedAnalyses cfgPreserved() {
+    llvm::PreservedAnalyses preserved;
+    preserved.preserveSet<llvm::CFGAnalyses>();
+    return preserved;
+}
+
 }
 
 llvm::PreservedAnalyses ScalarReplacementPass::run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
     auto* allocation = function.getParent()->getFunction(kNewName);
     if (!allocation || allocation->use_empty()) return llvm::PreservedAnalyses::all();
-    bool isChanged = joinConversions(function);
-    while (replaceObjects(function, analyses.getResult<llvm::DominatorTreeAnalysis>(function))) {
-        isChanged = true;
-        joinConversions(function);
+    bool isChanged = false;
+    for (bool isActive = true; isActive;) {
+        bool isJoined = joinConversions(function) | joinAllocations(function);
+        bool isReplaced = replaceObjects(function, analyses.getResult<llvm::DominatorTreeAnalysis>(function));
+        if (isJoined || isReplaced) analyses.invalidate(function, cfgPreserved());
+        isActive = isReplaced;
+        isChanged |= isActive || isJoined;
     }
     if (!isChanged) return llvm::PreservedAnalyses::all();
     analyses.invalidate(function, llvm::PreservedAnalyses::none());

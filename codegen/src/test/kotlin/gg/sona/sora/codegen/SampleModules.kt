@@ -81,6 +81,35 @@ internal object SampleModules {
         return module
     }
 
+    fun branchedObjects(): MirModule {
+        val module = MirModule("sample")
+        val create = module.add(MirFunction("sora.new", MirType.REF, listOf(MirType.PTR, MirType.I64), 0))
+        val touch = module.add(MirFunction("touch", MirType.VOID, listOf(MirType.I32), 0))
+        val run = MirFunction("run", MirType.I64, listOf(MirType.PTR, MirType.I64), FunctionFlag.EXPORTED.mask or FunctionFlag.MANAGED.mask)
+        module.add(run)
+        val builder = MirBuilder(run)
+        builder.startBlock()
+        val number = builder.parameter(1)
+        builder.branch(builder.compare(IntPredicate.EQ, number, builder.const(MirType.I64, 0)), 1, 2)
+        builder.startBlock()
+        val first = builder.call(create, MirType.REF, builder.parameter(0), builder.const(MirType.I64, 16))
+        builder.branch(4)
+        builder.startBlock()
+        builder.call(touch, MirType.VOID, builder.const(MirType.I32, 1))
+        val second = builder.call(create, MirType.REF, builder.parameter(0), builder.const(MirType.I64, 16))
+        builder.branch(builder.compare(IntPredicate.SLT, number, builder.const(MirType.I64, 0)), 3, 4)
+        builder.startBlock()
+        builder.call(touch, MirType.VOID, builder.const(MirType.I32, 2))
+        builder.branch(4)
+        builder.startBlock()
+        val instance = builder.phi(MirType.REF, 3)
+        val field = builder.offset(instance, 8)
+        builder.store(field, number, 8)
+        builder.ret(builder.load(MirType.I64, field, 8))
+        listOf(1 to first, 2 to second, 3 to second).forEachIndexed { index, (block, value) -> builder.setIncoming(instance, index, block, value) }
+        return module
+    }
+
     private fun foreign(name: String, result: MirType, parameters: List<MirType>): MirFunction =
         MirFunction("knifunptr_platform_posix_$name#0", result, parameters, FunctionFlag.FOREIGN.mask)
 

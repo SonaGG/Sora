@@ -81,6 +81,16 @@ private fun fails(value: Int): String {
     }
 }
 
+private fun branches(count: Int): Double {
+    var total = 0.0
+    for (index in 0 until count) {
+        val point = if (index % 3 == 0) Point(index.toDouble(), 1.0) else Point(1.0, index.toDouble())
+        val moved = if (index % 2 == 0) point else point + point
+        total += moved.x - moved.y
+    }
+    return total
+}
+
 fun main() {
     println(sum(1_000))
     println(keepsSome(1_000))
@@ -91,4 +101,5 @@ fun main() {
     println(cyclic())
     println("${chooses(true)} ${chooses(false)}")
     println("${fails(1)}, ${fails(3)}")
+    println(branches(100))
 }

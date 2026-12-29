@@ -110,6 +110,9 @@ class NativeCodegenTest {
         assertContains(ir(SampleModules.objects(escapes = true)), "sora_allocate")
     }
 
+    @Test
+    fun replacesObjectsCreatedInBranches() = assertFalse("sora_allocate" in ir(SampleModules.branchedObjects()))
+
     private fun assembly(module: MirModule, target: Target): String =
         codegen.compile(module, CompileOptions(target, OptimizationLevel.RELEASE, OutputKind.ASSEMBLY)).decodeToString()
 
