@@ -27,10 +27,20 @@ bool isCandidate(llvm::Function& function) {
     return function.getInstructionCount() <= kMaximumSize;
 }
 
+void separateFailures(llvm::Function& function) {
+    for (auto& block : function) {
+        if (!llvm::isa<llvm::UnreachableInst>(block.getTerminator())) continue;
+        for (auto& instruction : block) {
+            if (auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction)) call->addFnAttr(llvm::Attribute::NoMerge);
+        }
+    }
+}
+
 bool inlineOnce(llvm::Function& function) {
     auto calls = selfCalls(function);
     if (calls.empty() || calls.size() > kMaximumCalls) return false;
     if (llvm::any_of(calls, [](auto* call) { return call->isMustTailCall() || call->isNoInline(); })) return false;
+    separateFailures(function);
     llvm::ValueToValueMapTy values;
     auto* body = llvm::CloneFunction(&function, values);
     auto isChanged = false;
