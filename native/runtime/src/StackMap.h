@@ -6,6 +6,7 @@
 #include "ByteReader.h"
 #include "ImageAddress.h"
 #include "Platform.h"
+#include "ReservedList.h"
 
 namespace sora {
 
@@ -31,20 +32,30 @@ public:
 class StackMapTable {
 public:
     void load(ByteRange section);
-    const uint8_t* find(uintptr_t returnAddress) const;
-    bool isLoaded() const { return entries_; }
+    const uint8_t* find(uintptr_t returnAddress);
+    bool isLoaded() const { return isLoaded_; }
 
 private:
+    struct Function {
+        uint32_t address;
+        uint32_t records;
+        uint32_t maps;
+    };
+
     struct Entry {
         uint32_t address;
         uint32_t map;
     };
 
-    void insert(uintptr_t address, const uint8_t* map);
-    static size_t hash(uintptr_t address) { return static_cast<size_t>(address * 0x9E3779B97F4A7C15u >> 32); }
+    static constexpr size_t kCachedEntries = 2048;
 
-    Entry* entries_;
-    size_t mask_;
+    void sort();
+    const uint8_t* decode(uint32_t returnAddress);
+    static size_t hash(uint32_t address) { return address * 0x9E3779B1u >> 21; }
+
+    ReservedList<Function> functions_;
+    bool isLoaded_;
+    Entry cache_[kCachedEntries];
 };
 
 }
