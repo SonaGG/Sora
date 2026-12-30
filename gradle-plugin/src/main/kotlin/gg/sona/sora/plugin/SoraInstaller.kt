@@ -9,7 +9,8 @@ import java.io.RandomAccessFile
 internal class SoraInstaller(private val project: Project, private val host: Host, private val release: Release, private val kotlin: String, private val directories: Directories) {
     private val home = directories.sora(release.version, kotlin)
     private val downloads = Downloads(project, host, release)
-    private val isInstalled: Boolean get() = home.resolve(PROPERTIES).isFile
+    private val installed = home.resolve(PROPERTIES)
+    private val isInstalled: Boolean get() = installed.isFile
 
     fun install() {
         if (isInstalled) return
@@ -27,8 +28,8 @@ internal class SoraInstaller(private val project: Project, private val host: Hos
         project.logger.lifecycle("Installing Sora ${release.version} for Kotlin $kotlin")
         val directory = directories.installations.resolve("new-${release.version}")
         try {
-            val archive = unpack(downloads.sora(), directory)
-            run(java.path, "-Dsora.home=${archive.path}", "-cp", archive.resolve("server").path + "/*", LAUNCHER, "install", stock.path)
+            val archive = unpack(downloads.sora(), directory, installed)
+            run(installed, java.path, "-Dsora.home=${archive.path}", "-cp", archive.resolve("server").path + "/*", LAUNCHER, "install", stock.path)
         } finally {
             directory.deleteRecursively()
         }
@@ -43,7 +44,7 @@ internal class SoraInstaller(private val project: Project, private val host: Hos
         project.logger.lifecycle("Downloading Kotlin/Native ${kotlin} for Sora")
         val directory = directories.installations.resolve("new-kotlin-${kotlin}")
         try {
-            val unpacked = unpack(downloads.kotlin(kotlin), directory)
+            val unpacked = unpack(downloads.kotlin(kotlin), directory, own)
             check(unpacked.renameTo(own)) { "Could not move $unpacked to $own" }
         } finally {
             directory.deleteRecursively()
@@ -57,15 +58,18 @@ internal class SoraInstaller(private val project: Project, private val host: Hos
         return toolchains.launcherFor { it.languageVersion.set(JavaLanguageVersion.of(JAVA_VERSION)) }.get().executablePath.asFile
     }
 
-    private fun unpack(archive: File, directory: File): File {
+    private fun unpack(archive: File, directory: File, result: File): File {
         directory.deleteRecursively()
         directory.mkdirs()
-        run(if (host.isWindows) "${System.getenv("SystemRoot")}\\System32\\tar.exe" else "tar", "-xf", archive.path, "-C", directory.path)
+        run(result, if (host.isWindows) "${System.getenv("SystemRoot")}\\System32\\tar.exe" else "tar", "-xf", archive.path, "-C", directory.path)
         return directory.listFiles().orEmpty().single(File::isDirectory)
     }
 
-    private fun run(vararg command: String) {
-        project.providers.exec { it.commandLine(*command) }.result.get().assertNormalExitValue()
+    private fun run(result: File, vararg command: String) {
+        project.providers.of(InstallCommand::class.java) { source ->
+            source.parameters.command.set(command.toList())
+            source.parameters.result.set(result.path)
+        }.get()
     }
 
     private companion object {
