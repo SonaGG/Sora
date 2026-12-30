@@ -59,6 +59,27 @@ private fun failures(): Int {
 }
 
 @NeverInline
+private fun record(id: Int): Record = Record(id)
+
+private fun records(): Int {
+    var clean = 0
+    for (id in 0..<ROUNDS) {
+        val record = record(id)
+        if (record.isNew) clean++
+        record.fill()
+        record.close()
+    }
+    return clean
+}
+
+@NeverInline
+private fun eased(@Borrowed values: NativeBuffer<Int>, @Borrowed ease: (Float, Boolean) -> Float): Float {
+    var total = 0f
+    for (index in values.indices.reversed() step 3) total += ease(values[index].toFloat(), index % 2 == 0)
+    return total
+}
+
+@NeverInline
 private fun repeated(count: Int, @Borrowed action: (Int) -> Unit) {
     for (index in 0..<count) action(index)
 }
@@ -125,11 +146,17 @@ fun main() {
             repeated(values.size) { values[it] = values[it] + it }
             text.append(lambdas(values, 3))
             text.println()
+            text.append(eased(values) { value, isEven -> if (isEven) value * 2 else value })
+            text.append(' ')
+            text.append(eased(values) { value, _ -> value + 0.5f })
+            text.println()
             values.parallelFill { it * 2 }
             values.parallelSlices { start, slice -> for (index in slice.indices) slice[index] = slice[index] + start + index }
             text.append(lambdas(values, 1))
             text.println()
         }
+        text.append(records())
+        text.println()
         shared()
         report(text, "shared")
         text.append(locked())

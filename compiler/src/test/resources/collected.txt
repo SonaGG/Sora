@@ -1,0 +1,33 @@
+8 places need a collector, but gc=noop leaves it out
+Main.kt:15:40: creates forbidden.collected/Item
+    in forbidden.collected.objects (Main.kt:15:40)
+    in forbidden.collected.main (Main.kt:42:5)
+    Annotate the class with @Owned and close its objects, make it a value class, or create the object once in a top-level property.
+Main.kt:17:39: creates kotlin/FloatArray
+    in forbidden.collected.arrays (Main.kt:17:39)
+    in forbidden.collected.main (Main.kt:43:5)
+    Use a NativeBuffer.
+Main.kt:20:11: calls kotlin.collections.ArrayList.add, which creates kotlin/Array
+    in forbidden.collected.lists (Main.kt:20:11)
+    in forbidden.collected.main (Main.kt:44:5)
+    Use a NativeBuffer of numbers or value classes.
+Main.kt:23:33: calls kotlin.io.println, which creates kotlin/String, creates kotlin/CharArray and 7 more objects
+    in forbidden.collected.texts (Main.kt:23:33)
+    in forbidden.collected.main (Main.kt:45:5)
+    Use a TextBuffer to build and print text.
+Main.kt:23:41: creates kotlin/String
+    in forbidden.collected.texts (Main.kt:23:41)
+    in forbidden.collected.main (Main.kt:45:5)
+    Use a TextBuffer to build and print text.
+Main.kt:26:13: creates a lambda
+    in forbidden.collected.lambdas (Main.kt:26:13)
+    in forbidden.collected.main (Main.kt:46:5)
+    Pass the lambda to an inline function or to a parameter with @Borrowed.
+Main.kt:29:33: creates kotlin/Int
+    in forbidden.collected.boxes (Main.kt:29:33)
+    in forbidden.collected.main (Main.kt:47:5)
+    Keep the number in a variable of its own type, not as Any, a nullable type or a type parameter.
+Main.kt:33:21: calls gg.sona.sora.Arc.downgrade, which creates gg.sona.sora/Weak
+    in forbidden.collected.weaks (Main.kt:33:21)
+    in forbidden.collected.main (Main.kt:48:5)
+    Keep an index or an id instead of a Weak.

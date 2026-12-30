@@ -11,7 +11,6 @@ internal object CollectorAdvice {
         "creates kotlin/String" to TEXT,
         "creates kotlin.text/" to TEXT,
         "creates kotlin/CharArray" to TEXT,
-        "calls Kotlin_String" to TEXT,
         "creates kotlin/Array" to "Use a NativeBuffer of numbers or value classes.",
         "creates gg.sona.sora/Weak" to "Keep an index or an id instead of a Weak.",
         "creates kotlin.collections/" to NUMBERS,
@@ -22,7 +21,12 @@ internal object CollectorAdvice {
     )
     private val BOXES = setOf("Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong").mapTo(HashSet()) { "creates kotlin/$it" }
 
-    fun of(action: String): String = when {
+    fun of(actions: List<String>): List<String> {
+        val advice = actions.map(::of).distinct()
+        return if (TEXT in advice) listOf(TEXT) else advice
+    }
+
+    private fun of(action: String): String = when {
         action in BOXES -> "Keep the number in a variable of its own type, not as Any, a nullable type or a type parameter."
         action.startsWith("creates kotlin/") && action.endsWith("Array") && action != "creates kotlin/CharArray" && action != "creates kotlin/Array" -> NUMBERS
         else -> ADVICE.firstOrNull { action.startsWith(it.first) }?.second ?: CLASS

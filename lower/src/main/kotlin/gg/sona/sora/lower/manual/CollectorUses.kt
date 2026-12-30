@@ -13,24 +13,27 @@ internal class CollectorUses(sites: Collection<AllocationSite>) {
     }
 
     private fun describe(path: List<SourceFrame>, sites: List<AllocationSite>): String {
-        val direct = sites.filter { it.path.size == path.size }
+        val direct = sites.filter { it.path.size == path.size }.map(::actionOf)
         val position = path.firstOrNull()?.let { "${it.position}: " }.orEmpty()
-        val called = (sites - direct.toSet()).groupBy { it.path[it.path.size - path.size - 1].name }
-        val actions = direct.map { it.action } + called.map { (name, inner) -> "calls $name, which ${joined(inner.map { it.action }.distinct())}" }
+        val called = sites.filter { it.path.size != path.size }.groupBy { it.path[it.path.size - path.size - 1].name }
+        val actions = direct + called.map { (name, inner) -> "calls $name, which ${joined(inner.map(::actionOf).distinct())}" }
         val trace = path.joinToString("") { "\n    in ${it.name} (${it.position})" }
-        val advice = sites.map { CollectorAdvice.of(it.action) }.distinct().joinToString("") { "\n    $it" }
+        val advice = CollectorAdvice.of(sites.map(::actionOf)).joinToString("") { "\n    $it" }
         return "$position${actions.distinct().joinToString(" and ")}$trace$advice"
     }
 
+    private fun actionOf(site: AllocationSite): String = if (TEXT.containsMatchIn(site.action)) "creates kotlin/String" else site.action
+
     private fun joined(actions: List<String>): String {
         if (actions.size <= SHOWN) return actions.joinToString(" and ")
-        return "${actions.take(SHOWN - 1).joinToString(", ")} and ${actions.size - SHOWN + 1} more things like that"
+        return "${actions.take(SHOWN - 1).joinToString(", ")} and ${actions.size - SHOWN + 1} more objects"
     }
 
     private fun isLibrary(frame: SourceFrame): Boolean = LIBRARIES.any(frame.name::startsWith)
 
     private companion object {
         const val SHOWN = 3
+        val TEXT = Regex("^calls (Kotlin_String_|sora_object_to_string|sora_describe|\\w+_toString)")
         val LIBRARIES = listOf("kotlin.", "kotlinx.cinterop.", "gg.sona.sora.")
     }
 }
