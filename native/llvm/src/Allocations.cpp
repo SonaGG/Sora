@@ -13,6 +13,7 @@ namespace {
 
 constexpr char kFamily[] = "sora";
 constexpr char kAllocate[] = "sora_allocate";
+constexpr char kSiteCounts[] = "sora_site_counts";
 constexpr unsigned kTop = 0;
 constexpr unsigned kLimit = 8;
 constexpr unsigned kTypeGroup = 1;
@@ -32,6 +33,23 @@ llvm::LoadInst* loadChanging(llvm::IRBuilder<>& builder, llvm::Value* address, l
     return load;
 }
 
+llvm::Value* countSite(llvm::CallInst& call) {
+    auto word = llvm::cast<llvm::ConstantInt>(call.getArgOperand(1))->getZExtValue();
+    auto size = word & UINT32_MAX;
+    auto site = word >> 32;
+    llvm::IRBuilder<> builder(&call);
+    if (site) {
+        auto* counts = call.getModule()->getOrInsertGlobal(kSiteCounts, builder.getInt64Ty());
+        auto* place = builder.CreateConstInBoundsGEP1_64(builder.getInt64Ty(), counts, (site - 1) * 2);
+        auto add = [&](llvm::Value* address, uint64_t value) {
+            builder.CreateAtomicRMW(llvm::AtomicRMWInst::Add, address, builder.getInt64(value), kAlignment, llvm::AtomicOrdering::Monotonic);
+        };
+        add(place, 1);
+        add(builder.CreateConstInBoundsGEP1_64(builder.getInt64Ty(), place, 1), size);
+    }
+    return builder.getInt64(size);
+}
+
 void expand(llvm::CallInst& call, ThreadState& state, llvm::FunctionCallee allocate) {
     auto& context = call.getContext();
     auto* threadTag = tagOf(context, kThreadGroup);
@@ -40,7 +58,7 @@ void expand(llvm::CallInst& call, ThreadState& state, llvm::FunctionCallee alloc
     auto* topAddress = state.field(builder, kTop);
     auto* top = loadChanging(builder, topAddress, threadTag);
     auto* limit = loadChanging(builder, state.field(builder, kLimit), threadTag);
-    auto* next = builder.CreateAdd(top, call.getArgOperand(1));
+    auto* next = builder.CreateAdd(top, countSite(call));
     llvm::Instruction* fast = nullptr;
     llvm::Instruction* slow = nullptr;
     llvm::SplitBlockAndInsertIfThenElse(builder.CreateICmpULE(next, limit), &call, &fast, &slow);
