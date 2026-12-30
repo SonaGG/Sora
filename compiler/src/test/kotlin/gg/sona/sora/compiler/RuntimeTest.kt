@@ -17,6 +17,9 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
     fun flattening() = checkRecorded("flat")
 
     @Test
+    fun pairsOutliveCollections() = checkRecorded("pairs")
+
+    @Test
     fun flatFieldsAreNotTorn() = check("tearing", "torn 0", levels = listOf(OptimizationLevel.RELEASE))
 
     @Test

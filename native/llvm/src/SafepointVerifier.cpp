@@ -1,39 +1,14 @@
 #include "SafepointVerifier.h"
 
 #include "Format.h"
-#include "llvm/ADT/SetVector.h"
+#include "llvm/ADT/SmallPtrSet.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/InstrTypes.h"
 #include "llvm/IR/IntrinsicInst.h"
 
 namespace sora {
 
 namespace {
-
-using Values = llvm::SmallSetVector<llvm::Value*, 16>;
-
-bool forwards(const llvm::Value* value) { return llvm::isa<llvm::PHINode, llvm::SelectInst, llvm::FreezeInst>(value); }
-
-void collectSources(llvm::Function& function, llvm::Function* decode, Values& narrow) {
-    if (!decode) return;
-    for (auto* user : decode->users()) {
-        auto* call = llvm::cast<llvm::CallInst>(user);
-        if (call->getFunction() == &function) narrow.insert(call->getArgOperand(0));
-    }
-    for (size_t index = 0; index < narrow.size(); ++index) {
-        auto* value = narrow[index];
-        if (!forwards(value)) continue;
-        for (auto& operand : llvm::cast<llvm::User>(value)->operands()) {
-            if (operand->getType() == value->getType() && !llvm::isa<llvm::Constant>(operand)) narrow.insert(operand);
-        }
-    }
-}
-
-void collectEncodes(llvm::Function& function, llvm::Function* encode, Values& narrow) {
-    if (!encode) return;
-    for (auto* user : encode->users()) {
-        if (llvm::cast<llvm::Instruction>(user)->getFunction() == &function) narrow.insert(user);
-    }
-}
 
 bool crossesSafepoint(llvm::BasicBlock::reverse_iterator position, llvm::BasicBlock* block, const llvm::Value* value,
                       llvm::SmallPtrSetImpl<llvm::BasicBlock*>& visited) {
@@ -56,6 +31,14 @@ bool crossesSafepoint(llvm::BasicBlock::reverse_iterator position, llvm::BasicBl
     return false;
 }
 
+}
+
+bool isSafepoint(const llvm::Instruction& instruction) {
+    auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
+    if (!call || llvm::isa<llvm::IntrinsicInst>(call)) return false;
+    return !call->hasFnAttr(kLeafName);
+}
+
 bool survivesSafepoint(const llvm::Value* value) {
     for (const auto& use : value->uses()) {
         auto* consumer = llvm::cast<llvm::Instruction>(use.getUser());
@@ -72,24 +55,19 @@ bool survivesSafepoint(const llvm::Value* value) {
     return false;
 }
 
+bool isNarrowTuple(const llvm::Value* value) {
+    auto* type = llvm::dyn_cast<llvm::StructType>(value->getType());
+    return type && llvm::any_of(type->elements(), isNarrow);
 }
 
-bool isSafepoint(const llvm::Instruction& instruction) {
-    auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
-    if (!call || llvm::isa<llvm::IntrinsicInst>(call)) return false;
-    return !call->hasFnAttr(kLeafName);
-}
+bool isNarrow(const llvm::Type* type) { return type->isPointerTy() && type->getPointerAddressSpace() == kNarrowAddressSpace; }
 
 std::string verifySafepoints(llvm::Module& module) {
-    auto* decode = module.getFunction(kDecodeName);
-    auto* encode = module.getFunction(kEncodeName);
     for (auto& function : module) {
         if (!function.hasGC()) continue;
-        Values narrow;
-        collectSources(function, decode, narrow);
-        collectEncodes(function, encode, narrow);
-        for (auto* value : narrow) {
-            if (survivesSafepoint(value)) return "compressed reference lives across a safepoint in " + function.getName().str();
+        auto isLost = [](const llvm::Value& value) { return (isNarrow(value.getType()) || isNarrowTuple(&value)) && survivesSafepoint(&value); };
+        if (llvm::any_of(function.args(), isLost) || llvm::any_of(llvm::instructions(function), isLost)) {
+            return "compressed reference lives across a safepoint in " + function.getName().str();
         }
     }
     return {};

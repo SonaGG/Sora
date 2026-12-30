@@ -191,12 +191,14 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
     if (collects) passes.addPass(PollPlacementPass());
-    passes.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
     passes.run(module, modules);
     if (level != 0) {
         outlineFailures(module);
         modules.invalidate(module, llvm::PreservedAnalyses::none());
     }
+    llvm::ModulePassManager placement;
+    placement.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
+    placement.run(module, modules);
     if (auto message = collects ? verifySafepoints(module) : std::string(); !message.empty()) return message;
 
     llvm::ModulePassManager lowering;
