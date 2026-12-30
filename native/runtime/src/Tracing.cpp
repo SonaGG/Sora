@@ -14,6 +14,12 @@ size_t Tracing::scannedObjects() const {
     return count;
 }
 
+size_t Tracing::copiedBigBytes() const {
+    size_t bytes = 0;
+    for (uint32_t index = 0; index <= helpers_; ++index) bytes += tracers_[index].copiedBigBytes();
+    return bytes;
+}
+
 void Tracing::share(const TraceRange& range) {
     if (queue_.share(range)) wakeHelpers();
 }

@@ -61,6 +61,7 @@ Object* Tracer::evacuateBig(Object* object, ObjectHeader header, size_t size) {
     auto* copy = reinterpret_cast<Object*>(begin);
     __builtin_memcpy(begin, object, size);
     copy->setHeader(header);
+    copiedBigBytes_ += size;
     if (!replace(object, header, copy)) return header.forwardee();
     heap.tracing().queue().push({begin, begin + size, TraceRange::kObjects});
     return copy;
@@ -182,6 +183,7 @@ void Tracer::abandonChunk() {
     line_ = 0;
     use(nullptr, nullptr);
     scanned_ = 0;
+    copiedBigBytes_ = 0;
 }
 
 }

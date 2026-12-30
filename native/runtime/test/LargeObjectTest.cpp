@@ -73,6 +73,16 @@ void checkDiscarded() {
     EXPECT(isStressed || heap.fullCollections() == fullBefore);
 }
 
+void checkFullCollections() {
+    Handle<Array> large(Array::create(sora_array_type, kLargeCount));
+    for (uint32_t index = 0; index < kLargeCount; ++index) store(large, index, single(static_cast<int32_t>(index)));
+    heap.collectFully();
+    auto before = heap.fullCollections();
+    for (int round = 0; round < 256; ++round) collectYoung();
+    EXPECT(heap.fullCollections() - before <= 24);
+    EXPECT(load(large, kLargeCount - 1)->elements<int32_t>()[0] == static_cast<int32_t>(kLargeCount - 1));
+}
+
 void checkPinned() {
     auto* pinned = Array::create(sora_int_array_type, 100000);
     pinned->elements<int32_t>()[7] = 42;
@@ -90,6 +100,7 @@ void testLargeObjects() {
     checkSlices();
     checkDiscarded();
     checkPinned();
+    checkFullCollections();
     heap.collectFully();
     checkReachable();
 }

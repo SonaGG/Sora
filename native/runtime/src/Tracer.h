@@ -18,6 +18,7 @@ public:
     void abandonChunk();
     size_t visitedRoots() const { return visitedRoots_; }
     size_t scanned() const { return scanned_; }
+    size_t copiedBigBytes() const { return copiedBigBytes_; }
 
 private:
     static constexpr size_t kBigSize = size_t{8} << 10;
@@ -42,6 +43,7 @@ private:
     size_t line_;
     size_t visitedRoots_;
     size_t scanned_;
+    size_t copiedBigBytes_;
     bool sawPinned_;
 };
 

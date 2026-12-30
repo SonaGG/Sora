@@ -15,7 +15,7 @@ bool countsObjects() { return &Kotlin_Internal_GC_GCInfoBuilder_setSweepStats !=
 }
 
 bool Heap::shouldCompact() const {
-    if (fullRequested_ || (stress_ && youngCollections_ % 8 == 7)) return true;
+    if (fullRequested_ || (stress_ && youngCollections_ - lastCompaction_ >= stressInterval_ - 1)) return true;
     size_t used = old_.usedBytes() - old_.youngLargeBytes();
     return used > limit() && (marker_.isActive() || used < kConcurrentMinimum);
 }
@@ -68,13 +68,20 @@ void Heap::prepareFull() {
 
 void Heap::finishFull() {
     fullRequested_ = false;
+    lastCompaction_ = youngCollections_;
     old_.finishFullCollection();
     resetThreshold();
     ++fullCollections_;
     auto marked = static_cast<int64_t>(tracing_.scannedObjects()) - log_.current().staticObjects;
     log_.finish(old_.usedBytes(), marked, oldObjects_);
+    stressInterval_ = stressInterval(marked);
     oldObjects_ = marked;
     __atomic_fetch_add(&compactions_, 1, __ATOMIC_RELAXED);
+}
+
+int64_t Heap::stressInterval(int64_t objects) const {
+    auto interval = objects / kStressedObjects + static_cast<int64_t>(tracing_.copiedBigBytes()) / kStressedBytes;
+    return interval > kMinimumStressInterval ? interval : kMinimumStressInterval;
 }
 
 void Heap::resetThreshold() {
@@ -105,7 +112,7 @@ void Heap::collectNursery() {
 void Heap::advanceMarking() {
     if (marker_.isActive()) {
         if (marker_.finish()) finishMarking();
-    } else if (old_.usedBytes() > fullThreshold_ || markingRequested_ || (stress_ && youngCollections_ % 8 == 1)) {
+    } else if (old_.usedBytes() > fullThreshold_ || markingRequested_ || (stress_ && youngCollections_ - lastCompaction_ == 1)) {
         startMarking();
     }
 }

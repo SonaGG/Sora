@@ -79,6 +79,9 @@ public:
 
 private:
     static constexpr int kAttempts = 3;
+    static constexpr int64_t kMinimumStressInterval = 8;
+    static constexpr int64_t kStressedObjects = 1024;
+    static constexpr int64_t kStressedBytes = int64_t{64} << 10;
     static constexpr size_t kLargeObjectSize = size_t{128} << 10;
     static constexpr size_t kYoungLargeLimit = size_t{32} << 20;
     static constexpr size_t kSharedListSize = 4096;
@@ -95,6 +98,7 @@ private:
     void collectStopped();
     void prepareFull();
     void finishFull();
+    int64_t stressInterval(int64_t objects) const;
     void collectNursery();
     void advanceMarking();
     void startMarking();
@@ -135,6 +139,8 @@ private:
     int64_t youngCollections_;
     int64_t fullCollections_;
     int64_t compactions_;
+    int64_t lastCompaction_;
+    int64_t stressInterval_;
     int64_t oldObjects_;
     bool full_;
     bool fullRequested_;

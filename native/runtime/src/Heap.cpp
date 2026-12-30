@@ -35,6 +35,7 @@ void Heap::initialize() {
 
 void Heap::setStress(bool enabled) {
     stress_ = enabled;
+    stressInterval_ = kMinimumStressInterval;
     if (enabled) sora_thread.limit = sora_thread.bufferEnd = sora_thread.top;
 }
 
