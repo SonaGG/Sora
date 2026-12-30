@@ -21,14 +21,29 @@ bool isLength(const llvm::Value* value) {
     return load && belongsTo(*load, kLengthGroup);
 }
 
-bool storesReference(const Blocks& region) {
-    return llvm::any_of(region, [](auto* block) {
-        return llvm::any_of(*block, [](auto& instruction) {
-            auto* store = llvm::dyn_cast<llvm::StoreInst>(&instruction);
-            auto* type = store ? llvm::dyn_cast<llvm::PointerType>(store->getValueOperand()->getType()) : nullptr;
-            return type && (type->getAddressSpace() == kNarrowAddressSpace || type->getAddressSpace() == kManagedAddressSpace);
-        });
+bool storesReference(const llvm::BasicBlock& block) {
+    return llvm::any_of(block, [](auto& instruction) {
+        auto* store = llvm::dyn_cast<llvm::StoreInst>(&instruction);
+        auto* type = store ? llvm::dyn_cast<llvm::PointerType>(store->getValueOperand()->getType()) : nullptr;
+        return type && (type->getAddressSpace() == kNarrowAddressSpace || type->getAddressSpace() == kManagedAddressSpace);
     });
+}
+
+bool growsArrays(const llvm::Function* function) {
+    if (!function || function->isDeclaration() || !function->hasGC() || function->getInstructionCount() > kLargestFunction) return false;
+    bool stores = llvm::any_of(*function, storesReference);
+    return stores && llvm::any_of(*function, [](auto& block) { return llvm::any_of(block, isRealCall); });
+}
+
+void keepApart(const Blocks& region) {
+    for (auto* block : region) {
+        for (auto& instruction : *block) {
+            auto* call = llvm::dyn_cast<llvm::CallInst>(&instruction);
+            if (!call || !growsArrays(call->getCalledFunction()) || call->getCalledFunction()->hasFnAttribute(llvm::Attribute::AlwaysInline)) continue;
+            call->setIsNoInline();
+            call->addFnAttr(llvm::Attribute::Cold);
+        }
+    }
 }
 
 bool growsWhen(const llvm::BranchInst& branch, bool condition) {
@@ -53,7 +68,11 @@ std::optional<Growth> growthAfter(const llvm::BranchInst& branch, bool condition
     auto* end = branch.getSuccessor(condition ? 1 : 0);
     if (start == end || !start->getSinglePredecessor() || !growsWhen(branch, condition)) return std::nullopt;
     auto region = regionFrom(start, dominators, end);
-    if (region.empty() || !callsIn(region) || !storesReference(region)) return std::nullopt;
+    if (region.empty() || !callsIn(region)) return std::nullopt;
+    if (llvm::none_of(region, [](auto* block) { return storesReference(*block); })) {
+        keepApart(region);
+        return std::nullopt;
+    }
     bool isWhole = llvm::all_of(region, [](auto* block) { return !block->isEHPad() && !llvm::isa<llvm::InvokeInst, llvm::ReturnInst>(block->getTerminator()); });
     return isWhole ? std::optional(Growth{region, firstCall(region)}) : std::nullopt;
 }

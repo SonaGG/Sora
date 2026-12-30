@@ -27,6 +27,10 @@ fun main() {
     repeat(990) { stack.pop() }
     println("${stack.size} ${stack.sum()} ${stack.last()}")
 
+    val steps = Steps()
+    repeat(500) { steps.push(it * 3) }
+    println("${steps.size} ${steps.sum()} ${steps.capacity}")
+
     val limited = Limited(20)
     println((0..<20).joinToString(" ") { limited.add(it.toLong()).toString() })
     println(runCatching { limited.add(1) }.exceptionOrNull()?.message)
