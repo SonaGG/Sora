@@ -8,14 +8,18 @@ import gg.sona.sora.mir.MirFunction
 internal class Scope(
     val source: SourceFile,
     private val typeArguments: Map<Int, TypeArgument> = emptyMap(),
-    private val site: MirFunction? = null,
+    private val target: MirFunction? = null,
+    val caller: Scope? = null,
+    val site: InlineSite? = null,
 ) {
     private val locals = HashMap<Int, Declaration>()
     val representations: MutableMap<Int, Representation>? = if (typeArguments.isEmpty()) null else HashMap()
 
-    val unit: String get() = site?.origin ?: source.unit
+    val unit: String get() = target?.origin ?: source.unit
 
-    val identity: Long by lazy { if (site == null) 0 else Identity.of(site.name, site.origin, site.identity) }
+    val root: Scope get() = caller?.root ?: this
+
+    val identity: Long by lazy { if (target == null) 0 else Identity.of(target.name, target.origin, target.identity) }
 
     operator fun get(symbol: SymbolReference): Declaration? = if (locals.isEmpty()) null else locals[symbol.code]
 

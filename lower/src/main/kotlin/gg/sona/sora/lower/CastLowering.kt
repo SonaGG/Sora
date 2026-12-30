@@ -112,7 +112,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
             return
         }
         program.classes.needsNames = true
-        val name = builder.objectAddress(program.string(TypeName.of(type, program.resolver).text))
+        val name = builder.objectAddress(program.string(program.classes.names.ofType(type).text))
         val message = builder.call(program.runtime.castMessage, MirType.REF, value, name)
         flow.fail(program.throwers.withMessage("ClassCastException"), message)
     }

@@ -1,0 +1,70 @@
+linear: naming.Easing$Companion$1 null null class naming.Easing$Companion$1
+smooth: naming.Easing$Companion$2 null null class naming.Easing$Companion$2
+named: naming.Easing$Companion$3 null null class naming.Easing$Companion$3
+invoke: naming.Easing$Companion$invoke$1 null null class naming.Easing$Companion$invoke$1
+both: naming.Easing$Companion$both$1 null null class naming.Easing$Companion$both$1
+comparator: naming.main$2 null null class naming.main$2
+in initializer: naming.Holder$Setup Setup null class naming.Holder$Setup
+initializer lambda: naming.Holder$5 null null class naming.Holder$5
+lambda: naming.Holder$1 null null class naming.Holder$1
+lazily: naming.Holder$2$invoke$1 null null class naming.Holder$2$invoke$1
+anonymous: naming.Holder$3 null null class naming.Holder$3
+inner: naming.Holder$3$1 null null class naming.Holder$3$1
+converted: naming.Holder$4 null null class naming.Holder$4
+deep: naming.Holder$local$Local$Deep Deep null class naming.Holder$local$Local$Deep
+lambda in local: naming.Holder$local$Local$1 null null class naming.Holder$local$Local$1
+local: naming.Holder$local$Local Local null class naming.Holder$local$Local
+getter: naming.Holder$getter$1 null null class naming.Holder$getter$1
+top: naming.top$1 null null class naming.top$1
+top object: naming.topObject$1 null null class naming.topObject$1
+top converted: naming.topConverted$1 null null class naming.topConverted$1
+top lazy: naming.topLazy$2$invoke$1 null null class naming.topLazy$2$invoke$1
+observed: naming.observed$2 null null class naming.observed$2
+generic: naming.generic$1 null null class naming.generic$1
+custom: class naming.Phase.Phase$CUSTOM KClassImpl kotlin.native.internal.KClassImpl class kotlin.native.internal.KClassImpl
+custom value: custom CUSTOM naming.Phase.Phase$CUSTOM class naming.Phase.Phase$CUSTOM
+action: naming.Phase$CUSTOM$1 null null class naming.Phase$CUSTOM$1
+plain action: naming.Phase$1 null null class naming.Phase$1
+companion initializer: naming.Task$Companion$2 null null class naming.Task$Companion$2
+secondary constructor: naming.Task$3 null null class naming.Task$3
+property: naming.Task$1 null null class naming.Task$1
+setter: naming.Task$changed$1 null null class naming.Task$changed$1
+companion: naming.Task$Companion$1 null null class naming.Task$Companion$1
+member delegate: naming.Task$2$invoke$1 null null class naming.Task$2$invoke$1
+member reference: function convert null null class naming.Task$reference$$FUNCTION_REFERENCE_FOR$convert$1
+first: naming.locals$first$1 null null class naming.locals$first$1
+second: naming.locals$second$1 null null class naming.locals$second$1
+third: naming.locals$second$1$invoke$1 null null class naming.locals$second$1$invoke$1
+from local: naming.locals$local$1 null null class naming.locals$local$1
+local reference: function local null null class naming.locals$$FUNCTION_REFERENCE_FOR$local$3
+delegated: naming.locals$delegated$2$invoke$1 null null class naming.locals$delegated$2$invoke$1
+nested: naming.locals$nested$1 null null class naming.locals$nested$1
+nested value: naming.locals$nested$1$1 null null class naming.locals$nested$1$1
+nested lambda: naming.locals$nested$1$1$1 null null class naming.locals$nested$1$1$1
+nested function: naming.locals$nested$1$create$1 null null class naming.locals$nested$1$create$1
+reference: function show null null class naming.references$$FUNCTION_REFERENCE_FOR$show$4
+bound: property length (Kotlin reflection is not available) KProperty0Impl kotlin.native.internal.KProperty0Impl class kotlin.native.internal.KProperty0Impl
+constructor: constructor null null class naming.references$$FUNCTION_REFERENCE_FOR$<init>$6
+suspend: naming.references$1 null null class naming.references$1
+sequence: kotlin.sequences.sequence$$inlined$Sequence$1 null null class kotlin.sequences.sequence$$inlined$Sequence$1
+function value: naming.sam$naming_Runnable$0 0 naming.sam$naming_Runnable$0 class naming.sam$naming_Runnable$0
+function value in class: naming.Task.sam$naming_Runnable$0 0 naming.Task.sam$naming_Runnable$0 class naming.Task.sam$naming_Runnable$0
+comparator value: naming.sam$kotlin_Comparator$0 0 naming.sam$kotlin_Comparator$0 class naming.sam$kotlin_Comparator$0
+inlined: naming.sites$$inlined$inlined$1 null null class naming.sites$$inlined$inlined$1
+inlined again: naming.sites$$inlined$inlined$2 null null class naming.sites$$inlined$inlined$2
+nested: naming.sites$$inlined$outer$1 null null class naming.sites$$inlined$outer$1
+applied: naming.sites$$inlined$apply$1 null null class naming.sites$$inlined$apply$1
+applied object: naming.sites$1 null null class naming.sites$1
+applied twice: naming.sites$$inlined$apply$2 null null class naming.sites$$inlined$apply$2
+kept: naming.sites$2 null null class naming.sites$2
+defaulted: naming.sites$$inlined$defaulted$1 null null class naming.sites$$inlined$defaulted$1
+local: naming.sites$$inlined$local$1 null null class naming.sites$$inlined$local$1
+twice: naming.sites$$inlined$twice$1 null null class naming.sites$$inlined$twice$1
+twice: naming.sites$$inlined$twice$2 null null class naming.sites$$inlined$twice$2
+within: naming.sites$result$Within Within null class naming.sites$result$Within
+compared: naming.sites$$inlined$compareBy$1 null null class naming.sites$$inlined$compareBy$1
+run: naming.sites$$inlined$run$1 null null class naming.sites$$inlined$run$1
+with: naming.sites$$inlined$with$1 null null class naming.sites$$inlined$with$1
+in argument: naming.sites$4 null null class naming.sites$4
+loop: naming.sites$5 null null class naming.sites$5
+let: naming.sites$$inlined$let$1 null null class naming.sites$$inlined$let$1

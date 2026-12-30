@@ -125,6 +125,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun inlining() = checkRecorded("inlining")
 
     @Test
+    fun naming() = checkRecorded("naming")
+
+    @Test
     fun programArguments() {
         val (code, output) = host.run(compile("arguments/main", OptimizationLevel.RELEASE), "plain", "with space", "caf\u00E9 \u4E2D")
         assertEquals(0, code)

@@ -6,10 +6,11 @@ internal class ClassInfo(
     val superclass: Declaration?,
     val layout: ObjectLayout,
     val typeInfo: Int,
-    val typeName: TypeName,
     val closure: Closure? = null,
     val function: Declaration? = null,
+    nameOf: () -> TypeName,
 ) {
+    val typeName: TypeName by lazy(nameOf)
     var id = 0
     var symbol: String? = null
     var neverSuspends = false

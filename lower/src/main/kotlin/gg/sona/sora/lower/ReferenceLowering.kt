@@ -69,7 +69,7 @@ internal class ReferenceLowering(
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
         if (!flow.isReachable) return Flow.NONE
         val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.OPERAND_TYPE]).declaration)
-        val info = program.closures.conversion(type)
+        val info = program.closures.conversion(context.scope, type)
         val result = flow.join(Representation.REFERENCE)
         val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
         flow.jump(result, value)
