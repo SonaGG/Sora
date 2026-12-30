@@ -5,9 +5,10 @@ import java.util.Properties
 internal class Release(val version: String, private val supported: List<String>, server: String) {
     val repository: String = "$server/${if (version.endsWith("-SNAPSHOT")) "snapshots" else "releases"}"
 
-    fun kotlinFor(used: String?): String {
-        if (used == null) return supported.last()
-        return supported.lastOrNull { compareValuesBy(minor(it), minor(used), { it.first }, { it.second }) <= 0 } ?: supported.first()
+    fun kotlinFor(used: String?, host: Host): String {
+        val available = supported.filter(host::hasKotlin)
+        if (used == null) return available.last()
+        return available.lastOrNull { compareValuesBy(minor(it), minor(used), { it.first }, { it.second }) <= 0 } ?: available.first()
     }
 
     private fun minor(version: String): Pair<Int, Int> {

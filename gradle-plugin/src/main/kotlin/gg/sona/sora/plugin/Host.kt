@@ -13,6 +13,8 @@ internal enum class Host(val sora: String, val kotlin: String) {
 
     val artifact: String get() = if (sora.startsWith("macos")) "sora-distribution-macos" else "sora-distribution"
 
+    fun hasKotlin(version: String): Boolean = this != MACOS_X64 || version.startsWith("2.4.")
+
     companion object {
         val current: Host?
             get() {

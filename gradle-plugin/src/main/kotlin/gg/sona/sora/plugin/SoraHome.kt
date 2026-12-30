@@ -5,7 +5,7 @@ import java.util.Properties
 
 internal class SoraHome(private val project: Project, private val host: Host, private val release: Release, private val directories: Directories) {
     private val path: String by lazy {
-        val kotlin = release.kotlinFor(usedKotlin())
+        val kotlin = release.kotlinFor(usedKotlin(), host)
         SoraInstaller(project, host, release, kotlin, directories).install()
         directories.sora(release.version, kotlin).path
     }
