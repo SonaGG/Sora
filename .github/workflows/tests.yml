@@ -29,6 +29,7 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci' }}
       - run: ./gradlew codeRules
+      - run: ./gradlew -p library check
       - run: python3 ci/test_version.py
       - id: hosts
         run: echo "hosts=$(jq -c 'map(select(.required))' ci/hosts.json)" >> "$GITHUB_OUTPUT"

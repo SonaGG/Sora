@@ -21,7 +21,7 @@ internal object RuntimeFunctions {
 
     fun flags(name: String): Int = when {
         name.startsWith(MATHEMATICS) || name in pure -> PURE
-        name in leaves -> LEAF
+        name in leaves || name in NativeBodies.leaves -> LEAF
         else -> 0
     }
 }

@@ -9,7 +9,10 @@ skip() {
     exit 0
 }
 
-publish() { ./gradlew "$task" "-Psora.version=$1" "-Psora.hosts=$PWD/build/hosts" --no-configuration-cache "${@:2}"; }
+publish() {
+    ./gradlew "$task" "-Psora.version=$1" "-Psora.hosts=$PWD/build/hosts" --no-configuration-cache "${@:2}"
+    ./gradlew -p library "$task" "-Psora.version=$1" --no-configuration-cache "${@:2}"
+}
 
 resolve() { ./gradlew -p ci/consumer run "-Psora.version=$1" "-Psora.repository=$2" --no-configuration-cache; }
 

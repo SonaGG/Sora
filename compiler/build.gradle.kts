@@ -25,6 +25,8 @@ dependencies {
 val toolchain = SoraToolchain(providers)
 val kotlinNative = toolchain.kotlinNative
 
+val librarySources = fileTree(layout.settingsDirectory.dir("library/src/commonMain/kotlin"))
+
 val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
 val testEdits = tasks.register<Sync>("testEdits") { into(layout.buildDirectory.dir("test-edits")) }
@@ -43,10 +45,18 @@ for (platform in toolchain.targets.get()) {
 
     val interopKlibs = toolchain.interopKlibs.orNull?.let { fileTree(layout.settingsDirectory.dir("$it/${platform.klibName}")) } ?: files(interop).asFileTree
 
+    val library = tasks.register<TestProgramsTask>("testLibrary$suffix") {
+        sources.from(librarySources)
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        libraryName.set("library")
+        outputDirectory.set(layout.buildDirectory.dir("library/${platform.directory}"))
+    }
+
     val programs = tasks.register<TestProgramsTask>("testPrograms$suffix") {
         val others = listOf("windows", "macos").filter { !platform.directory.startsWith(it) } + listOf("unix").filter { platform.directory.startsWith("windows") }
         sources.from(fileTree("src/test/programs") { exclude(others.map { "$it/**" }) })
-        libraries.from(interopKlibs.matching { include("*.klib") })
+        libraries.from(interopKlibs.matching { include("*.klib") }, files(library).asFileTree)
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         outputDirectory.set(layout.buildDirectory.dir("programs/${platform.directory}"))
@@ -62,7 +72,8 @@ for (platform in toolchain.targets.get()) {
     }
 
     val tuplePrograms = tasks.register<TestProgramsTask>("testTuplePrograms$suffix") {
-        sources.from(fileTree("src/test/tuples"), layout.settingsDirectory.dir("library/src/commonMain").asFileTree)
+        sources.from(fileTree("src/test/tuples"))
+        libraries.from(files(library).asFileTree)
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         libraryName.set("tuples")
@@ -132,7 +143,7 @@ for (platform in toolchain.targets.get()) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
-    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms, tuplePrograms, variants, mixtures) } }
+    testPrograms.configure { into(platform.klibName) { from(library, programs, olderPrograms, tuplePrograms, variants, mixtures) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {
@@ -147,6 +158,8 @@ fun toolProperties(): CommandLineArgumentProvider {
         )
     }
 }
+
+tasks.codeRules { sources.from(fileTree(layout.settingsDirectory.dir("library/src"))) }
 
 tasks.processResources {
     val version = project.version.toString()

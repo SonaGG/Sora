@@ -159,6 +159,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun statistics() = checkRecorded("statistics")
 
     @Test
+    fun youngcollections() = checkRecorded("youngcollections")
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test

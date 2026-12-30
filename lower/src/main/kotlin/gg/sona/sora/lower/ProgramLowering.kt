@@ -132,7 +132,7 @@ class ProgramLowering(
 
     internal fun function(declaration: Declaration): Int = functions[declaration] ?: run {
         val signature = signature(declaration)
-        val external = NATIVE_BODIES[declaration.name] ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
+        val external = NativeBodies.of(declaration) ?: Annotations.argument(declaration, EXTERNAL_ANNOTATION)
         if (external in NEED_NAMES) classes.needsNames = true
         if (external == TYPE_TEST) classes.needsInstances = true
         if (external == COLLECTION_RECORD) runtimeCalls.exportMembers(checkNotNull(declaration.owner))
@@ -274,17 +274,9 @@ class ProgramLowering(
     internal companion object {
         private const val COMMON_FRAMES = "kotlin/Throwable.ExceptionTraceBuilder.commonStackFrames"
         private const val THROWABLE_TO_STRING = "kotlin/Throwable.toString"
-        private const val DEFAULT_TO_STRING = "sora_object_to_string"
         private const val COLLECTION_RECORD = "Kotlin_Internal_GC_GCInfoBuilder_Fill"
         private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"
-        private val NEED_NAMES = setOf(DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
-        private val NATIVE_BODIES = mapOf(
-            "kotlin/Any.toString" to DEFAULT_TO_STRING,
-            "kotlin/Double.toString" to "sora_double_to_string",
-            "kotlin/Float.toString" to "sora_float_to_string",
-            "kotlinx.cinterop/Pinned.unpin" to "sora_unpin",
-            "kotlin.native.ref/RegularWeakReferenceImpl.get" to "sora_weak_target",
-        )
+        private val NEED_NAMES = setOf(NativeBodies.DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
         private const val STRING_TYPE = "sora_string_type"
         private const val WEAK_REFERENCE_TYPE = "sora_weak_reference_type"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
