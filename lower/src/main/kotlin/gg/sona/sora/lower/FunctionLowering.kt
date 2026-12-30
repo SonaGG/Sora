@@ -82,28 +82,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lowerDefaults(target: Declaration, isMissing: BooleanArray) {
         context.container = target
         flow.start()
-        val signature = program.signature(target)
-        val captures = program.capturesOf(target)
-        val trailing = if (target.isSuspend) 1 else 0
-        val first = signature.parameters.size - isMissing.size - trailing
-        val arguments = IntArray(signature.parameters.size)
-        repeat(first) { arguments[it] = context.parameter(it) }
-        entry.captures(captures, first - captures.size)
-        if (target[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
-            val owner = if (target.kind == NodeKind.CONSTRUCTOR) target.owner?.owner else target.owner
-            locals.enter(checkNotNull(owner), context.parameter(first), signature.parameters[first])
-        }
-        var provided = first
-        target.parameters.forEachIndexed { index, parameter ->
-            val representation = signature.parameters[index + first]
-            val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else context.parameter(provided++)
-            if (!flow.isReachable) return
-            arguments[index + first] = value
-            locals.bind(target, parameter, value, representation)
-        }
-        if (target.isSuspend) arguments[arguments.lastIndex] = context.parameter(provided)
-        val value = calls.invoke(calls.target(target), signature, arguments)
-        if (flow.isReachable) returnValue(value)
+        DefaultsLowering(context, this, calls, entry).lower(target, isMissing)
     }
 
     fun enterInline(callee: Declaration, arguments: List<InlineArgument>) {

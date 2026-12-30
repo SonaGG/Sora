@@ -4,11 +4,15 @@ internal class Sink(private val walk: OwnershipWalk, val cell: Cell, private val
     private val borrowed = LinkedHashSet<Loan>()
     private var isMoved = false
     private var plain: Content? = null
+    private var isFresh = false
 
     var variable: Variable? = null
         private set
     var owner: Spot? = null
         private set
+    var isTaken = false
+        private set
+    val isMixed: Boolean get() = isTaken && isFresh
 
     fun accept(content: Content, site: Site) {
         variable = content.variable
@@ -21,6 +25,7 @@ internal class Sink(private val walk: OwnershipWalk, val cell: Cell, private val
             }
             content.loans.all { it.isWhole && it.access == Mode.OWNED } -> {
                 isMoved = true
+                if (content.loans.any { it.cell.parent != null && it.cell.parent === walk.self && walk.self?.access == Mode.EXCLUSIVE }) isTaken = true else isFresh = true
                 owner = content.loans.first().cell.owner
                 state.cells[cell] = walk.moves.consume(content, departure, departed ?: site, cell)
             }

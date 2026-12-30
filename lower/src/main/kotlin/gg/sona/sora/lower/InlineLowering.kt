@@ -25,10 +25,12 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     fun lower(node: Int, callee: Declaration, expected: Representation): Int {
         val scope = Scope(callee.source, typeArguments(node, callee), context.emission.target, context.scope, InlineSite.of(tree, node))
         val nodes = context.children(node, Slot.ARGUMENTS)
+        val passed = PassedValues(function.closings, node)
         val provided = callee.parameters.mapIndexedNotNull { index, parameter ->
             if (isMissing(nodes, index)) return@mapIndexedNotNull null
-            argument(callee, parameter, nodes[index], scope) ?: return Flow.NONE
+            argument(callee, parameter, nodes[index], scope, passed) ?: return Flow.NONE.also { passed.finish() }
         }
+        passed.finish()
         val result = program.types.representation(scope, callee[Slot.TYPE])
         val inner = LoweringContext(program, scope, context.emission, callee.name)
         inner.container = callee
@@ -71,11 +73,11 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         return InlineArgument(parameter, builder.objectAddress(program.arrays.empty(type)), Representation.REFERENCE)
     }
 
-    private fun argument(callee: Declaration, parameter: Int, node: Int, scope: Scope): InlineArgument? {
+    private fun argument(callee: Declaration, parameter: Int, node: Int, scope: Scope, passed: PassedValues? = null): InlineArgument? {
         val lambda = if (acceptsLambda(callee, parameter)) lambda(node, program.manual?.lends(callee, parameter) == true) else null
         if (lambda != null) return InlineArgument(parameter, Flow.NONE, Representation.REFERENCE, lambda).takeIf { flow.isReachable }
         val representation = program.types.stored(scope, callee.tree[parameter, Slot.TYPE])
-        val value = function.lower(node, representation)
+        val value = passed?.lower(node, representation) { function.lower(node, representation) } ?: function.lower(node, representation)
         return InlineArgument(parameter, value, representation).takeIf { flow.isReachable }
     }
 

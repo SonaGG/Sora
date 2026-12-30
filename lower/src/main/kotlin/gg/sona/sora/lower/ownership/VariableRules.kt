@@ -47,7 +47,10 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         val state = walk.state ?: return Content.PLAIN
         val content = sink.content(step.site)
         state.contents[variable] = content
-        variable.owner?.let { walk.closings.give(it, it, isOwned = value != null && content.loans.singleOrNull()?.cell === cell) }
+        variable.owner?.let {
+            if (sink.isMixed) walk.closings.refuse(it)
+            walk.closings.give(it, it, isOwned = value != null && !sink.isTaken && content.loans.singleOrNull()?.cell === cell)
+        }
         return Content.PLAIN
     }
 

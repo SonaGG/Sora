@@ -10,6 +10,11 @@ internal class ClosingRegion(
     val isOwned: Int,
     val onFailure: Join,
     outerHandler: Join?,
+    val representation: Representation,
+    private val closesOnExit: Boolean,
+    val value: () -> Int,
 ) : Region(outerHandler) {
-    override fun finish() = closings.close(this)
+    override fun finish() {
+        if (closesOnExit) closings.close(this)
+    }
 }

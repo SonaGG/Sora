@@ -53,9 +53,11 @@ internal class CallRules(private val walk: OwnershipWalk) {
 
     private fun take(step: Step.Call, demand: Demand, argument: Step, index: Int): Cell {
         val isClosing = step.contract.isClosing
-        val cell = walk.cell(step.slots[index], null, step.type, argument.site)
+        val slot = step.slots[index]
+        val cell = walk.cell(slot, null, slot.type, argument.site)
         val sink = Sink(walk, cell, if (isClosing) Departure.CLOSED else Departure.MOVED, step.site.takeIf { isClosing })
         walk.evaluate(argument, sink)
+        if (sink.isTaken) cell.owner?.let(walk.closings::refuse)
         val isExposed = argument is Step.Read && step.arguments.drop(index + 1).any { canThrow(it) }
         if (isExposed) sink.owner?.let { walk.closings.require(it) }
         if (walk.state == null || sink.ownsContent) return cell.also { if (!isClosing) sink.variable?.let { forsake(it, argument.site) } }

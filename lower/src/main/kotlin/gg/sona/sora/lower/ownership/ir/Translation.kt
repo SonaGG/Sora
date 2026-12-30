@@ -10,6 +10,7 @@ import gg.sona.sora.lower.Scope
 import gg.sona.sora.lower.TraceName
 import gg.sona.sora.lower.ownership.Capture
 import gg.sona.sora.lower.ownership.Label
+import gg.sona.sora.lower.ownership.Ownership
 import gg.sona.sora.lower.ownership.Site
 import gg.sona.sora.lower.ownership.Spot
 import gg.sona.sora.lower.ownership.Step
@@ -77,10 +78,22 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
         return variable
     }
 
-    private fun owner(tree: IrTree, node: Int, type: ValueType): Spot? {
+    fun owner(tree: IrTree, node: Int, type: ValueType, place: Spot = Spot(source, tree[node, Slot.SYMBOL])): Spot? {
         if (closers == null) return null
         val closing = types.classOf(scope, tree[node, Slot.TYPE])?.let(contracts::closing) ?: return null
-        return Spot(source, tree[node, Slot.SYMBOL]).also { closers[it] = Closer(closing, type.isNullable) }
+        return place.also { closers[it] = Closer(closing, type.isNullable) }
+    }
+
+    fun slot(call: Int, node: Int): Variable {
+        val type = type(node)
+        val owner = if (isRepeated || type.ownership != Ownership.OWNED) null else owner(tree, node, type, ClosingPlan.held(source, tree, call, node))
+        return Variable(null, type, site(node), owner = owner)
+    }
+
+    fun constructed(constructor: Declaration, type: Declaration): Spot? {
+        val closing = contracts.closing(type)?.takeUnless { it.isAbstract }
+        if (closers == null || closing == null) return null
+        return Spot(source, constructor[Slot.SYMBOL]).also { closers[it] = Closer(closing, isNullable = false, isExact = true) }
     }
 
     fun spot(node: Int): Spot? = if (closers == null) null else ClosingPlan.spot(source, tree, node)

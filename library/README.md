@@ -140,12 +140,16 @@ functions that the program never calls.
   it to a parameter move it. A parameter with an owned type takes ownership unless it says `@Borrowed` or `@Exclusive`.
 - **Closing** is automatic. A variable or parameter that still owns its value closes it at the end of its block, also when the
   block ends with `return`, `break`, `continue` or an exception. The variable that was declared last closes first. A new value
-  for a `var` closes the old one. Calling `close()` or `use { }` earlier is allowed, but nothing can close a value twice. When
-  only one branch moves a value, the code after it can not use it.
+  for a `var` closes the old one. A value without a variable that is passed on, as in `join(Texture(1), load())`, closes when a
+  later argument throws or leaves the block. Calling `close()` or `use { }` earlier is allowed, but nothing can close a value
+  twice. When only one branch moves a value, the code after it can not use it.
 - **Close it yourself** when a value has no variable, as in `Texture(1).id`, when a lambda that is not inlined moves it, and in
   `tailrec` functions. The build fails when such a value stays open.
 - **Owned fields**: only owned classes can have them, and their `close()` must close each one. To take a value out of a `var`,
   store a new one before other code runs.
+- **Constructors** that throw close the owned fields they already set, the last one first, and then call `close()` of an owned
+  superclass. The `close()` of the class itself does not run, because the object was never complete. A constructor that closes
+  or moves such a field itself has to clean up that field on every path.
 - **Methods** borrow `this`. They need `@Exclusive` to change it and `@Consumes` to close it. Setters count as `@Exclusive`.
 - **Borrows** can be read and passed on as borrows. They can not be stored, returned from a function without `@Borrowed`,
   captured by a lambda that can run later, or used after a suspension point.

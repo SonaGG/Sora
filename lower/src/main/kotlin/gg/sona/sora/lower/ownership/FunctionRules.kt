@@ -39,13 +39,15 @@ internal class FunctionRules(private val function: CheckedFunction, private val 
         val cell = Cell("this", self.type, function.site, self.role.mode)
         cell.depth = -1
         walk.self = cell
+        self.constructed?.let { walk.closings.require(it) }
         state.cells[cell] = Status(isLive = self.role.mode == Mode.OWNED)
         for (variable in self.variables) state.contents[variable] = Content.of(Loan.whole(cell))
         if (self.role == SelfRole.READER) return
-        for ((field, type) in self.fields) {
-            val part = Cell(field.name, type, function.site, Mode.OWNED, cell)
+        for (field in self.fields) {
+            val part = Cell(field.name, field.type, function.site, Mode.OWNED, cell)
+            part.owner = field.owner
             cell.fields[field.name] = part
-            state.cells[part] = if (self.role == SelfRole.CONSTRUCTOR) Status.EMPTY else Status(isLive = true, isEmpty = type.isNullable)
+            state.cells[part] = if (self.role == SelfRole.CONSTRUCTOR) Status.EMPTY else Status(isLive = true, isEmpty = field.type.isNullable)
         }
         if (self.hasOwnedBase && self.role == SelfRole.CLOSER) {
             val base = Cell(CallRules.SUPER, self.type, function.site, Mode.OWNED, cell)

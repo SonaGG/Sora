@@ -25,4 +25,6 @@ fun main() {
     elvis(Part("elvis"))
     paths()
     lambdas()
+    arguments()
+    constructors()
 }

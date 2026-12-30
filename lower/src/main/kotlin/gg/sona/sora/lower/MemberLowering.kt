@@ -37,7 +37,10 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         val slot = slot(field)
         val holder = holder(field, node)
         val value = function.lower(tree[node, Slot.VALUE], slot.representation)
-        if (flow.isReachable) store(holder, slot, value, isVolatile(field))
+        if (!flow.isReachable) return Flow.NONE
+        store(holder, slot, value, isVolatile(field))
+        function.closings.store(field)
+        function.closings.refill(node)
         return Flow.NONE
     }
 
@@ -96,7 +99,9 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         val field = checkNotNull(slot.declaration)
         if (field.constant?.isZero(slot.representation) == true) return
         val value = initialValue(field, slot.representation) ?: return
-        if (flow.isReachable) store(holder, slot, value)
+        if (!flow.isReachable) return
+        store(holder, slot, value)
+        function.closings.store(field)
     }
 
     fun initialValue(field: Declaration, representation: Representation): Int? {

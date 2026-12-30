@@ -5,6 +5,8 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.TypeOperator
 import gg.sona.sora.lower.ownership.Spot
+import gg.sona.sora.lower.ownership.ir.Closer
+import gg.sona.sora.lower.ownership.ir.ClosingPlan
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirType
 
@@ -18,6 +20,7 @@ internal class ClosingLowering(private val context: LoweringContext, private val
     private val regions = context.regions
     private var lent = IrTree.NONE
     private var lentOwner: ClosingRegion? = null
+    val depth: Int get() = regions.depth
 
     inline fun scoped(representation: Representation, action: () -> Int): Int {
         val depth = regions.depth
@@ -38,8 +41,42 @@ internal class ClosingLowering(private val context: LoweringContext, private val
     fun open(symbol: Int) {
         val closer = plan.closer(source, symbol) ?: return
         if (!flow.isReachable) return
-        val isOwned = flow.declare(truth(plan.isFilled(source, symbol)), Representation.BOOLEAN)
-        val region = ClosingRegion(this, Spot(source, symbol), closer, isOwned, flow.join(), flow.handler)
+        val local = function.locals.find(symbol)
+        enter(Spot(source, symbol), closer, plan.isFilled(source, symbol), local.representation) { function.locals.value(local) }
+    }
+
+    fun hold(call: Int, node: Int, value: Int, representation: Representation) {
+        val closer = plan.holder(source, tree, call, node) ?: return
+        if (flow.isReachable) enter(ClosingPlan.held(source, tree, call, node), closer, isFilled = true, representation) { value }
+    }
+
+    fun construct(constructor: Declaration?, delegated: Declaration) {
+        val owner = constructor?.owner ?: return
+        if (plan.isEmpty || !flow.isReachable || program.types.isUnboxed(owner)) return
+        val self = function.locals.self
+        val complete = constructor[Slot.SYMBOL]
+        plan.closer(source, complete)?.let { enter(Spot(source, complete), it, isFilled = true, Representation.REFERENCE, closesOnExit = false) { self } }
+        if (delegated.owner === owner) return
+        for (field in owner.fields) {
+            val closer = plan.closer(source, field[Slot.SYMBOL]) ?: continue
+            val slot = program.shapes.of(owner).slot(field)
+            enter(Spot(source, field[Slot.SYMBOL]), closer, isFilled = false, slot.representation, closesOnExit = false) { function.members.load(self, slot) }
+        }
+    }
+
+    fun store(field: Declaration) {
+        if (!plan.isEmpty) own(regions.closing(Spot(field.source, field[Slot.SYMBOL])))
+    }
+
+    fun refill(node: Int) = own(plan.refilledBy(source, tree, node)?.let(regions::closing))
+
+    private fun own(region: ClosingRegion?) {
+        if (region != null && flow.isReachable) flow.write(region.isOwned, truth(true))
+    }
+
+    private fun enter(owner: Spot, closer: Closer, isFilled: Boolean, representation: Representation, closesOnExit: Boolean = true, value: () -> Int) {
+        val isOwned = flow.declare(truth(isFilled), Representation.BOOLEAN)
+        val region = ClosingRegion(this, owner, closer, isOwned, flow.join(), flow.handler, representation, closesOnExit, value)
         regions.enter(region)
         flow.handler = region.onFailure
     }
@@ -61,6 +98,12 @@ internal class ClosingLowering(private val context: LoweringContext, private val
 
     fun give(region: ClosingRegion) = flow.write(region.isOwned, truth(false))
 
+    fun giveFrom(depth: Int) {
+        if (regions.depth == depth) return
+        regions.closingFrom(depth).forEach(::give)
+        leave(depth, Flow.NONE, Representation.UNIT)
+    }
+
     fun replace(node: Int): ClosingRegion? {
         val symbol = tree[node, Slot.SYMBOL]
         if (!isOwner(symbol)) return null
@@ -79,11 +122,9 @@ internal class ClosingLowering(private val context: LoweringContext, private val
     }
 
     private fun closeOwned(region: ClosingRegion) {
-        val local = function.locals.find(region.owner.symbol)
-        val value = function.locals.value(local)
-        val callee = region.closer.function
-        val call = { calls.close(callee, value, local.representation) }
-        if (!region.closer.isNullable || local.representation != Representation.REFERENCE) return call()
+        val value = region.value()
+        val call = { calls.close(region.closer, value, region.representation) }
+        if (!region.closer.isNullable || region.representation != Representation.REFERENCE) return call()
         whenever(builder.compare(IntPredicate.NE, value, builder.nullRef()), call)
     }
 
@@ -102,7 +143,7 @@ internal class ClosingLowering(private val context: LoweringContext, private val
         while (regions.depth > depth) {
             val region = regions.leave() as ClosingRegion
             flow.handler = region.outerHandler
-            close(region)
+            region.finish()
             if (region.onFailure.edges.isEmpty()) continue
             val normal = flow.join(representation)
             flow.jump(normal, value)

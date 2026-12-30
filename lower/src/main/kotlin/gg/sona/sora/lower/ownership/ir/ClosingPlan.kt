@@ -17,9 +17,15 @@ internal class ClosingPlan(private val closers: Map<Spot, Closer>, private val d
 
     fun isFilled(source: SourceFile, tree: IrTree, node: Int): Boolean = spot(source, tree, node) in decisions.filled
 
+    fun refilledBy(source: SourceFile, tree: IrTree, node: Int): Spot? = if (isEmpty) null else decisions.refills[spot(source, tree, node)]
+
+    fun holder(source: SourceFile, tree: IrTree, call: Int, node: Int): Closer? = if (isEmpty) null else closers[held(source, tree, call, node)]
+
     companion object {
-        val NONE = ClosingPlan(emptyMap(), Decisions(emptySet(), emptyMap(), emptySet()))
+        val NONE = ClosingPlan(emptyMap(), Decisions(emptySet(), emptyMap(), emptySet(), emptyMap()))
 
         fun spot(source: SourceFile, tree: IrTree, node: Int) = Spot(source, tree[node, Slot.SYMBOL], tree[node, Slot.START_OFFSET])
+
+        fun held(source: SourceFile, tree: IrTree, call: Int, node: Int) = Spot(source, tree[call, Slot.SYMBOL], tree[node, Slot.START_OFFSET])
     }
 }

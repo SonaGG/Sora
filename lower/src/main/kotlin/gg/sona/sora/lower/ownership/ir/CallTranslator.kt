@@ -16,6 +16,7 @@ import gg.sona.sora.lower.ownership.Mode
 import gg.sona.sora.lower.ownership.Ownership
 import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.ValueType
+import gg.sona.sora.lower.ownership.Variable
 
 internal class CallTranslator(private val translation: Translation) {
     private val tree = translation.tree
@@ -46,7 +47,15 @@ internal class CallTranslator(private val translation: Translation) {
     private fun plainCall(node: Int, callee: Declaration): Step {
         val arguments = nodes(node).map { if (tree.kind(it) == NodeKind.MISSING) null else translation.expressions.translate(it) }
         val isSuper = tree.kind(node) == NodeKind.CALL && tree[node, Slot.SUPER] != IrTree.NONE
-        return Step.Call(translation.site(node), contracts.of(callee), arguments, translation.type(node), isSuper)
+        val contract = contracts.of(callee)
+        val type = translation.type(node)
+        return Step.Call(translation.site(node), contract, arguments, type, slots(node, arguments, contract, type), isSuper)
+    }
+
+    private fun slots(node: Int, arguments: List<Step?>, contract: Contract, type: ValueType): List<Variable> = nodes(node).mapIndexed { index, argument ->
+        val step = arguments[index]
+        val isHeld = step != null && step !is Step.Read && !contract.isClosing && contract.demands.getOrNull(index)?.mode == Mode.OWNED
+        if (isHeld) translation.slot(node, argument) else Variable(null, type, translation.site(node))
     }
 
     private fun builtin(name: String, node: Int): Step {
@@ -70,7 +79,7 @@ internal class CallTranslator(private val translation: Translation) {
         val receiver = if (callee[Slot.DISPATCH_RECEIVER] == IrTree.NONE) null else arguments.first()
         val site = translation.site(node)
         if (callee.node == property[Slot.GETTER_FUNCTION]) return Step.ReadField(site, receiver, describe(field), translation.type(node))
-        return Step.WriteField(site, receiver, describe(field), types.of(field.scope, field[Slot.TYPE]), arguments.last())
+        return Step.WriteField(site, receiver, describe(field), types.of(field.scope, field[Slot.TYPE]), arguments.last(), translation.spot(node))
     }
 
     fun readField(node: Int): Step {
@@ -83,7 +92,7 @@ internal class CallTranslator(private val translation: Translation) {
         val site = translation.site(node)
         val value = translation.expressions.translate(tree[node, Slot.VALUE])
         val field = translation.resolve(node) ?: return Step.Kept(site, listOf(value), "a field")
-        return Step.WriteField(site, receiver(node), describe(field), types.of(field.scope, field[Slot.TYPE]), value)
+        return Step.WriteField(site, receiver(node), describe(field), types.of(field.scope, field[Slot.TYPE]), value, translation.spot(node))
     }
 
     private fun receiver(node: Int): Step? = tree[node, Slot.RECEIVER].takeIf { it != IrTree.NONE }?.let(translation.expressions::translate)
@@ -107,7 +116,7 @@ internal class CallTranslator(private val translation: Translation) {
         val callee = translation.resolve(node) ?: return Step.Kept(translation.site(node), arguments(node), "an unknown constructor")
         val contract = contracts.of(callee)
         val arguments = nodes(node).map { if (tree.kind(it) == NodeKind.MISSING) null else translation.expressions.translate(it) }
-        return Step.Call(translation.site(node), Contract(contract.name, contract.demands, Mode.ORDINARY), arguments, UNIT)
+        return Step.Call(translation.site(node), Contract(contract.name, contract.demands, Mode.ORDINARY), arguments, UNIT, slots(node, arguments, contract, UNIT))
     }
 
     private fun requirements(node: Int, callee: Declaration): List<Step> {

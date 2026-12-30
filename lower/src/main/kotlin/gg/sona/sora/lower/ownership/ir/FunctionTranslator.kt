@@ -11,6 +11,7 @@ import gg.sona.sora.lower.ownership.Contract
 import gg.sona.sora.lower.ownership.Mode
 import gg.sona.sora.lower.ownership.Ownership
 import gg.sona.sora.lower.ownership.SelfFacts
+import gg.sona.sora.lower.ownership.SelfField
 import gg.sona.sora.lower.ownership.SelfRole
 import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.Variable
@@ -67,9 +68,13 @@ internal class FunctionTranslator(private val translation: Translation) {
             contract.demands.first().mode == Mode.EXCLUSIVE -> SelfRole.WRITER
             else -> SelfRole.READER
         }
-        val fields = owner.fields.map { translation.calls.describe(it) to types.of(it.scope, it[Slot.TYPE]) }.filter { ownership == Ownership.OWNED && it.second.isOwned }
-        val hasOwnedBase = types.resolver.superclass(owner)?.let { types.ownership(it) == Ownership.OWNED && it.functions.any(contracts::isClosing) } == true
-        return SelfFacts(variables, types.ofClass(owner), role, fields, hasOwnedBase)
+        val fields = if (ownership != Ownership.OWNED) emptyList() else owner.fields.mapNotNull { field ->
+            val type = types.of(field.scope, field[Slot.TYPE])
+            if (type.isOwned) SelfField(translation.calls.describe(field).name, type, if (role == SelfRole.CONSTRUCTOR) translation.owner(field.tree, field.node, type) else null) else null
+        }
+        val base = types.resolver.superclass(owner)?.takeIf { types.ownership(it) == Ownership.OWNED && it.functions.any(contracts::isClosing) }
+        val constructed = if (!isConstructor || ownership != Ownership.OWNED) null else if (role == SelfRole.CONSTRUCTOR) base else owner
+        return SelfFacts(variables, types.ofClass(owner), role, fields, base != null, constructed?.let { translation.constructed(function, it) })
     }
 
     private fun callsBase(function: Declaration, owner: Declaration): Boolean {

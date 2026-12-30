@@ -8,6 +8,7 @@ internal class Closings {
     private val reports = ArrayList<Pair<Spot, () -> Unit>>()
     private val reads = HashMap<Spot, MutableSet<Step.Read>>()
     private val moves = HashMap<Step.Read, MutableSet<Spot>>()
+    private val refills = HashMap<Spot, MutableSet<Spot>>()
     private val values = HashMap<Pair<Spot, Spot>, MutableSet<Boolean>>()
 
     fun refuse(owner: Spot) {
@@ -28,6 +29,10 @@ internal class Closings {
         values.getOrPut(place to owner, ::HashSet).add(isOwned)
     }
 
+    fun refill(place: Spot?, owner: Spot) {
+        if (place == null) refuse(owner) else refills.getOrPut(place, ::HashSet).add(owner)
+    }
+
     fun require(owner: Spot, isPartial: Boolean = false, report: (() -> Unit)? = null) {
         needed += owner
         if (isPartial) partial += owner
@@ -40,11 +45,13 @@ internal class Closings {
             if (isAmbiguous) refused += owners
         }
         for ((place, owned) in values) if (owned.size > 1) refused += place.second
+        for (owners in refills.values) if (owners.size > 1) refused += owners
         refused += partial.filter { it in handed }
         for ((owner, report) in reports) if (owner in refused) report()
         val owners = needed - refused
         val moved = moves.entries.filter { it.value.first() in owners }.associate { checkNotNull(it.key.spot) to it.value.first() }
         val filled = values.entries.filter { it.key.second in owners && it.value.single() }.mapTo(HashSet()) { it.key.first }
-        return Decisions(owners, moved, filled)
+        val refilled = refills.mapValues { it.value.first() }.filterValues { it in owners }
+        return Decisions(owners, moved, filled, refilled)
     }
 }

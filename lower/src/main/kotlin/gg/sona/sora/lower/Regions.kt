@@ -13,6 +13,8 @@ internal class Regions(private val flow: Flow) {
 
     fun closing(owner: Spot): ClosingRegion? = regions.lastOrNull { it is ClosingRegion && it.owner == owner } as ClosingRegion?
 
+    fun closingFrom(depth: Int): List<ClosingRegion> = regions.drop(depth).filterIsInstance<ClosingRegion>()
+
     fun unwindTo(depth: Int) {
         if (regions.size <= depth) return
         val saved = regions.toList()

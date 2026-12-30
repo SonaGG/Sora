@@ -140,3 +140,89 @@ again
 close suspended
 completes false
 close captured
+close left
+caught second
+one and two
+close two
+close one
+close first
+caught constructor
+close chosen
+caught choice
+close inner
+close outer
+caught nested
+close ticket 5
+caught ticket
+close default
+caught default
+whole 1 other 1
+close other 1
+close whole
+close inlined
+caught inline
+8
+close passed
+close careful
+caught careful
+close before null
+before given and given
+close given
+close before given
+joined
+round 0 and next 0
+close next 0
+close round 0
+close round 1
+broke
+moved and last
+close last
+close moved
+replaced slot
+close slot
+close slot
+close changed
+caught replaces failed
+built full wheel
+close machine
+close full engine
+close full wheel
+close ticket 4
+close full spare
+built plain wheel
+close machine
+close plain engine
+close plain wheel
+close ticket 5
+close full broken spare
+close ticket 11
+close full broken wheel
+close full broken engine
+caught machine full broken
+close ticket 6
+close broken wheel
+close broken engine
+caught machine broken
+close machine
+close late engine
+close late wheel
+close ticket 4
+caught secondary late
+built car door
+close car
+close car door
+close car window
+close machine
+close car engine
+close car wheel
+close ticket 3
+close ticket 10
+close car broken wheel
+close car broken engine
+caught machine car broken
+close car cracked door
+close machine
+close car cracked engine
+close car cracked wheel
+close ticket 11
+caught car car cracked

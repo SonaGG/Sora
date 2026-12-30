@@ -29,13 +29,18 @@ internal sealed interface Step {
 
     class ReadField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType) : Step
 
-    class WriteField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType, val value: Step) : Step
+    class WriteField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType, val value: Step, val spot: Spot? = null) : Step
 
     class Singleton(override val site: Site, val type: ValueType) : Step
 
-    class Call(override val site: Site, val contract: Contract, val arguments: List<Step?>, val type: ValueType, val isSuper: Boolean = false) : Step {
-        val slots = arguments.map { Variable(null, type, site) }
-    }
+    class Call(
+        override val site: Site,
+        val contract: Contract,
+        val arguments: List<Step?>,
+        val type: ValueType,
+        val slots: List<Variable> = arguments.map { Variable(null, type, site) },
+        val isSuper: Boolean = false,
+    ) : Step
 
     class Agree(override val site: Site, val name: String, val demands: List<Pair<Variable, Demand>>) : Step
 

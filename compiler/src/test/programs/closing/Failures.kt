@@ -15,7 +15,7 @@ fun failures() {
     finishes()
 }
 
-private fun attempt(action: () -> Unit) {
+fun attempt(action: () -> Unit) {
     try {
         action()
     } catch (failure: Broken) {

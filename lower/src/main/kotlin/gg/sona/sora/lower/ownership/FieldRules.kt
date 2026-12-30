@@ -81,7 +81,7 @@ internal class FieldRules(private val walk: OwnershipWalk) {
         if (!sink.ownsContent) return walk.refuseKeeping(Content(sink.loans), step.value.site, field.describe()).let { Content.PLAIN }
         val part = receiver.loans.singleOrNull()?.takeIf { it.isWhole && it.cell === walk.self }?.cell?.fields?.get(field.name)
         when {
-            part != null -> fill(part, value, step.site)
+            part != null -> fill(part, value, step)
             field.isStatic && !field.isMutable -> Unit
             field.isStatic -> violations.report(step.site, "stores an owned value in the global variable `${field.name}`, which nothing closes", advice = "Make it a val, or keep it in a Mutex.")
             field.ownership != Ownership.OWNED -> violations.report(step.site, "stores an owned value in `${field.name}`, but ${field.owner} is not @Owned, so nothing closes it", advice = "Annotate ${field.owner.substringAfterLast('/')} with @Owned and close the field in its close().")
@@ -91,12 +91,18 @@ internal class FieldRules(private val walk: OwnershipWalk) {
         return Content.PLAIN
     }
 
-    private fun fill(part: Cell, value: Status, site: Site) {
+    private fun fill(part: Cell, value: Status, step: Step.WriteField) {
+        val site = step.site
         val state = checkNotNull(walk.state)
         val old = state.cells[part]
         if (old?.isLive == true) {
             val notes = listOfNotNull(old.gone?.let { "${it.departure.past} on another path" to it.site })
             violations.report(site, "overwrites the field ${part.describe()}, which still owns its old value", notes, "Take the old value into a variable first and close it afterwards.")
+        }
+        old?.gone?.receiver?.let { receiver ->
+            val holding = state.cells[receiver]
+            val owner = receiver.owner
+            if (owner != null && holding?.isLive == true) if (holding.gone == null) walk.closings.refill(step.spot, owner) else walk.closings.refuse(owner)
         }
         walk.moves.end(Loan.whole(part), Broken("was replaced", site))
         state.cells[part] = value

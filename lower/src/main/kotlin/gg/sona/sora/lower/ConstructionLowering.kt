@@ -37,12 +37,16 @@ internal class ConstructionLowering(
 
     fun delegate(node: Int, self: Int): Int {
         val constructor = context.resolve(node)
-        if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) return Flow.NONE
+        if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) {
+            function.closings.construct(context.container, constructor)
+            return Flow.NONE
+        }
         if (program.objective.isExternal(checkNotNull(constructor.owner))) return function.messages.delegate(node, constructor, self)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
         if (ListStorage.startsEmpty(context.container) && ListStorage.isBuiltBy(constructor)) arguments.values[0] = builder.const(MirType.I32, 0)
         if (program.types.isUnboxed(checkNotNull(constructor.owner))) enterValue(arguments)
         else calls.construct(arguments, self)
+        function.closings.construct(context.container, constructor)
         return Flow.NONE
     }
 

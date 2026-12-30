@@ -7,6 +7,7 @@ import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.SyntheticBodyKind
 import gg.sona.sora.lower.manual.ManualLowering
 import gg.sona.sora.lower.manual.ManualStorage
+import gg.sona.sora.lower.ownership.ir.Closer
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirType
 
@@ -31,7 +32,9 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val manual = ManualLowering(context, function)
     private val nativeElements = NativeElementLowering(context, function)
 
-    fun lower(node: Int, expected: Representation): Int {
+    fun lower(node: Int, expected: Representation): Int = lowerCall(node, expected).also { function.closings.refill(node) }
+
+    private fun lowerCall(node: Int, expected: Representation): Int {
         val own = function.representation(node)
         val name = context.source.name(context.symbol(node))
         builtin(name, node, expected)?.let { return function.coerce(it, own, expected) }
@@ -120,7 +123,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         captured.forEachIndexed { index, capture -> values[index] = function.captured(capture) }
         var count = captured.size
         val lent = ArrayList<Int>()
-        val given = ArrayList<ClosingRegion>(0)
+        val passed = PassedValues(function.closings, node)
         for (index in isMissing.indices) {
             if (isMissing[index]) continue
             val vararg = omitted[index]
@@ -128,14 +131,13 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             context.isOwning = isLent || manual != null && manual.gives(callee, callee.parameters[index])
             if (isLent) context.lent = lent
             values[count++] = if (vararg != null) builder.objectAddress(program.arrays.empty(vararg))
-            else function.closings.lend(nodes[index]) { function.lower(nodes[index], full.parameters[index + skipped]) }
-            function.closings.takeLent()?.let(given::add)
+            else passed.lower(nodes[index], full.parameters[index + skipped]) { function.lower(nodes[index], full.parameters[index + skipped]) }
             context.isOwning = false
             context.lent = null
-            if (!flow.isReachable) return null
+            if (!flow.isReachable) return null.also { passed.finish() }
             if (isLent) lent += values[count - 1]
         }
-        given.forEach(function.closings::give)
+        passed.finish()
         if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values, lent)
         val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || isMissing.getOrNull(index - skipped) != true }, full.result)
         return CallArguments(target, signature, program.defaults(target, isMissing, signature), values, lent)
@@ -228,20 +230,29 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.scope, callee.tree[parameter, Slot.TYPE])) else null
     }
 
-    fun close(callee: Declaration, value: Int, representation: Representation) {
+    fun close(closer: Closer, value: Int, representation: Representation) {
+        val callee = closer.function
         val signature = program.signature(callee)
         val receiver = function.coerce(value, representation, signature.parameters.first())
         if (!flow.isReachable) return
-        if (callee.isVirtual) invoke(program.dispatch.selector(callee).index, signature, intArrayOf(receiver)) else direct(callee, signature, intArrayOf(receiver))
+        when {
+            closer.isExact -> exact(callee, signature, intArrayOf(receiver))
+            callee.isVirtual -> invoke(program.dispatch.selector(callee).index, signature, intArrayOf(receiver))
+            else -> direct(callee, signature, intArrayOf(receiver))
+        }
     }
 
     private fun callSuper(qualifier: SymbolReference, arguments: CallArguments): Int {
         val superclass = program.resolver.resolve(context.scope, qualifier)
         val target = program.resolver.implementation(superclass, arguments.callee) ?: arguments.callee
-        program.manualFunctions.bodyOf(target)?.let { return invoke(program.adapt(it, program.signature(target), arguments.signature, target, emptyList()), arguments.signature, arguments.values) }
-        if (target === arguments.callee) return direct(target, arguments.signature, arguments.values)
-        return invoke(program.bridge(target, arguments.signature), arguments.signature, arguments.values)
+        if (target === arguments.callee) return exact(target, arguments.signature, arguments.values)
+        return body(target, arguments.signature, arguments.values) ?: invoke(program.bridge(target, arguments.signature), arguments.signature, arguments.values)
     }
+
+    private fun exact(target: Declaration, signature: Signature, arguments: IntArray): Int = body(target, signature, arguments) ?: direct(target, signature, arguments)
+
+    private fun body(target: Declaration, signature: Signature, arguments: IntArray): Int? =
+        program.manualFunctions.bodyOf(target)?.let { invoke(program.adapt(it, program.signature(target), signature, target, emptyList()), signature, arguments) }
 
     private companion object {
         const val ASSERT = "kotlin/assert"
