@@ -40,6 +40,8 @@ class MirFunction(
 
     val isDeclaration: Boolean get() = blockStarts.size == 0
 
+    val isEmptied: Boolean get() = heads.size == 1 && op(0) == MirOp.UNREACHABLE
+
     fun op(instruction: Int): MirOp = OPS[heads[instruction] and 0xFF]
 
     fun type(instruction: Int): MirType = TYPES[heads[instruction] ushr 8 and 0xFF]
@@ -78,13 +80,18 @@ class MirFunction(
     }
 
     fun emptied(): MirFunction {
-        val result = MirFunction(name, returnType, parameterTypes, flags, copies, results)
+        val result = undefined()
         val builder = MirBuilder(result)
         builder.startBlock()
         builder.unreachable()
+        result.trim()
+        return result
+    }
+
+    fun undefined(): MirFunction {
+        val result = MirFunction(name, returnType, parameterTypes, flags, copies, results)
         result.origin = origin
         result.identity = identity
-        result.trim()
         return result
     }
 

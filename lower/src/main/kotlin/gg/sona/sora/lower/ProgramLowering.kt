@@ -102,6 +102,7 @@ class ProgramLowering(
         if (!checksCasts && usesFieldFacts) specialize()
         survey?.separate(this)
         if (!checksCasts) allocations = ProgramFacts(this, usesFieldFacts).apply(main?.let(::function))
+        if (!checksCasts) boxes.fill(fill)
         return module
     }
 

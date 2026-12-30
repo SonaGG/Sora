@@ -32,14 +32,18 @@ internal class BoxTable(private val program: ProgramLowering) {
     fun isBoxing(function: Int): Boolean = functions.containsValue(function)
 
     fun fill(function: Int) {
-        val builder = MirBuilder(program.module.functions[function])
+        val body = program.module.functions[function].undefined()
+        val builder = MirBuilder(body)
         builder.startBlock()
         for ((kind, table) in tables) {
+            if (program.module.functions[functions.getValue(kind)].isEmptied) continue
             val type = builder.globalAddress(program.classes.box(Representation(kind)).typeInfo)
             val first = builder.const(MirType.I32, FIRST.getValue(kind).toLong())
             builder.call(program.runtime.fillBoxes, MirType.VOID, builder.objectAddress(table), type, first)
         }
         builder.ret()
+        body.trim()
+        program.module.replace(function, body)
     }
 
     private fun table(kind: ValueKind): Int = tables.getOrPut(kind) {
