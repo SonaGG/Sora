@@ -33,6 +33,7 @@ private:
     const segment_command_64* contents_ = nullptr;
     const dyld_info_command* information_ = nullptr;
     const section_64* section_ = nullptr;
+    bool isFixed_ = false;
 };
 
 }

@@ -10,6 +10,8 @@
 #include "Platform.h"
 #include "PointerPositions.h"
 
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
+
 namespace sora {
 
 namespace {
@@ -17,7 +19,7 @@ namespace {
 constexpr uintptr_t kPageSize = 1 << 14;
 constexpr const char* kFailure = "cannot move the program to high memory";
 constexpr unsigned kAttempts = 1000;
-constexpr const char* kFixedSections[] = {"__objc_", "__cfstring", "__thread_vars", "__mod_init_func"};
+constexpr char kFixedSections[][16] = {"__objc_", "__cfstring", "__thread_vars", "__mod_init_func"};
 
 }
 
@@ -101,22 +103,19 @@ void ImageView::movePointer(uintptr_t address) {
 
 bool ImageView::isFixed(uintptr_t address) {
     auto holds = [&](const section_64& section) { return address - slide_ - section.addr < section.size; };
-    if (!section_ || !holds(*section_)) {
-        section_ = nullptr;
-        for (uint32_t index = 0; index < segmentCount_; ++index) {
-            auto& segment = *segments_[index];
-            if (address - slide_ - segment.vmaddr >= segment.vmsize) continue;
-            auto* sections = reinterpret_cast<const section_64*>(&segment + 1);
-            for (uint32_t place = 0; place < segment.nsects; ++place) {
-                if (holds(sections[place])) section_ = sections + place;
-            }
+    if (section_ && holds(*section_)) return isFixed_;
+    section_ = nullptr;
+    for (uint32_t index = 0; index < segmentCount_; ++index) {
+        auto* sections = reinterpret_cast<const section_64*>(segments_[index] + 1);
+        for (uint32_t place = 0; place < segments_[index]->nsects; ++place) {
+            if (holds(sections[place])) section_ = sections + place;
         }
-        if (!section_) return true;
     }
-    for (auto* name : kFixedSections) {
-        if (!strncmp(section_->sectname, name, strlen(name))) return true;
-    }
-    return false;
+    isFixed_ = !section_;
+    for (auto& name : kFixedSections) isFixed_ |= section_ && !strncmp(section_->sectname, name, strlen(name));
+    return isFixed_;
 }
 
 }
+
+#pragma clang attribute pop
