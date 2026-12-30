@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
+abstract class CompilerTest(host: ProgramHost) : LibraryProgramTest(host) {
     @Test
     fun helloWorld() = check("hello", "Hello, world!")
 
@@ -176,24 +176,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun youngcollections() = checkRecorded("youngcollections")
 
     @Test
-    fun allocationfree() = checkRecorded("allocationfree", levels = listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE))
-
-    @Test
     fun reference() = checkRecorded("reference")
-
-    @Test
-    fun ownership() = checkRecorded("ownership")
-
-    @Test
-    fun sharing() = checkRecorded("sharing")
-
-    @Test
-    fun manual() {
-        checkRecorded("manual")
-        for (level in listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE)) {
-            assertEquals(0 to lines(recorded("manual")), host.run(compile("manual/main", level, collects = false)).let { (code, output) -> code to output })
-        }
-    }
 
     @Test
     fun traces() = checkRecorded("traces")

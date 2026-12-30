@@ -13,6 +13,7 @@ internal class Scope(
     val site: InlineSite? = null,
 ) {
     private val locals = HashMap<Int, Declaration>()
+    private val inferred = HashMap<Int, TypeArgument>()
     val representations: MutableMap<Int, Representation>? = if (typeArguments.isEmpty()) null else HashMap()
 
     val unit: String get() = target?.origin ?: source.unit
@@ -23,7 +24,12 @@ internal class Scope(
 
     operator fun get(symbol: SymbolReference): Declaration? = if (locals.isEmpty()) null else locals[symbol.code]
 
-    fun typeArgument(parameter: SymbolReference): TypeArgument? = typeArguments[parameter.code]
+    fun typeArgument(parameter: SymbolReference): TypeArgument? =
+        typeArguments[parameter.code] ?: if (inferred.isEmpty()) null else inferred[parameter.code]
+
+    fun bind(parameter: SymbolReference, argument: TypeArgument) {
+        inferred[parameter.code] = argument
+    }
 
     fun declare(tree: IrTree, node: Int): Declaration =
         locals[tree[node, Slot.SYMBOL]] ?: Declaration(this, tree, node, null, isLocalRoot = true).also(::register)

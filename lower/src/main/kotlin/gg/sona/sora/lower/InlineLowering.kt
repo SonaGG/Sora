@@ -117,10 +117,10 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     private fun isMissing(arguments: List<Int>, index: Int): Boolean = index >= arguments.size || tree.kind(arguments[index]) == NodeKind.MISSING
 
     private fun typeArguments(node: Int, callee: Declaration): Map<Int, TypeArgument> {
-        val block = tree[node, Slot.TYPE_ARGUMENTS]
+        val inference = TypeInference(context.scope, context.container)
         return callee.typeParameters.withIndex().associate { (index, parameter) ->
             val isReified = TypeParameterFlags(callee.tree[parameter, Slot.FLAGS]).isReified
-            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(context.scope, tree.element(block, index), isReified, context.container)
+            callee.tree[parameter, Slot.SYMBOL] to inference.argument(tree, node, callee, index, isReified)
         }
     }
 }

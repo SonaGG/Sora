@@ -9,7 +9,7 @@ import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.lower.Annotations
 import gg.sona.sora.lower.Declaration
 import gg.sona.sora.lower.Scope
-import gg.sona.sora.lower.TypeArgument
+import gg.sona.sora.lower.TypeInference
 import gg.sona.sora.lower.ownership.Contract
 import gg.sona.sora.lower.ownership.Field
 import gg.sona.sora.lower.ownership.Mode
@@ -131,9 +131,9 @@ internal class CallTranslator(private val translation: Translation) {
 
     private fun enter(node: Int, callee: Declaration): Step {
         val site = translation.site(node)
-        val block = tree[node, Slot.TYPE_ARGUMENTS]
+        val inference = TypeInference(translation.scope, container = null)
         val arguments = callee.typeParameters.withIndex().associate { (index, parameter) ->
-            callee.tree[parameter, Slot.SYMBOL] to TypeArgument(translation.scope, tree.element(block, index), isReified = true, container = null)
+            callee.tree[parameter, Slot.SYMBOL] to inference.argument(tree, node, callee, index, isReified = true)
         }
         val scope = Scope(callee.source, arguments, caller = translation.scope)
         val inner = Translation(types, contracts, scope, callee, site)
