@@ -11,6 +11,7 @@ import java.nio.file.attribute.FileTime
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.io.path.createDirectories
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -117,6 +118,16 @@ class IncrementalBuildTest {
         val all = build(compiler, "original").second.compiledUnits
         assertEquals(all, build(compiler, "original", debuggable = true).second.compiledUnits)
         assertEquals(emptySet(), build(compiler, "original").second.compiledUnits)
+    }
+
+    @Test
+    fun restoredProgramsCanRun() {
+        val cache = open(store)
+        val compiler = Compiler.fromSystemProperties(cache)
+        val output = build(compiler, "original").first
+        cache.finish()
+        output.deleteExisting()
+        assertTrue(Files.isExecutable(build(compiler, "original").first))
     }
 
     @Test
