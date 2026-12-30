@@ -12,6 +12,8 @@ public:
         arrays_.initialize();
     }
 
+    bool contains(const CompressedReference* slot) const { return __atomic_load_n(space_->marks().linesOf(slot), __ATOMIC_RELAXED); }
+
     template <typename Log>
     bool add(Object* array, const CompressedReference* begin, const CompressedReference* end, Log log) {
         size_t added = 0;

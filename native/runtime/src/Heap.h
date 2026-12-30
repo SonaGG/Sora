@@ -24,6 +24,10 @@ public:
     void initialize();
     Object* allocate(TypeInfo* type, uint32_t elementCount);
     void remember(Object* object);
+    void rememberElement(Object* array, const CompressedReference* element) {
+        if (old_.isLarge(array) && dirty_.contains(element)) return;
+        remember(array, element, 1);
+    }
     void remember(Object* array, const CompressedReference* begin, size_t count);
     void keep(Object* object) { marker_.add(object); }
     Object* pin(Object* object);
