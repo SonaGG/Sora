@@ -1,7 +1,7 @@
 package gg.sona.sora.lower.ownership
 
 internal class ExceptionRules(private val walk: OwnershipWalk) {
-    private val caught = HashSet<Variable>()
+    private val caught = HashMap<Variable, Frame.Guard>()
 
     fun interrupt(site: Site) {
         val state = walk.state ?: return
@@ -13,9 +13,21 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
         val content = walk.evaluate(step.value)
         val state = walk.state ?: return Content.PLAIN
         if (content.isTracked) walk.refuseKeeping(content, step.site, "an exception")
-        if (content.variable in caught) nearest()?.interrupt(state) else leave(step.site, step.types)
+        val origin = caught[content.variable]
+        if (origin == null) leave(step.site, step.types) else rethrow(origin, state)
         walk.state = null
         return Content.PLAIN
+    }
+
+    private fun rethrow(origin: Frame.Guard, state: State) {
+        nearest()?.interrupt(state)
+        for ((site, raised) in origin.thrown.toList()) {
+            val (thrown, types) = raised
+            walk.state = state.copy().also { copy ->
+                for (cell in state.cells.keys) if (thrown.cells[cell]?.isLive != true) copy.change(cell) { it.copy(isLive = false) }
+            }
+            leave(site, types)
+        }
     }
 
     fun leave(site: Site, types: Set<String>) {
@@ -44,7 +56,8 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
         for (handler in step.handlers) {
             walk.state = guard.thrown.values.fold(guard.interrupted?.copy()) { state, (thrown, _) -> State.join(state, thrown) } ?: break
             unlock()
-            caught.add(handler.variable)
+            keepLost()
+            caught[handler.variable] = guard
             val value = guarded(late) { walk.evaluate(handler.body, sink) }
             if (walk.state == null) continue
             walk.moves.promote(value, walk.depth)
@@ -77,8 +90,18 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
     private fun finish(step: Step.Attempt, state: State?): State? {
         walk.state = state ?: return null
         unlock()
-        if (step.finalizer != null) walk.evaluate(step.finalizer)
+        if (step.finalizer != null) {
+            keepLost()
+            walk.depth++
+            walk.evaluate(step.finalizer)
+            walk.depth--
+        }
         return walk.state
+    }
+
+    private fun keepLost() {
+        val depth = walk.depth + 1
+        for (cell in walk.state?.cells?.keys.orEmpty()) if (cell.depth > depth) cell.depth = depth
     }
 
     private fun unlock() {

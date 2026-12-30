@@ -106,6 +106,20 @@ closes again:1
 closes default:0
 closes given:0
 0
+outer:0 3
+closes inner 0:0
+outer:0 3
+closes inner 1:0
+closes outer:0
+3
+closes tried:0
+0
+finally
+closes kept:0
+closes kept:0
+no name
+closes kept:0
+too long
 handle lent:0
 handle lent:0
 22 4

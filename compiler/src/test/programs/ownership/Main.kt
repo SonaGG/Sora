@@ -6,6 +6,7 @@ fun main() {
     borrows()
     classes()
     tricky()
+    interrupted()
     lending()
     ownership.porting.main()
 }

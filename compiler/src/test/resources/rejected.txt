@@ -189,6 +189,14 @@ Wrong.kt:10:14: rejected.classes.Wrong.read treats `handle` differently than rej
     Use the same annotations as the overridden function.
 Wrong.kt:13:14: rejected.classes.Wrong.next treats `this` differently than rejected.classes.Reader.next, which it overrides
     Use the same annotations as the overridden function.
+Interrupted.kt:8:13: rejected.moves.swallows closes or moves `lost` only on some paths
+    closed at Interrupted.kt:10:18
+    lost when an exception leaves the block at Interrupted.kt:6:5
+    Close or move it on the other paths too.
+Interrupted.kt:18:5: rejected.moves.throwsInside closes or moves `lost` only on some paths
+    closed at Interrupted.kt:20:10
+    left by an exception at Interrupted.kt:19:25
+    Close or move it on the other paths too.
 Leaking.kt:8:32: rejected.moves.Leaking.close does not close or move the field `handle`
     Every owned part must be closed exactly once.
 Moves.kt:11:20: rejected.moves.useAfterMove uses `handle` after it was moved
@@ -224,6 +232,7 @@ Moves.kt:62:5: rejected.moves.leaksWhenFailing never closes or moves `handle`
     Call close(), wrap the code in use { }, or move it to another owner.
 Moves.kt:69:9: rejected.moves.leaksWhenCaught closes or moves `handle` only on some paths
     closed at Moves.kt:71:16
+    lost when an exception leaves the block at Moves.kt:68:5
     Close or move it on the other paths too.
 Moves.kt:78:5: rejected.moves.movesInLoop closes or moves `handle` only on some paths
     moved at Moves.kt:79:34
