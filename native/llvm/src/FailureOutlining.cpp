@@ -11,6 +11,10 @@ namespace {
 constexpr unsigned kFewestCalls = 2;
 constexpr llvm::StringLiteral kThrowName = "sora_throw";
 
+bool hasOneEnd(const Blocks& region) {
+    return llvm::count_if(region, [](auto* block) { return llvm::isa<llvm::UnreachableInst>(block->getTerminator()); }) == 1;
+}
+
 llvm::DebugLoc failurePosition(const Blocks& region) {
     llvm::DebugLoc position;
     for (auto& instruction : *region.back()) {
@@ -44,7 +48,7 @@ void outlineFailures(llvm::Function& function) {
         bool isStart = block != &function.getEntryBlock() && llvm::all_of(llvm::predecessors(block), [&](auto* previous) { return !failing.contains(previous); });
         if (!isStart || block->isEHPad() || !dominators.isReachableFromEntry(block)) continue;
         auto region = regionFrom(block, dominators);
-        if (callsIn(region) >= kFewestCalls) regions.push_back(std::move(region));
+        if (callsIn(region) >= kFewestCalls && hasOneEnd(region)) regions.push_back(std::move(region));
     }
     if (regions.empty()) return;
     llvm::CodeExtractorAnalysisCache cache(function);
