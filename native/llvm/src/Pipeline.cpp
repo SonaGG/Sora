@@ -7,6 +7,7 @@
 #include "Format.h"
 #include "FrameTables.h"
 #include "GlobalChecks.h"
+#include "IndexRanges.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
@@ -64,6 +65,7 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(JumpSplittingPass());
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
+    passes.addPass(IndexRangesPass());
     passes.addPass(RangeSplittingPass());
     groupChecks(passes, false);
     passes.addPass(llvm::InstCombinePass());
