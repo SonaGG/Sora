@@ -68,6 +68,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
+        settings.UseInitArray = true;
         settings.TrapUnreachable = triple.isOSBinFormatELF();
         settings.NoTrapAfterNoreturn = true;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple, options.shared),
