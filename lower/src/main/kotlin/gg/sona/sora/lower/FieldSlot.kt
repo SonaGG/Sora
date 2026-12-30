@@ -11,4 +11,6 @@ internal class FieldSlot(
     val declaration: Declaration? get() = key as? Declaration
 
     val parts: List<FieldSlot> = parts.ifEmpty { listOf(this) }
+
+    val untracked: FieldSlot get() = FieldSlot(key, representation, offset, 0, 0, if (representation.isTuple) parts.map(FieldSlot::untracked) else emptyList())
 }

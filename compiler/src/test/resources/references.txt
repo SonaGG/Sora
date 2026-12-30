@@ -33,3 +33,6 @@ true
 <1>
 4
 4
+[[true, false, true, false], [false, true, false, true], [true, false, true, false], [false, true, false, true]]
+false false true missing x
+false false any 5 any null

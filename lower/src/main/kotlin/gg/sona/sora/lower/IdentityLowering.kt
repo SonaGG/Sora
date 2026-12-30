@@ -33,7 +33,7 @@ internal class IdentityLowering(
         flow.enterFalse(isNull)
         requireTrue(builder.call(program.typeTests.test(closure), MirType.I1, other), result)
         for (slot in compared(closure)) {
-            requireTrue(equality.compare(members.load(context.parameter(0), slot), members.load(other, slot), slot.representation), result)
+            requireTrue(equality.compare(members.load(context.parameter(0), slot), members.load(other, slot.untracked), slot.representation), result)
         }
         flow.jump(result, builder.const(MirType.I1, 1))
         function.returnValue(flow.place(result))

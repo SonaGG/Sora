@@ -89,10 +89,27 @@ fun sets() {
     println(::level.apply { set(get() + 1) }.get())
 }
 
+fun String?.orMissing(): String = this ?: "missing"
+
+fun Any?.described(): String = "any $this"
+
+fun constants() {
+    val references = listOf((null as String?)::orMissing, ("x" as String?)::orMissing, (null as String?)::orMissing, ("x" as String?)::orMissing)
+    println(references.map { first -> references.map { it == first } })
+    val missing = (null as String?)::orMissing
+    val present = ("x" as String?)::orMissing
+    val again = (null as String?)::orMissing
+    println("${missing == present} ${present == missing} ${missing == again} ${missing()} ${present()}")
+    val number = (5 as Any?)::described
+    val nothing = (null as Any?)::described
+    println("${number == nothing} ${nothing == number} ${number()} ${nothing()}")
+}
+
 fun main() {
     names()
     equality()
     captured()
     wrapped()
     sets()
+    constants()
 }
