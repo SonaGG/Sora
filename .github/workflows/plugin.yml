@@ -1,0 +1,33 @@
+name: Plugin
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to build a project with
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build a project on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ci/plugin.sh "$VERSION"

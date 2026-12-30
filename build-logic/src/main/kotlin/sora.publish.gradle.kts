@@ -20,7 +20,7 @@ publishing {
         }
     }
     publications.withType<MavenPublication>().configureEach {
-        artifactId = "sora-${if (name.startsWith("distribution")) name else project.name}"
+        if (!name.endsWith("PluginMarkerMaven")) artifactId = "sora-${if (name.startsWith("distribution")) name else project.name}"
         settings.describe(this)
     }
 }

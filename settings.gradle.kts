@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "sora"
 
-include(":mir", ":codegen", ":native:llvm", ":bench", ":bench:programs", ":bench:games", ":klib", ":link", ":lower", ":interop", ":compiler", ":native:runtime", ":conformance", ":fuzz", ":client", ":server")
+include(":mir", ":codegen", ":native:llvm", ":bench", ":bench:programs", ":bench:games", ":klib", ":link", ":lower", ":interop", ":compiler", ":native:runtime", ":conformance", ":fuzz", ":client", ":server", ":gradle-plugin")
