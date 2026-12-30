@@ -29,10 +29,11 @@ class OwnershipTest {
             compiler.compile(klibs, "rejected/main", directory.resolve("rejected-$level"), Target.host, level)
         }
         val expected = checkNotNull(javaClass.getResource("/rejected.txt")).readText().trim().replace("\r\n", "\n")
-        assertEquals(expected, failure.message.orEmpty().replace(DIRECTORY, ""))
+        assertEquals(expected, failure.message.orEmpty().replace(DIRECTORY, "").replace(LIBRARY, "$1"))
     }
 
     private companion object {
         val DIRECTORY = Regex("""(?m)^\S*[/\\](?=\w+\.kt:)""")
+        val LIBRARY = Regex("""\b((?:Mutex|AutoCloseable)\.kt):\d+:\d+""")
     }
 }

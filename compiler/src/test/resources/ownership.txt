@@ -112,3 +112,49 @@ handle lent:0
 closes lent:4
 closes open:4
 4
+close start 2
+close next 1
+close zero 0
+close one 1
+close many 2
+close second 0
+close fallback 0
+blank
+close text 1
+close named 0
+-1 1 none named
+close prepared 1
+close a 1
+close b 1
+close stop 0
+2
+close outer 0
+outerinner
+close inner 0
+close outer 0
+5 0
+close last0 0
+close last1 0
+close last2 0
+close left 0
+close right 0
+close leftright 0
+leftright
+x y
+close y 0
+close x 0
+close held 0
+close held0 0
+close held1 0
+close replaced 0
+swapped
+close swapped 0
+28 28
+56
+36
+close cache 1
+close cache 0
+close document 1
+close document 0
+close moved 1
+close moved 0

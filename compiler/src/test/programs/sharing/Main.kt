@@ -177,4 +177,5 @@ fun main() {
     nested()
     failures()
     many()
+    sharing.porting.main()
 }

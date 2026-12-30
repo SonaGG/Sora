@@ -252,10 +252,10 @@ Moves.kt:119:26: rejected.moves.overwritesInLoop assigns a new value to `handle`
     Close or move the old value first.
 Moves.kt:125:12: rejected.moves.closesInsideUse closes `handle` twice
     closed at Moves.kt:125:21
-    in kotlin.use (AutoCloseable.kt:38:14)
+    in kotlin.use (AutoCloseable.kt)
     Close it once on every path.
 Moves.kt:131:12: rejected.moves.closesAfterUse closes `handle` twice
-    closed at AutoCloseable.kt:38:14
+    closed at AutoCloseable.kt
     Close it once on every path.
 Moves.kt:135:5: rejected.moves.forgetsNullable never closes or moves `handle`
     Call close(), wrap the code in use { }, or move it to another owner.
@@ -283,6 +283,60 @@ Atomics.kt:10:88: rejected.sharing.sharesAtomicList uses `names` in another thre
 Atomics.kt:15:19: rejected.sharing.sharesAtomics uses `lists` in another thread, but the elements of kotlin.IntArray can change
     declared at Atomics.kt:13:50
     Use a type that is @Sync, or create the value inside the job.
+Races.kt:16:25: rejected.sharing.changesLocalArray passes `values` to kotlin.IntArray.set in another thread, which could change it
+    borrowed at Races.kt:15:5
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
+Races.kt:17:25: rejected.sharing.changesLocalArray passes `values` to kotlin.collections.fill in another thread, which could change it
+    borrowed at Races.kt:15:5
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
+Races.kt:18:32: rejected.sharing.changesLocalArray passes `values` to rejected.sharing.change in another thread, which could change it
+    borrowed at Races.kt:15:5
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
+Races.kt:21:9: rejected.sharing.changesLocalArray passes `values` to kotlin.IntArray.set in another thread, which could change it
+    borrowed at Races.kt:15:5
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
+Races.kt:23:54: rejected.sharing.changesLocalArray passes `values` to kotlin.IntArray.set in another thread, which could change it
+    borrowed at Races.kt:15:5
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
+Races.kt:26:78: rejected.sharing.changesExclusiveArray changes `values` from several threads at once
+    borrowed at Races.kt:26:27
+    Give every job its own part of it, or keep it in a Mutex.
+Races.kt:28:63: rejected.sharing.changesWhileFilling passes `values` to gg.sona.sora.parallelFill twice, although one of the uses is exclusive
+    Pass two different values, or copy one of them first.
+Races.kt:28:100: rejected.sharing.changesWhileFilling changes `values` from several threads at once
+    borrowed at Races.kt:28:25
+    Give every job its own part of it, or keep it in a Mutex.
+Races.kt:37:25: rejected.sharing.changesThroughLocalFunction uses `values` in another thread, but the elements of kotlin.IntArray can change
+    declared at Races.kt:31:5
+    Use a type that is @Sync, or create the value inside the job.
+Races.kt:38:22: rejected.sharing.changesThroughLocalFunction uses `names` in another thread, but the property `backing` of ArrayList can change
+    declared at Races.kt:32:5
+    Use a type that is @Sync, or create the value inside the job.
+Races.kt:45:23: rejected.sharing.readsWhileCallerChanges uses `view` in another thread, but kotlin.collections/List is an interface, and its implementations can change
+    declared at Races.kt:43:5
+    Use a type that is @Sync, or create the value inside the job.
+Races.kt:52:34: rejected.sharing.locksCounters uses `counters` in another thread, but the property `value` of Counter can change
+    created at Races.kt:51:5
+    Use a type that is @Sync, or keep the value in this thread.
+Races.kt:58:11: rejected.sharing.closesInsideLock uses `names` after it was closed
+    closed at Races.kt:58:28
+    in gg.sona.sora.Mutex.withLock (Mutex.kt)
+    Use it before, or give the variable a new value.
+Races.kt:58:28: rejected.sharing.closesInsideLock uses `names` while a lock still reads it
+    used by a lock at Mutex.kt
+    Use it after the lambda that holds the lock.
+Races.kt:63:12: rejected.sharing.readsWhileFilling passes `values` to gg.sona.sora.parallelFill twice, although one of the uses is exclusive
+    Pass two different values, or copy one of them first.
+Races.kt:64:12: rejected.sharing.readsWhileFilling passes `buffer` to gg.sona.sora.parallelFill twice, although one of the uses is exclusive
+    Pass two different values, or copy one of them first.
+Races.kt:67:56: rejected.sharing.fillsBorrowed changes `values`, which it only borrows for reading
+    borrowed at Races.kt:67:19
+    Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
+Races.kt:70:13: rejected.sharing.forgetsNewBuffer never closes or moves the NativeBuffer created here
+    Keep it in a variable and close it, or call use { } on it.
+Races.kt:73:60: rejected.sharing.changesArrayOfObject uses `work` in another thread, but the elements of kotlin.IntArray can change (property `values` of Work)
+    declared at Races.kt:73:26
+    Use a type that is @Sync, or create the value inside the job.
 Sharing.kt:14:9: rejected.sharing.forgetsClone never closes or moves the Arc created here
     Keep it in a variable and close it, or call use { } on it.
 Sharing.kt:20:17: rejected.sharing.usesAfterClose uses `arc` after it was closed
@@ -309,9 +363,9 @@ Sharing.kt:49:27: rejected.sharing.changesInLoop uses `count` in another thread,
 Sharing.kt:55:22: rejected.sharing.sharesMutable uses `counter` in another thread, but the property `value` of Counter can change
     declared at Sharing.kt:54:5
     Use a type that is @Sync, or create the value inside the job.
-Sharing.kt:58:59: rejected.sharing.sharesArray uses `values` in another thread, but the elements of kotlin.IntArray can change
-    declared at Sharing.kt:58:17
-    Use a type that is @Sync, or create the value inside the job.
+Sharing.kt:58:59: rejected.sharing.sharesArray passes `values` to kotlin.IntArray.set in another thread, which could change it
+    borrowed at Sharing.kt:58:17
+    Only read its elements here, or use parallelFill, a slice or a Mutex to change them.
 Sharing.kt:60:99: rejected.sharing.sharesOwnedWithMutable uses `resource` in another thread, but the property `value` of Counter can change (property `counter` of Resource)
     borrowed at Sharing.kt:60:28
     Use a type that is @Sync, or keep the value in this thread.
@@ -345,7 +399,7 @@ Sharing.kt:111:5: rejected.sharing.forgetsInJob closes or moves `handle` only on
 Sharing.kt:115:114: rejected.sharing.startsInBorrowedScope uses `handle` in a job that this function does not wait for
     borrowed at Sharing.kt:115:59
     Start the job in the function that creates the scope, or move the value into the job.
-Sharing.kt:119:31: rejected.sharing.sendsUnsendable moves `resource` to another thread, but the property `value` of Counter can change (property `counter` of Resource)
+Sharing.kt:119:31: rejected.sharing.sendsUnsendable moves `resource` to another thread, but the property `counter` of Resource was passed in and can still be used elsewhere
     created at Sharing.kt:118:5
     Use a type that is @Send, or keep the value in this thread.
 Sharing.kt:122:37: rejected.sharing.usesGlobal uses the object rejected.sharing.Globals in another thread, but the property `count` of Globals can change
@@ -356,17 +410,17 @@ Sharing.kt:126:58: rejected.sharing.callsFunction uses `action` in another threa
     declared at Sharing.kt:126:19
     Use a type that is @Sync, or create the value inside the job.
 Sharing.kt:131:18: rejected.sharing.keepsLocked uses the locked value after it was unlocked
-    unlocked at Mutex.kt:14:13
+    unlocked at Mutex.kt
     Read what is needed again, or finish with the borrow first.
 Sharing.kt:136:20: rejected.sharing.returnsLocked uses the locked value after it was unlocked
-    borrowed at Mutex.kt:12:22
+    borrowed at Mutex.kt
     Finish with it inside of the lambda, or copy what is needed.
 Sharing.kt:141:11: rejected.sharing.closesWhileLocked uses `mutex` after it was closed
     closed at Sharing.kt:143:15
-    in gg.sona.sora.Mutex.withLock (Mutex.kt:16:13)
+    in gg.sona.sora.Mutex.withLock (Mutex.kt)
     Use it before, or give the variable a new value.
 Sharing.kt:143:15: rejected.sharing.closesWhileLocked uses `mutex` while a lock still reads it
-    used by a lock at Mutex.kt:12:22
+    used by a lock at Mutex.kt
     Use it after the lambda that holds the lock.
 Sharing.kt:150:13: rejected.sharing.usesAfterMovingIntoMutex uses `counter` after it was moved
     moved at Sharing.kt:149:23
@@ -374,7 +428,7 @@ Sharing.kt:150:13: rejected.sharing.usesAfterMovingIntoMutex uses `counter` afte
 Sharing.kt:154:87: rejected.sharing.sharesUnknown uses `arc` in another thread, but `T` can be any type
     borrowed at Sharing.kt:154:29
     Use a type that is @Sync, or keep the value in this thread.
-Sharing.kt:158:22: rejected.sharing.sendsCounter uses rejected.sharing.Counter for `T`, which must be safe to be sent to another thread, but the property `value` of Counter can change
+Sharing.kt:158:23: rejected.sharing.sendsCounters uses kotlin.collections.ArrayList for `T`, which must be safe to be sent to another thread, but the property `value` of Counter can change
     Use a type that is @Send.
 Copied.kt:6:1: rejected.tricky.Copied is a data class, whose copy() and component functions would give away `first`
     Make it a class without data.
@@ -410,7 +464,7 @@ Tricky.kt:66:5: rejected.tricky.assignsToOuter never closes or moves `kept`
     Call close(), wrap the code in use { }, or move it to another owner.
 Tricky.kt:67:17: rejected.tricky.assignsToOuter uses the Handle created here after it was moved
     moved at Tricky.kt:67:30
-    in kotlin.use (AutoCloseable.kt:38:14)
+    in kotlin.use (AutoCloseable.kt)
     Use it before, or give the variable a new value.
 Tricky.kt:72:5: rejected.tricky.ambiguous closes or moves `first` only on some paths
     moved at Tricky.kt:74:28

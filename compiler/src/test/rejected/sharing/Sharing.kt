@@ -155,4 +155,4 @@ fun <T : Any> sharesUnknown(@Borrowed arc: Arc<T>) = parallelFor(0..<2) { printl
 
 fun <@Send T : Any> sends(value: T) = println(value)
 
-fun sendsCounter() = sends(Counter())
+fun sendsCounters() = sends(ArrayList<Counter>())

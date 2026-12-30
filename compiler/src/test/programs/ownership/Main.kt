@@ -7,4 +7,5 @@ fun main() {
     classes()
     tricky()
     lending()
+    ownership.porting.main()
 }
