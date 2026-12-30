@@ -138,7 +138,7 @@ internal class Mangler(private val resolver: Resolver) {
     companion object {
         private const val OWNER_POSITION = 1
         private const val STATIC_MARK = "#static"
-        private val SIGNATURE_MARKS = Regex("""#static|\.{3}|\b\d+:\d+|\b\d+ง|\b(?:in|out)\||[@?*]""")
+        private val SIGNATURE_MARKS = Regex("""#static|\.{3}|\b\d+:\d+|\b\d+ยง|\b(?:in|out)\||[@?*]""")
         private val EMPTY_ELEMENTS = Regex("""(?<=[<({,;&])[,;&]+|[,;&]+(?=[>)}])""")
         private val PARAMETER = Regex("""\b(\d+):(\d+)(\??)""")
 
