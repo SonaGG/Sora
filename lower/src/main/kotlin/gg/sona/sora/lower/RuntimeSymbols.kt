@@ -22,7 +22,7 @@ class RuntimeSymbols(private val module: MirModule, internal val collects: Boole
         val flags = FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask or FunctionFlag.NO_SAFEPOINT.mask
         module.add(MirFunction("sora_remember_element", MirType.VOID, listOf(MirType.REF, MirType.REF), flags))
     }
-    val reclaim by lazy { leaf("sora_reclaim", MirType.VOID, MirType.REF) }
+    val reclaim by lazy { leaf("sora_reclaim", MirType.VOID, MirType.REF, MirType.I32) }
     val escaped by lazy { leaf("sora.escaped", MirType.I1, MirType.REF) }
     val hold by lazy { leaf("sora.hold", MirType.VOID, MirType.REF) }
     val setStress by lazy {

@@ -25,7 +25,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
     }
 
     fun free(box: Int, from: Representation, to: Representation) {
-        if (program.passedBoxes.isUnboxing(from, to)) builder.call(program.runtime.reclaim, MirType.VOID, box)
+        if (program.passedBoxes.isUnboxing(from, to)) heap.reclaim(box)
     }
 
     fun box(representation: Representation, isOwned: Boolean) {
@@ -33,11 +33,11 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         function.returnValue(function.coercion.create(context.parameter(0), representation, isOwned))
     }
 
-    fun release(body: Int, signature: Signature, reclaim: Int) {
+    fun release(body: Int, signature: Signature, size: Int) {
         flow.start()
         val value = calls.invoke(body, signature, IntArray(signature.parameters.size, context::parameter))
         if (!flow.isReachable) return
-        builder.call(reclaim, MirType.VOID, context.parameter(0))
+        heap.reclaim(context.parameter(0), size)
         function.returnValue(value)
     }
 

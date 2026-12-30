@@ -34,6 +34,10 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         return builder.call(runtime.create, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I64, if (isOwned) size.toLong() or OWNED else size.toLong()))
     }
 
+    internal fun reclaim(value: Int, size: Int = 0) {
+        builder.call(runtime.reclaim, MirType.VOID, value, builder.const(MirType.I32, size.toLong()))
+    }
+
     internal fun absent(representation: Representation): Int {
         val leaves = representation.leaves.map { if (it.isReference || it.kind == ValueKind.POINTER) builder.nullRef(it.type) else builder.const(it.type, 0) }
         return if (representation.isTuple) tuples.create(leaves.toIntArray()) else leaves.single()

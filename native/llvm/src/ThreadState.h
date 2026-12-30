@@ -12,11 +12,12 @@ public:
     void leave(llvm::IRBuilder<>& builder);
     void enter(llvm::IRBuilder<>& builder);
     llvm::Value* field(llvm::IRBuilder<>& builder, unsigned offset);
+    llvm::Value* ownedCells(llvm::IRBuilder<>& builder, unsigned index);
     llvm::Value* isStopping(llvm::IRBuilder<>& builder);
     llvm::FunctionCallee runtimeFunction(const char* name, llvm::ArrayRef<llvm::Type*> parameters = {}, bool isLeaf = true);
 
 private:
-    llvm::GlobalVariable* thread();
+    llvm::GlobalVariable* threadLocal(const char* name, unsigned words);
     llvm::GlobalVariable* stopFlag();
     llvm::Value* captureAnchor(llvm::IRBuilder<>& builder);
 

@@ -19,7 +19,7 @@ internal class ManualLowering(private val context: LoweringContext, private val 
             context.isOwning = !program.collects
             function.lower(context.tree[node, Slot.ARGUMENTS], Representation.REFERENCE).also { context.isOwning = false }
         }
-        ManualNames.RECLAIM -> withArguments(node, REFERENCES) { if (!program.collects) context.builder.call(runtime.reclaim, MirType.VOID, *it) }
+        ManualNames.RECLAIM -> withArguments(node, REFERENCES) { if (!program.collects) context.heap.reclaim(it.single()) }
         ManualNames.READ_REFERENCE -> if (program.collects) null else readReference(node)
         ManualNames.WRITE_REFERENCE -> if (program.collects) null else withArguments(node, WRITTEN) { context.heap.initialize(place(it), Representation.REFERENCE, it[2], AliasGroup.NATIVE) }
         else -> if (program.collects) null else FUNCTIONS[callee.name]?.let { external(node, it) }

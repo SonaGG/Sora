@@ -1,5 +1,6 @@
 package gg.sona.sora.lower.manual
 
+import gg.sona.sora.klib.Modality
 import gg.sona.sora.lower.Declaration
 import gg.sona.sora.lower.ProgramLowering
 import gg.sona.sora.lower.Signature
@@ -21,7 +22,9 @@ internal class ManualFunctions(private val program: ProgramLowering) {
         if (storage.isPermanent(declaration)) keepApart(body)
         if (!storage.isReleasedBy(declaration)) return body
         bodies[declaration] = body
-        return program.lowered("release:${declaration.name}", signature, declaration.scope) { thunks.release(body, signature, program.runtime.reclaim) }
+        val owner = checkNotNull(declaration.owner)
+        val size = if (owner.classFlags.modality == Modality.FINAL) program.shapes.of(owner).layout.instanceSize else 0
+        return program.lowered("release:${declaration.name}", signature, declaration.scope) { thunks.release(body, signature, size) }
     }
 
     fun bodyOf(declaration: Declaration): Int? {

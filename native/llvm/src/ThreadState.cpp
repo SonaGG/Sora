@@ -9,6 +9,8 @@ namespace sora {
 
 namespace {
 
+constexpr unsigned kThreadWords = 8;
+constexpr unsigned kCellClasses = 96;
 constexpr unsigned kAnchorStack = 32;
 constexpr unsigned kAnchorAddress = 40;
 constexpr unsigned kState = 48;
@@ -25,11 +27,11 @@ constexpr char kSavedArm64[] =
 
 }
 
-llvm::GlobalVariable* ThreadState::thread() {
-    if (auto* existing = module_.getNamedGlobal(kThreadName)) return existing;
+llvm::GlobalVariable* ThreadState::threadLocal(const char* name, unsigned words) {
+    if (auto* existing = module_.getNamedGlobal(name)) return existing;
     auto& triple = module_.getTargetTriple();
-    auto* type = llvm::ArrayType::get(llvm::Type::getInt64Ty(module_.getContext()), 8);
-    auto* thread = new llvm::GlobalVariable(module_, type, false, llvm::GlobalValue::ExternalLinkage, nullptr, kThreadName, nullptr,
+    auto* type = llvm::ArrayType::get(llvm::Type::getInt64Ty(module_.getContext()), words);
+    auto* thread = new llvm::GlobalVariable(module_, type, false, llvm::GlobalValue::ExternalLinkage, nullptr, name, nullptr,
                                             llvm::GlobalValue::LocalExecTLSModel);
     thread->setAlignment(llvm::Align(triple.isOSWindows() ? 64 : 8));
     thread->setDSOLocal(triple.isOSBinFormatELF());
@@ -56,7 +58,11 @@ llvm::FunctionCallee ThreadState::runtimeFunction(const char* name, llvm::ArrayR
 }
 
 llvm::Value* ThreadState::field(llvm::IRBuilder<>& builder, unsigned offset) {
-    return builder.CreateConstInBoundsGEP1_32(builder.getInt8Ty(), builder.CreateThreadLocalAddress(thread()), offset);
+    return builder.CreateConstInBoundsGEP1_32(builder.getInt8Ty(), builder.CreateThreadLocalAddress(threadLocal(kThreadName, kThreadWords)), offset);
+}
+
+llvm::Value* ThreadState::ownedCells(llvm::IRBuilder<>& builder, unsigned index) {
+    return builder.CreateConstInBoundsGEP1_32(builder.getInt64Ty(), builder.CreateThreadLocalAddress(threadLocal(kCellsName, kCellClasses)), index);
 }
 
 llvm::Value* ThreadState::captureAnchor(llvm::IRBuilder<>& builder) {

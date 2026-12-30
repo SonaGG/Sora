@@ -48,7 +48,9 @@ void publish(llvm::Module& module, llvm::Function& function) {
 }
 
 void prepareSharedLibrary(llvm::Module& module) {
-    if (auto* thread = module.getNamedGlobal(kThreadName)) thread->setThreadLocalMode(llvm::GlobalValue::InitialExecTLSModel);
+    for (auto* name : {kThreadName, kCellsName}) {
+        if (auto* variable = module.getNamedGlobal(name)) variable->setThreadLocalMode(llvm::GlobalValue::InitialExecTLSModel);
+    }
     llvm::SmallVector<llvm::Function*> exports;
     for (auto& function : module) {
         if (!function.isDeclaration() && function.getName().starts_with(kExport)) exports.push_back(&function);

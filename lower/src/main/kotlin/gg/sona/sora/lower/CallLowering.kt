@@ -49,7 +49,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             callee.isVirtual -> invoke(program.dispatch.selector(callee).index, arguments.signature, arguments.values)
             else -> direct(callee, arguments.signature, arguments.values)
         }
-        if (flow.isReachable) for (lambda in arguments.lent) builder.call(program.runtime.reclaim, MirType.VOID, lambda)
+        if (flow.isReachable) for (lambda in arguments.lent) context.heap.reclaim(lambda)
         if (callee.isSuspend) return if (flow.isReachable) function.coerce(suspending.resume(value, node), own, expected) else Flow.NONE
         val result = arguments.signature.result
         val isIntrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION) != null

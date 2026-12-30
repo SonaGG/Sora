@@ -3,6 +3,7 @@
 #include "EscapeQueries.h"
 #include "Format.h"
 #include "ImageAddresses.h"
+#include "OwnedAllocations.h"
 #include "ThreadState.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
@@ -13,7 +14,6 @@ namespace {
 
 constexpr char kFamily[] = "sora";
 constexpr char kAllocate[] = "sora_allocate";
-constexpr char kOwn[] = "sora_own";
 constexpr char kSiteCounts[] = "sora_site_counts";
 constexpr unsigned kTop = 0;
 constexpr unsigned kLimit = 8;
@@ -78,20 +78,6 @@ void expand(llvm::CallInst& call, ThreadState& state, llvm::FunctionCallee alloc
     call.eraseFromParent();
 }
 
-void expandOwned(llvm::CallInst& call) {
-    auto& context = call.getContext();
-    auto* type = llvm::FunctionType::get(call.getType(), {llvm::PointerType::get(context, 0)}, false);
-    auto own = call.getModule()->getOrInsertFunction(kOwn, type);
-    auto* created = llvm::CallInst::Create(own, {call.getArgOperand(0)}, "", call.getIterator());
-    created->setDebugLoc(call.getDebugLoc());
-    created->setDoesNotThrow();
-    created->setMemoryEffects(llvm::MemoryEffects::inaccessibleMemOnly());
-    for (auto attribute : {llvm::Attribute::NoAlias, llvm::Attribute::NonNull}) created->addRetAttr(attribute);
-    created->addRetAttr(llvm::Attribute::getWithAlignment(context, kAlignment));
-    call.replaceAllUsesWith(created);
-    call.eraseFromParent();
-}
-
 void markOwned(llvm::Function& allocator) {
     for (auto* user : allocator.users()) {
         auto* call = llvm::dyn_cast<llvm::CallInst>(user);
@@ -109,6 +95,13 @@ void describeReclaim(llvm::Module& module) {
     function->setWillReturn();
     function->setMemoryEffects(llvm::MemoryEffects::inaccessibleOrArgMemOnly());
     function->addParamAttr(0, llvm::Attribute::getWithCaptureInfo(module.getContext(), llvm::CaptureInfo::none()));
+}
+
+void expandReclaims(llvm::Module& module) {
+    auto* function = module.getFunction(kReclaimName);
+    if (!function) return;
+    OwnedAllocations owned(module);
+    for (auto* user : llvm::make_early_inc_range(function->users())) owned.reclaim(*llvm::cast<llvm::CallInst>(user));
 }
 
 }
@@ -147,15 +140,17 @@ void describeAllocations(llvm::Module& module) {
 
 void expandAllocations(llvm::Module& module) {
     confirmEscapes(module);
+    expandReclaims(module);
     auto* function = module.getFunction(kNewName);
     if (!function) return;
     if (!function->use_empty()) {
         ThreadState state(module);
+        OwnedAllocations owned(module);
         auto* type = llvm::FunctionType::get(function->getReturnType(), {llvm::PointerType::get(module.getContext(), 0), llvm::Type::getInt32Ty(module.getContext())}, false);
         auto allocate = module.getOrInsertFunction(kAllocate, type);
         for (auto* user : llvm::make_early_inc_range(function->users())) {
             auto& call = *llvm::cast<llvm::CallInst>(user);
-            if (call.hasFnAttr(kOwnedName)) expandOwned(call);
+            if (call.hasFnAttr(kOwnedName)) owned.allocate(call);
             else expand(call, state, allocate);
         }
     }

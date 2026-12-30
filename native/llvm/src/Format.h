@@ -85,6 +85,7 @@ constexpr char kEndInitializationName[] = "sora_end_initialization";
 constexpr char kStableName[] = "sora.stable";
 constexpr char kEmptyName[] = "sora.empty";
 constexpr char kThreadName[] = "sora_thread";
+constexpr char kCellsName[] = "sora_owned_cells";
 constexpr char kForeignName[] = "sora-foreign";
 constexpr char kOwnName[] = "sora-own";
 constexpr char kCallbackName[] = "sora-callback";
