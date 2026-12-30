@@ -155,8 +155,9 @@ llvm::Value* pointerInImage(llvm::IRBuilderBase& builder, llvm::Value* address, 
 }
 
 llvm::Value* typeWord(llvm::IRBuilderBase& builder, llvm::Value* type) {
-    if (!isRelocated(*builder.GetInsertBlock()->getModule())) return builder.CreatePtrToInt(type, builder.getInt64Ty());
-    return builder.CreateZExt(builder.CreatePtrToInt(type, builder.getInt32Ty()), builder.getInt64Ty());
+    auto* address = builder.CreatePtrToInt(type, builder.getInt64Ty());
+    if (!isRelocated(*builder.GetInsertBlock()->getModule())) return address;
+    return builder.CreateAnd(address, UINT32_MAX);
 }
 
 void relocateImageAddresses(llvm::Module& module, bool shared) {
