@@ -18,7 +18,7 @@ namespace sora {
 class Heap {
 public:
     static constexpr size_t kReservation = size_t{8} << 30;
-    static constexpr size_t kMinimumReservation = size_t{1} << 29;
+    static constexpr size_t kMinimumReservation = size_t{1} << 27;
     static constexpr size_t kMinimumFullThreshold = size_t{64} << 20;
 
     void initialize();
