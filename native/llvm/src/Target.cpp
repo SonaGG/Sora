@@ -67,7 +67,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target) return nullptr;
         llvm::TargetOptions settings;
-        if (triple.isAArch64() && (options.optimizationLevel == 2 || options.optimizationLevel == 3)) settings.LoopAlignment = kLoopAlignment;
+        if (triple.isAArch64() && !triple.isOSWindows() && (options.optimizationLevel == 2 || options.optimizationLevel == 3)) settings.LoopAlignment = kLoopAlignment;
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
