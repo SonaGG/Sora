@@ -54,6 +54,8 @@ class IrFile internal constructor(private val component: IrComponent, val index:
 
     fun string(string: Int): String = StringDecoder.decode(strings.segment, strings.start(string), strings.end(string))
 
+    fun mentions(words: Set<String>): Boolean = strings.containsAny(words.map(String::encodeToByteArray))
+
     fun signatureDescription(debugInfoIndex: Int): String? =
         debugInfo?.takeIf { debugInfoIndex != IrTree.NONE }?.let { StringDecoder.decode(it.segment, it.start(debugInfoIndex), it.end(debugInfoIndex)) }
 

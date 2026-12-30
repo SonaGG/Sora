@@ -4,7 +4,7 @@ import gg.sona.sora.client.Protocol
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
-import gg.sona.sora.lower.ForbiddenAllocationException
+import gg.sona.sora.lower.RejectedProgramException
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
 import java.nio.file.Files
@@ -43,7 +43,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         fallBack(failure, report)
     } catch (failure: UnresolvedSymbolException) {
         fallBack(failure, report)
-    } catch (failure: ForbiddenAllocationException) {
+    } catch (failure: RejectedProgramException) {
         report("error: ${failure.message}")
         Protocol.FAILURE
     } catch (failure: Throwable) {

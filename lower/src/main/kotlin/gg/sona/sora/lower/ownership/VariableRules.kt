@@ -1,0 +1,73 @@
+package gg.sona.sora.lower.ownership
+
+internal class VariableRules(private val walk: OwnershipWalk) {
+    private val violations = walk.violations
+
+    fun read(step: Step.Read): Content {
+        val state = checkNotNull(walk.state)
+        val variable = step.variable
+        val content = state.contents[variable] ?: outer(variable, step.site)
+        return if (content.variable === variable) content else content.copy(variable = variable)
+    }
+
+    private fun outer(variable: Variable, site: Site): Content {
+        val content = walk.outerContent(variable) ?: return Content.PLAIN
+        if (content.isTracked) walk.lambdas.refuseCapture(content, variable, site)
+        return Content(lambda = content.lambda)
+    }
+
+    fun declare(step: Step.Declare): Content {
+        val variable = step.variable
+        val value = step.value
+        if (!step.moves) {
+            val content = value?.let(walk::evaluate) ?: Content.PLAIN
+            walk.state?.contents?.put(variable, content.copy(variable = null))
+            return Content.PLAIN
+        }
+        if (value is Step.Lambda && !variable.isMutable) {
+            checkNotNull(walk.state).contents[variable] = walk.evaluate(value)
+            return Content.PLAIN
+        }
+        val cell = walk.cell(variable, variable.name, variable.type, variable.site)
+        val sink = Sink(walk, cell, Departure.MOVED)
+        if (value == null) walk.state?.cells?.put(cell, Status.EMPTY) else walk.evaluate(value, sink)
+        val state = walk.state ?: return Content.PLAIN
+        state.contents[variable] = sink.content(step.site)
+        return Content.PLAIN
+    }
+
+    fun assign(step: Step.Assign): Content {
+        val variable = step.variable
+        val temporary = walk.cell(step, variable.name, variable.type, step.site)
+        val sink = Sink(walk, temporary, Departure.MOVED)
+        walk.evaluate(step.value, sink)
+        val state = walk.state ?: return Content.PLAIN
+        val content = sink.content(step.site)
+        val value = state.cells.remove(temporary)
+        val current = state.contents[variable] ?: walk.outerContent(variable)
+        if (current == null && !content.isTracked) return Content.PLAIN
+        val owner = current?.loans?.singleOrNull { it.isWhole && it.access == Mode.OWNED }?.cell
+        if (owner != null) replace(owner, step.site)
+        if (content.isTracked && walk.outerContent(variable) != null) walk.refuseKeeping(content, step.site, "the captured variable `${variable.name}`")
+        if (content.loans.singleOrNull()?.cell !== temporary) {
+            if (owner != null) state.cells[owner] = Status.EMPTY
+            state.contents[variable] = if (content.isTracked || owner == null) content else Content.of(Loan.whole(owner))
+            return Content.PLAIN
+        }
+        val cell = owner ?: walk.cell(variable, variable.name, variable.type, variable.site)
+        state.cells[cell] = checkNotNull(value)
+        state.contents[variable] = Content.of(Loan.whole(cell))
+        return Content.PLAIN
+    }
+
+    private fun replace(owner: Cell, site: Site) {
+        val state = checkNotNull(walk.state)
+        val status = state.cells[owner] ?: return
+        if (status.isLive) {
+            val notes = listOfNotNull(owner.origin, status.gone?.let { "${it.departure.past} on another path" to it.site })
+            violations.report(site, "assigns a new value to ${owner.describe()}, which still owns its old one", notes, "Close or move the old value first.")
+        }
+        walk.moves.end(Loan.whole(owner), Broken("was replaced", site))
+        for (recorder in walk.recorders) recorder.note(Loan.whole(owner), Mode.EXCLUSIVE, site)
+    }
+}

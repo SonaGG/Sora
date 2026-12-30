@@ -1,6 +1,6 @@
 package gg.sona.sora.lower
 
-class ForbiddenAllocationException(violations: Set<String>) : RuntimeException(summary(violations)) {
+class ForbiddenAllocationException(violations: Set<String>) : RejectedProgramException(summary(violations)) {
     private companion object {
         const val SHOWN = 10
 

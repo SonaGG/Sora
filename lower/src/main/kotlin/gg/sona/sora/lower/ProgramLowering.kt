@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.ownership.ir.OwnershipCheck
 import gg.sona.sora.lower.survey.AllocationSurvey
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
@@ -82,6 +83,7 @@ class ProgramLowering(
         boxes.fill(fill)
         dispatch.complete()
         associations.complete()
+        OwnershipCheck(libraries, resolver).run()
         classes.number(typeTests.numbered())
         typeTests.complete()
         if (!checksCasts && usesFieldFacts) StaticInitialization(this, lazyInitializers.filterNot { it.isRevocable }).run()

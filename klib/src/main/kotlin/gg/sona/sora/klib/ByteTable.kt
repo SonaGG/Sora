@@ -1,6 +1,7 @@
 package gg.sona.sora.klib
 
 import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout
 
 class ByteTable internal constructor(
     private val name: String,
@@ -20,6 +21,14 @@ class ByteTable internal constructor(
     }
 
     fun end(index: Int): Int = offsets[index + 1]
+
+    internal fun containsAny(values: List<ByteArray>): Boolean {
+        val candidates = values.groupBy(ByteArray::size)
+        return (0..<size).any { index -> candidates[offsets[index + 1] - offsets[index]]?.any { matches(index, it) } == true }
+    }
+
+    private fun matches(index: Int, value: ByteArray): Boolean =
+        value.indices.all { segment.get(ValueLayout.JAVA_BYTE, offsets[index].toLong() + it) == value[it] }
 
     private fun readOffsets(start: Int, end: Int): IntArray {
         if (end - start < Int.SIZE_BYTES) throw MalformedKlibException("Header of $name is truncated")

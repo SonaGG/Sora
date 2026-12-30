@@ -1,0 +1,99 @@
+package gg.sona.sora.lower.ownership.ir
+
+import gg.sona.sora.klib.IrDecoder
+import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.Slot
+import gg.sona.sora.klib.SymbolReference
+import gg.sona.sora.lower.Declaration
+import gg.sona.sora.lower.LocalDeclarations
+import gg.sona.sora.lower.Scope
+import gg.sona.sora.lower.TraceName
+import gg.sona.sora.lower.ownership.Label
+import gg.sona.sora.lower.ownership.Site
+import gg.sona.sora.lower.ownership.Step
+import gg.sona.sora.lower.ownership.ValueType
+import gg.sona.sora.lower.ownership.Variable
+
+internal class Translation(val types: TypeFacts, val contracts: Contracts, val scope: Scope, function: Declaration, private val caller: Site? = null) {
+    val tree = IrTree()
+    val source = scope.source
+    private val isForeign = source.library !== scope.root.source.library
+    private val local = LocalDeclarations(scope, tree)
+    private val variables = HashMap<Int, Variable>()
+    private val labels = HashMap<Int, Label>()
+    private val loops = HashMap<Int, Pair<Label, Label>>()
+    private val lambdas = ArrayList<LambdaScope>()
+    private var written = Place(source.lines, TraceName.of(function), caller, isForeign)
+    private var place = written
+    val expressions = ExpressionTranslator(this)
+    val calls = CallTranslator(this)
+    val functions = FunctionTranslator(this)
+
+    fun site(node: Int): Site = site(tree, node)
+
+    fun site(tree: IrTree, node: Int): Site = place.site(tree[node, Slot.START_OFFSET])
+
+    fun end(tree: IrTree, node: Int): Site = place.site(maxOf(tree[node, Slot.START_OFFSET], tree[node, Slot.END_OFFSET] - 1))
+
+    fun <T> within(function: String, action: () -> T): T {
+        val outer = written
+        written = Place(source.lines, function, caller, isForeign)
+        return within(written, action).also { written = outer }
+    }
+
+    fun <T> inlined(node: Int, action: () -> T): T {
+        val symbol = tree[node, Slot.SYMBOL]
+        val lines = source.lines(tree, node)
+        if (symbol == IrTree.NONE) return within(Place(lines, written.function, caller, isForeign), action)
+        return within(Place(lines, TraceName.of(source.name(SymbolReference(symbol))), site(node), isForeign), action)
+    }
+
+    private fun <T> within(inner: Place, action: () -> T): T {
+        val outer = place
+        place = inner
+        return action().also { place = outer }
+    }
+
+    fun type(node: Int): ValueType = types.of(scope, tree[node, Slot.TYPE])
+
+    fun resolve(node: Int): Declaration? {
+        val symbol = SymbolReference(tree[node, Slot.SYMBOL])
+        local.declareFor(symbol)
+        return types.resolve(scope, symbol)
+    }
+
+    fun declare(tree: IrTree, node: Int, name: String?, isMutable: Boolean = false): Variable {
+        val variable = Variable(name, types.of(scope, tree[node, Slot.TYPE]), site(tree, node), isMutable)
+        variables[tree[node, Slot.SYMBOL]] = variable
+        lambdas.lastOrNull()?.declare(variable)
+        return variable
+    }
+
+    fun alias(symbol: Int, variable: Variable) {
+        variables[symbol] = variable
+    }
+
+    fun read(symbol: Int, site: Site): Variable? {
+        val variable = variables[symbol] ?: return null
+        for (lambda in lambdas.asReversed()) if (!lambda.read(variable, site)) break
+        return variable
+    }
+
+    fun label(symbol: Int): Label = labels.getOrPut(symbol, ::Label)
+
+    fun loop(id: Int): Pair<Label, Label> = loops.getOrPut(id) { Label() to Label() }
+
+    fun <T> lambda(action: (LambdaScope) -> T): T {
+        val inner = LambdaScope()
+        lambdas.add(inner)
+        return action(inner).also { lambdas.removeLast() }
+    }
+
+    fun statements(function: Declaration): Step = statements(function[Slot.BODY], function[Slot.START_OFFSET])
+
+    fun statements(body: Int, start: Int): Step = expressions.translate(local.add(source.file.statementBody(body, start, IrDecoder(tree))))
+
+    fun initializer(body: Int, start: Int): Step = expressions.translate(local.add(source.file.expressionBody(body, start, IrDecoder(tree))))
+
+    fun name(tree: IrTree, node: Int): String = source.string(tree[node, Slot.NAME])
+}

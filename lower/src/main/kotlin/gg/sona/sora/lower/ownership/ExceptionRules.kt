@@ -1,0 +1,97 @@
+package gg.sona.sora.lower.ownership
+
+internal class ExceptionRules(private val walk: OwnershipWalk) {
+    private val caught = HashSet<Variable>()
+
+    fun interrupt(site: Site) {
+        val state = walk.state ?: return
+        requireFilledFields(state, site)
+        nearest()?.interrupt(state)
+    }
+
+    fun raise(step: Step.Throw): Content {
+        val content = walk.evaluate(step.value)
+        val state = walk.state ?: return Content.PLAIN
+        if (content.isTracked) walk.refuseKeeping(content, step.site, "an exception")
+        if (content.variable in caught) nearest()?.interrupt(state) else leave(step.site, step.types)
+        walk.state = null
+        return Content.PLAIN
+    }
+
+    fun leave(site: Site, types: Set<String>) {
+        val state = walk.state ?: return
+        if (site.isForeign) interrupt(site) else nearest()?.raise(site, state, types) ?: leaveFunction(site, state)
+        walk.state = null
+    }
+
+    private fun leaveFunction(site: Site, state: State) {
+        val role = walk.self?.let { walk.function.self?.role }
+        for (cell in state.cells.keys.toList()) {
+            val isOwned = when {
+                cell.parent != null -> role != SelfRole.WRITER
+                cell === walk.self -> role == SelfRole.CONSUMER && cell.fields.isEmpty()
+                else -> true
+            }
+            if (isOwned) walk.moves.requireGone(state, cell, site, "left by an exception")
+        }
+    }
+
+    fun attempt(step: Step.Attempt, sink: Sink?): Content {
+        val guard = Frame.Guard(step.finalizer)
+        var content = guarded(guard) { walk.evaluate(step.body, sink) }
+        var normal = walk.state
+        val late = Frame.Guard(step.finalizer)
+        for (handler in step.handlers) {
+            walk.state = guard.thrown.values.fold(guard.interrupted?.copy()) { state, (thrown, _) -> State.join(state, thrown) } ?: break
+            caught.add(handler.variable)
+            val value = guarded(late) { walk.evaluate(handler.body, sink) }
+            if (walk.state == null) continue
+            walk.moves.promote(value, walk.depth)
+            walk.moves.endScope(walk.depth, step.site, "lost when an exception leaves the block")
+            normal = State.join(normal, walk.state)
+            content = walk.lambdas.merge(content, value)
+        }
+        val isCaught = step.handlers.any { it.type == THROWABLE }
+        val interrupted = finish(step, State.join(guard.interrupted.takeUnless { isCaught }, late.interrupted))
+        val types = step.handlers.map { it.type }
+        val thrown = guard.thrown.filterValues { (_, supertypes) -> types.none { it == THROWABLE || it in supertypes } }.toList() + late.thrown.toList()
+        for ((site, raised) in thrown) {
+            walk.state = finish(step, raised.first)
+            leave(site, raised.second)
+        }
+        if (interrupted != null) nearest()?.interrupt(interrupted)
+        walk.state = finish(step, normal)
+        return if (walk.state == null) Content.PLAIN else content
+    }
+
+    private inline fun guarded(guard: Frame.Guard, action: () -> Content): Content {
+        walk.frames.add(guard)
+        val depth = walk.depth++
+        val content = action()
+        walk.depth = depth
+        walk.frames.removeLast()
+        return content
+    }
+
+    private fun finish(step: Step.Attempt, state: State?): State? {
+        walk.state = state ?: return null
+        if (step.finalizer != null) walk.evaluate(step.finalizer)
+        return walk.state
+    }
+
+    private fun nearest(): Frame.Guard? = walk.frames.lastOrNull { it is Frame.Guard } as Frame.Guard?
+
+    private fun requireFilledFields(state: State, site: Site) {
+        val self = walk.self?.takeIf { it.access == Mode.EXCLUSIVE } ?: return
+        for (field in self.fields.values) {
+            val gone = state.cells[field]?.gone?.takeIf { it.site != site } ?: continue
+            val advice = "Take the old value into a variable, store a new one in the field, and only then use the old one."
+            walk.violations.report(site, "calls other code while the field ${field.describe()} is empty", listOf(gone.departure.past to gone.site), advice)
+            state.cells[field] = Status.EMPTY
+        }
+    }
+
+    private companion object {
+        const val THROWABLE = "kotlin/Throwable"
+    }
+}

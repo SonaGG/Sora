@@ -3,7 +3,7 @@ package gg.sona.sora.compiler
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.codegen.VectorLevel
-import gg.sona.sora.lower.ForbiddenAllocationException
+import gg.sona.sora.lower.RejectedProgramException
 import gg.sona.sora.lower.survey.AllocationSurvey
 import java.nio.file.Path
 import kotlin.io.path.writeLines
@@ -36,7 +36,7 @@ object Main {
                 exporting = if ("-shared" in flags) setOf(klibs.first()) else emptySet(),
                 survey = survey,
             )
-        } catch (failure: ForbiddenAllocationException) {
+        } catch (failure: RejectedProgramException) {
             System.err.println("error: ${failure.message}")
             exitProcess(1)
         }
