@@ -22,7 +22,7 @@ void lower(llvm::AtomicCmpXchgInst& exchange) {
     llvm::IRBuilder<> builder(&exchange);
     auto* expected = exchange.getCompareOperand();
     auto* type = expected->getType();
-    auto* signature = llvm::FunctionType::get(type, {exchange.getPointerOperandType(), type, type}, false);
+    auto* signature = llvm::FunctionType::get(type, {exchange.getPointerOperand()->getType(), type, type}, false);
     auto* instruction = llvm::InlineAsm::get(signature, widthOf(exchange) == 32 ? kNarrow : kWide, kConstraints, true);
     auto* previous = builder.CreateCall(instruction, {exchange.getPointerOperand(), expected, exchange.getNewValOperand()});
     previous->setDoesNotThrow();
