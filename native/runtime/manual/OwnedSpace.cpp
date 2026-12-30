@@ -23,6 +23,10 @@ struct Cache {
     uint8_t* end;
 };
 
+struct Cell {
+    uint64_t words[2];
+};
+
 struct Shared {
     Mutex mutex;
     Object* batches;
@@ -47,6 +51,14 @@ size_t classOf(size_t size) {
 
 size_t sizeOfClass(size_t index) { return index < kSmallClasses ? (index + 1) * kUnit : kLargestSmall << (index - kSmallClasses); }
 
+void clear(Object* object, size_t size) {
+    auto* cell = reinterpret_cast<Cell*>(object);
+    for (auto* end = cell + (size + kUnit - 1) / kUnit; cell < end; ++cell) {
+        *cell = {};
+        __asm__("" : "+r"(cell));
+    }
+}
+
 Object* takeBatch(size_t index) {
     auto& source = shared[index];
     if (!__atomic_load_n(&source.batches, __ATOMIC_RELAXED)) return nullptr;
@@ -56,26 +68,39 @@ Object* takeBatch(size_t index) {
     return batch;
 }
 
-void giveBatch(size_t index) {
-    auto* batch = cache.first[index];
+__attribute__((noinline)) void giveBatch(Cache& own, size_t index) {
+    auto* batch = own.first[index];
     if (!batch) return;
-    cache.first[index] = nullptr;
-    cache.count[index] = 0;
+    own.first[index] = nullptr;
+    own.count[index] = 0;
     auto& target = shared[index];
     MutexGuard guard(target.mutex);
     link(batch, kNextBatchOffset, target.batches);
     target.batches = batch;
 }
 
-Object* carve(size_t size) {
+__attribute__((noinline)) Object* carve(Cache& own, size_t size) {
     if (size > kBuffer / 4) return reinterpret_cast<Object*>(space.take(size));
-    if (size > static_cast<size_t>(cache.end - cache.top)) {
-        cache.top = space.take(kBuffer);
-        cache.end = cache.top + kBuffer;
+    if (size > static_cast<size_t>(own.end - own.top)) {
+        own.top = space.take(kBuffer);
+        own.end = own.top + kBuffer;
     }
-    auto* result = cache.top;
-    cache.top += size;
+    auto* result = own.top;
+    own.top += size;
     return reinterpret_cast<Object*>(result);
+}
+
+__attribute__((noinline)) Object* refill(Cache& own, size_t index, TypeInfo* type, size_t size) {
+    auto* object = takeBatch(index);
+    if (object) {
+        own.first[index] = linked(object, kNextOffset);
+        own.count[index] = kBatch - 1;
+        clear(object, size);
+    } else {
+        object = carve(own, sizeOfClass(index));
+    }
+    object->setTypeInfo(type);
+    return object;
 }
 
 }
@@ -87,20 +112,14 @@ void initializeOwned(uint8_t* begin, uint8_t* end) {
 }
 
 Object* allocateOwned(TypeInfo* type) {
+    auto& own = cache;
     auto size = alignedSize(type);
     auto index = classOf(size);
-    auto* object = cache.first[index];
-    if (!object) {
-        object = takeBatch(index);
-        cache.count[index] = object ? kBatch : 0;
-    }
-    if (object) {
-        cache.first[index] = linked(object, kNextOffset);
-        if (cache.count[index]) --cache.count[index];
-        __builtin_memset(object, 0, size);
-    } else {
-        object = carve(sizeOfClass(index));
-    }
+    auto* object = own.first[index];
+    if (!object) return refill(own, index, type, size);
+    own.first[index] = linked(object, kNextOffset);
+    --own.count[index];
+    clear(object, size);
     object->setTypeInfo(type);
     return object;
 }
@@ -109,16 +128,17 @@ void releaseOwned(Object* object) {
     auto* address = reinterpret_cast<uint8_t*>(object);
     if (address < spaceBegin || address >= spaceEnd) return;
     if (object->state & kReleased) fail("An owned object was closed twice");
+    auto& own = cache;
     auto index = classOf(alignedSize(object->typeInfo()));
-    if (cache.count[index] >= kBatch) giveBatch(index);
+    if (own.count[index] >= kBatch) giveBatch(own, index);
     object->state = kReleased;
-    link(object, kNextOffset, cache.first[index]);
-    cache.first[index] = object;
-    ++cache.count[index];
+    link(object, kNextOffset, own.first[index]);
+    own.first[index] = object;
+    ++own.count[index];
 }
 
 void returnOwned() {
-    for (size_t index = 0; index < kClasses; ++index) giveBatch(index);
+    for (size_t index = 0; index < kClasses; ++index) giveBatch(cache, index);
 }
 
 }
