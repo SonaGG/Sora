@@ -1,5 +1,6 @@
 import collections
 import random
+import shlex
 import statistics
 import subprocess
 import sys
@@ -9,8 +10,8 @@ def main(rounds, programs):
     times = collections.defaultdict(list)
     checksums = collections.defaultdict(set)
     for _ in range(rounds):
-        for name, path in random.sample(programs, len(programs)):
-            output = subprocess.run([path], check=True, capture_output=True, text=True).stdout
+        for name, command in random.sample(programs, len(programs)):
+            output = subprocess.run(shlex.split(command), check=True, capture_output=True, text=True).stdout
             for line in output.splitlines():
                 test, median, _, checksum = line.split()
                 times[test, name].append(int(median) / 1000)
