@@ -9,6 +9,12 @@ on:
     - cron: "27 */2 * * *"
     - cron: "47 1 * * *"
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Mac runner to use
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-latest, macos-26, macos-14]
 
 permissions:
   contents: read
@@ -44,7 +50,7 @@ jobs:
     name: Build, test and pack
     needs: plan
     if: needs.plan.outputs.ref != ''
-    runs-on: macos-15
+    runs-on: ${{ inputs.machine || 'macos-15' }}
     timeout-minutes: 120
     permissions:
       contents: read
