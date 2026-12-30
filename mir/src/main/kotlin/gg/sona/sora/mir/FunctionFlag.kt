@@ -16,6 +16,7 @@ enum class FunctionFlag {
     AVAILABLE,
     CONTEXT,
     ALLOCATION_FREE,
+    CONSTRUCTOR,
     ;
 
     val mask: Int get() = 1 shl ordinal

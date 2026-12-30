@@ -95,6 +95,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun values() = checkRecorded("values")
 
     @Test
+    fun lists() = checkRecorded("lists")
+
+    @Test
     fun templates() = checkRecorded("templates")
 
     @Test

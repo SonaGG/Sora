@@ -47,7 +47,11 @@ internal class UnitImports(private val module: MirModule, private val partition:
         val function = module.functions[index]
         if (function.isDeclaration || partition.functionUnits[index] == unit) return false
         if (function.flags and FORBIDDEN != 0 || calls.callsForeignCode[index]) return false
-        return function.heads.size <= if (function.isForced) LARGEST_FORCED else maxOf(limit, LARGEST_COPY)
+        return function.heads.size <= when {
+            function.isForced -> LARGEST_FORCED
+            function.flags and FunctionFlag.CONSTRUCTOR.mask != 0 -> maxOf(limit, LARGEST_CONSTRUCTOR)
+            else -> maxOf(limit, LARGEST_COPY)
+        }
     }
 
     private fun isCopied(index: Int): Boolean {
@@ -64,6 +68,7 @@ internal class UnitImports(private val module: MirModule, private val partition:
     private companion object {
         const val LARGEST_IMPORT = 80
         const val LARGEST_COPY = 24
+        const val LARGEST_CONSTRUCTOR = 100
         const val LARGEST_FORCED = 2_000
         const val LARGEST_DATA = 1_024
         const val DECAY_NUMERATOR = 7

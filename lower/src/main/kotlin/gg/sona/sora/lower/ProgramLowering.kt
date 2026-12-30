@@ -271,7 +271,8 @@ class ProgramLowering(
             when {
                 declaration.name == COMMON_FRAMES -> lowering.thunks.commonFrames(declaration)
                 declaration.name == THROWABLE_TO_STRING -> lowering.thunks.describe().also { classes.needsNames = true }
-                ProgressionLowering.replaces(declaration, signature) -> lowering.lowerProgressionEnd(signature)
+                ProgressionLowering.replaces(declaration, signature) -> lowering.lowerReplacement { ProgressionLowering.end(it, signature.result) }
+                ListStorage.replaces(declaration) -> lowering.lowerReplacement(ListStorage::growth)
                 external != null -> lowering.lowerExternal(external, signature)
                 isForeign -> lowering.lowerForeign(declaration, signature)
                 hasBody -> lowering.lowerBody(declaration, signature)

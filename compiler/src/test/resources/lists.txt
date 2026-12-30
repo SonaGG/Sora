@@ -1,0 +1,19 @@
+0 0 null
+1 0 0
+9 36 8
+10 45 9
+11 55 10
+100 4950 99
+20 190 19
+20 190 19
+20 190 19
+20 190 19
+IllegalArgumentException
+IndexOutOfBoundsException
+IndexOutOfBoundsException
+NoSuchElementException
+[a] [b, a, c]
+[d] true 1 0
+[5] false []
+[]
+[2, 1, 0]

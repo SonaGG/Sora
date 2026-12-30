@@ -34,6 +34,9 @@ internal class ProgressionLowering(private val program: ProgramLowering, private
 
         fun flags(function: Declaration): Int = if (function.name == FUNCTION) FunctionFlag.ALWAYS_INLINE.mask else 0
 
+        fun end(context: LoweringContext, result: Representation): Int =
+            ProgressionLowering(context.program, context.builder, context.flow).last(context.parameter(0), context.parameter(1), context.parameter(2), result)
+
         fun replaces(function: Declaration, signature: Signature): Boolean = function.name == FUNCTION && signature.result in REPRESENTATIONS
     }
 }

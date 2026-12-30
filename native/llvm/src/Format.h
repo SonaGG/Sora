@@ -37,6 +37,7 @@ enum FunctionFlag : uint32_t {
     kAvailable = 1u << 12,
     kContext = 1u << 13,
     kAllocationFree = 1u << 14,
+    kConstructor = 1u << 15,
 };
 
 enum MemoryFlag : uint32_t {

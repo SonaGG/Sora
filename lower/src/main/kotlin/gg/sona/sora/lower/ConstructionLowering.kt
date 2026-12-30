@@ -24,7 +24,7 @@ internal class ConstructionLowering(
         val array = ArrayType.of(type.name)
         if (array != null && constructor.parameters.size > 1) return generation.generate(node, array)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
-        if (array != null) return flow.call(program.arrays.allocator(array), MirType.REF, arguments.values.single())
+        if (array != null) return createArray(array, arguments.values.single())
         if (program.types.isUnboxed(type)) {
             return function.coerce(calls.constructValue(arguments), arguments.signature.result, function.representation(node))
         }
@@ -39,9 +39,16 @@ internal class ConstructionLowering(
         if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) return Flow.NONE
         if (program.objective.isExternal(checkNotNull(constructor.owner))) return function.messages.delegate(node, constructor, self)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
+        if (ListStorage.startsEmpty(context.container) && ListStorage.isBuiltBy(constructor)) arguments.values[0] = builder.const(MirType.I32, 0)
         if (program.types.isUnboxed(checkNotNull(constructor.owner))) enterValue(arguments)
         else calls.construct(arguments, self)
         return Flow.NONE
+    }
+
+    private fun createArray(type: ArrayType, size: Int): Int {
+        val allocator = program.arrays.allocator(type)
+        if (type != ArrayType.Array || !ListStorage.isBuiltBy(context.container)) return flow.call(allocator, MirType.REF, size)
+        return ListStorage(builder, flow).allocate(allocator, program.arrays.empty(type), size)
     }
 
     private fun enterValue(arguments: CallArguments) {

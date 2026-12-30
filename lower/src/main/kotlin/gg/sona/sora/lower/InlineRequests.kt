@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
@@ -10,7 +11,10 @@ internal class InlineRequests(private val module: MirModule, private val isOptim
 
     val warnings: List<String> get() = found.toList()
 
-    fun flags(declaration: Declaration): Int {
+    fun flags(declaration: Declaration): Int =
+        requested(declaration) or if (declaration.kind == NodeKind.CONSTRUCTOR) FunctionFlag.CONSTRUCTOR.mask else 0
+
+    private fun requested(declaration: Declaration): Int {
         if (Annotations.has(declaration, NEVER)) return FunctionFlag.NO_INLINE.mask
         if (isOptimized && ProgressionLowering.flags(declaration) != 0) return ProgressionLowering.flags(declaration)
         if (!isOptimized || !Annotations.has(declaration, FORCE)) return 0
