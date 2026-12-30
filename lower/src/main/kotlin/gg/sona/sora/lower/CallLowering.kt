@@ -125,9 +125,11 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             val vararg = omitted[index]
             val isLent = manual != null && vararg == null && tree.kind(nodes[index]) == NodeKind.RICH_FUNCTION_REFERENCE && manual.lends(callee, callee.parameters[index])
             context.isOwning = isLent || manual != null && manual.gives(callee, callee.parameters[index])
+            if (isLent) context.lent = lent
             values[count++] = if (vararg != null) builder.objectAddress(program.arrays.empty(vararg))
             else function.lower(nodes[index], full.parameters[index + skipped])
             context.isOwning = false
+            context.lent = null
             if (!flow.isReachable) return null
             if (isLent) lent += values[count - 1]
         }

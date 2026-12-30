@@ -199,8 +199,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun concatenate(left: Int, right: Int): Int = calls.concatenate(left, right)
 
-    fun captured(capture: Capture): Int {
-        val local = locals.find(capture.symbol)
+    fun captured(capture: Capture, lent: MutableList<Int>? = null): Int {
+        val local = locals.find(capture.symbol, lent)
         if (local.isShared) return local.value
         return coerce(locals.value(local), local.representation, capture.representation)
     }

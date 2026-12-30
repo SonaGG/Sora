@@ -84,7 +84,7 @@ internal class LocalTable(private val context: LoweringContext, private val func
         else -> local.value
     }
 
-    fun find(symbol: Int): Local = locals[symbol] ?: lambda(symbol)?.materialize() ?: enclosing(symbol)
+    fun find(symbol: Int, lent: MutableList<Int>? = null): Local = locals[symbol] ?: lambda(symbol)?.materialize(lent) ?: enclosing(symbol)
         ?: throw UnsupportedFeatureException("Captured variable ${source.name(context.reference(symbol))} in ${type?.name}")
 
     private fun share(value: Int, representation: Representation): Int {

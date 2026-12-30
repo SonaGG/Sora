@@ -10,6 +10,7 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     val tree = IrTree()
     var container: Declaration? = null
     var isOwning = false
+    var lent: MutableList<Int>? = null
     private val declarations = LocalDeclarations(scope, tree)
     val builder = emission.builder
     val heap = emission.heap
@@ -56,6 +57,8 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     }
 
     fun takeOwning(): Boolean = isOwning.also { isOwning = false }
+
+    fun takeLent(): MutableList<Int>? = lent.also { lent = null }
 
     fun children(node: Int, slot: Int): List<Int> = buildList { tree.forEachChild(node, slot, ::add) }
 }

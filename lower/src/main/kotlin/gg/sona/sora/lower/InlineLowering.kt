@@ -72,14 +72,14 @@ internal class InlineLowering(private val context: LoweringContext, private val 
     }
 
     private fun argument(callee: Declaration, parameter: Int, node: Int, scope: Scope): InlineArgument? {
-        val lambda = if (acceptsLambda(callee, parameter)) lambda(node) else null
+        val lambda = if (acceptsLambda(callee, parameter)) lambda(node, program.manual?.lends(callee, parameter) == true) else null
         if (lambda != null) return InlineArgument(parameter, Flow.NONE, Representation.REFERENCE, lambda).takeIf { flow.isReachable }
         val representation = program.types.stored(scope, callee.tree[parameter, Slot.TYPE])
         val value = function.lower(node, representation)
         return InlineArgument(parameter, value, representation).takeIf { flow.isReachable }
     }
 
-    fun lambda(node: Int): InlineLambda? {
+    fun lambda(node: Int, isLent: Boolean = false): InlineLambda? {
         val expression = withoutCasts(node)
         if (!InlineLambda.isLambda(tree, expression)) return passedLambda(expression)
         val invoked = context.scope.declare(tree, InlineLambda.invoked(tree, expression))
@@ -87,7 +87,7 @@ internal class InlineLowering(private val context: LoweringContext, private val 
         for ((index, argument) in context.children(expression, Slot.ARGUMENTS).withIndex()) {
             bound += argument(invoked, invoked.parameters[index], argument, context.scope) ?: break
         }
-        return InlineLambda(function, context, expression, invoked, bound)
+        return InlineLambda(function, context, expression, invoked, bound, isLent)
     }
 
     private fun isLambda(node: Int): Boolean {

@@ -10,6 +10,7 @@ internal class InlineLambda(
     private val node: Int,
     val function: Declaration,
     private val bound: List<InlineArgument>,
+    private val isLent: Boolean,
 ) {
     val types: List<Representation> = context.program.types.ofParameters(function).drop(bound.size)
     val result: Representation = context.program.types.representation(function.scope, function[Slot.TYPE])
@@ -32,9 +33,10 @@ internal class InlineLambda(
         return ReturnedReference(owner, context, returned).takeIf { isLambda(tree, returned) }
     }
 
-    fun materialize(): Local {
+    fun materialize(lent: MutableList<Int>? = null): Local {
+        val owned = lent.takeIf { isLent }
         val values = IntArray(bound.size) { index -> bound[index].let { it.lambda?.materialize()?.value ?: it.value } }
-        return Local(owner.references.create(node, values), isMutable = false, Representation.REFERENCE)
+        return Local(owner.references.create(node, values, owned).also { owned?.add(it) }, isMutable = false, Representation.REFERENCE)
     }
 
     companion object {
