@@ -25,10 +25,10 @@ internal class ThreadStorageLowering(private val context: LoweringContext, priva
         function.returnValue(flow.call(creator, MirType.REF))
     }
 
-    fun create(index: Int, typeInfo: Int, layout: ObjectLayout, shared: LazyInitializer?, initialize: (Int) -> Unit) {
+    fun create(index: Int, type: Declaration?, typeInfo: Int, layout: ObjectLayout, shared: LazyInitializer?, initialize: (Int) -> Unit) {
         flow.start()
         val hasFailed = flow.split(builder.call(program.external(HAS, GETTER), MirType.I1, builder.const(MirType.I32, index + 1L)))
-        flow.fail(program.initializations.reject)
+        flow.fail(program.initializations.reject, program.initializations.typeOf(builder, type))
         flow.enterFalse(hasFailed)
         val instance = heap.allocate(typeInfo, layout)
         calls.invoke(program.external(SET, SETTER), SETTER, intArrayOf(builder.const(MirType.I32, index.toLong()), instance))

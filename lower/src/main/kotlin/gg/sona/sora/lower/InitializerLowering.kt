@@ -14,7 +14,7 @@ internal class InitializerLowering(
     private val builder = context.builder
     private val flow = context.flow
 
-    fun fields(flag: Int, owner: Declaration?, fields: List<Declaration>) = guarded(flag) {
+    fun fields(flag: Int, owner: Declaration?, fields: List<Declaration>) = guarded(flag, owner) {
         if (owner?.classFlags?.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer?.let(members::ensure)
         initialize(owner, fields)
         if (owner != null && flow.isReachable) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
@@ -26,7 +26,7 @@ internal class InitializerLowering(
         function.finish()
     }
 
-    fun instance(flag: Int, instance: Int, constructor: Declaration) = guarded(flag) { construct(builder.objectAddress(instance), constructor) }
+    fun instance(flag: Int, instance: Int, constructor: Declaration) = guarded(flag, constructor.owner) { construct(builder.objectAddress(instance), constructor) }
 
     fun construct(instance: Int, constructor: Declaration) {
         calls.invoke(program.function(constructor), program.signature(constructor), intArrayOf(instance))
@@ -41,7 +41,7 @@ internal class InitializerLowering(
         function.returnValue(members.instanceOf(type))
     }
 
-    fun enumEntries(flag: Int, type: Declaration, instances: Map<Declaration, Int>) = guarded(flag) {
+    fun enumEntries(flag: Int, type: Declaration, instances: Map<Declaration, Int>) = guarded(flag, type) {
         for ((entry, instance) in instances) {
             if (!flow.isReachable) return@guarded
             function.enterInstance(builder.objectAddress(instance))
@@ -57,9 +57,10 @@ internal class InitializerLowering(
         fields(holder, storage.shape, fields)
     }
 
-    private inline fun guarded(flag: Int, body: () -> Unit) {
+    private inline fun guarded(flag: Int, owner: Declaration?, body: () -> Unit) {
         flow.start()
-        val isOwned = flow.split(builder.call(program.initializations.enter, MirType.I1, builder.globalAddress(flag)))
+        val states = program.initializations
+        val isOwned = flow.split(builder.call(states.enter, MirType.I1, builder.globalAddress(flag), states.typeOf(builder, owner)))
         val onFailure = flow.join()
         flow.handler = onFailure
         body()

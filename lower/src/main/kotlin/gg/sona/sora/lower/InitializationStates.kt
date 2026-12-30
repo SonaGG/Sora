@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.ClassKind
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirBuilder
@@ -8,19 +9,21 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class InitializationStates(private val program: ProgramLowering) {
-    private val thrower by lazy {
+    private val namesTypes: Boolean by lazy { program.module.functions[thrower].parameterTypes.size > 1 }
+
+    private val thrower: Int by lazy {
         val declaration = program.resolver.topLevelFunctionOrNull(PACKAGE, "StaticInitializationFailure(kotlin.Throwable?;kotlin.native.internal.NativePtr){}")
         program.function(declaration ?: program.resolver.topLevelFunction(PACKAGE, "ThrowFileFailedToInitializeException(kotlin.Throwable?){}"))
     }
 
     val enter: Int by lazy {
-        val function = declare("enterInitializer", MirType.I1, 0)
+        val function = declare("enterInitializer", MirType.I1, 0, listOf(MirType.PTR, MirType.PTR))
         val builder = MirBuilder(program.module.functions[function])
         builder.startBlock()
         val state = builder.call(program.runtime.beginInitialization, MirType.I32, builder.parameter(0))
         builder.branch(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, FAILED)), 1, 2)
         builder.startBlock()
-        builder.call(reject, MirType.VOID)
+        builder.call(reject, MirType.VOID, builder.parameter(1))
         builder.unreachable()
         builder.startBlock()
         builder.ret(builder.compare(IntPredicate.EQ, state, builder.const(MirType.I32, PENDING)))
@@ -28,10 +31,10 @@ internal class InitializationStates(private val program: ProgramLowering) {
     }
 
     val reject: Int by lazy {
-        val function = declare("rejectInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask, emptyList())
+        val function = declare("rejectInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask)
         val builder = MirBuilder(program.module.functions[function])
         builder.startBlock()
-        raise(builder, builder.nullRef())
+        raise(builder, builder.nullRef(), builder.parameter(0))
         function
     }
 
@@ -44,7 +47,7 @@ internal class InitializationStates(private val program: ProgramLowering) {
         val index = builder.parameter(0)
         builder.call(setter, MirType.VOID, index, builder.nullRef())
         builder.call(setter, MirType.VOID, builder.binary(MirOp.ADD, index, builder.const(MirType.I32, 1)), exception)
-        raise(builder, exception)
+        raise(builder, exception, builder.nullRef(MirType.PTR))
         function
     }
 
@@ -54,7 +57,7 @@ internal class InitializationStates(private val program: ProgramLowering) {
         builder.startBlock()
         val exception = HeapEmitter(builder, program.runtime).exception()
         end(builder, builder.parameter(0), FAILED)
-        raise(builder, exception)
+        raise(builder, exception, builder.nullRef(MirType.PTR))
         function
     }
 
@@ -62,9 +65,13 @@ internal class InitializationStates(private val program: ProgramLowering) {
 
     fun invalidate(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), FAILED)
 
-    private fun raise(builder: MirBuilder, reason: Int) {
-        val takesType = program.module.functions[thrower].parameterTypes.size > 1
-        if (takesType) builder.call(thrower, MirType.VOID, reason, builder.nullRef(MirType.PTR)) else builder.call(thrower, MirType.VOID, reason)
+    fun typeOf(builder: MirBuilder, owner: Declaration?): Int {
+        val type = if (owner?.classFlags?.kind == ClassKind.COMPANION_OBJECT) owner.owner else owner
+        return if (type == null || !namesTypes) builder.nullRef(MirType.PTR) else builder.globalAddress(program.classes.descriptor(type))
+    }
+
+    private fun raise(builder: MirBuilder, reason: Int, type: Int) {
+        if (namesTypes) builder.call(thrower, MirType.VOID, reason, type) else builder.call(thrower, MirType.VOID, reason)
         builder.unreachable()
     }
 
