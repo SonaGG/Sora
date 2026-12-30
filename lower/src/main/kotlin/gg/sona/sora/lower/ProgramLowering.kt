@@ -6,7 +6,6 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
-import gg.sona.sora.mir.SourceTable
 
 class ProgramLowering(
     private val libraries: List<Library>,
@@ -40,6 +39,7 @@ class ProgramLowering(
     internal val objective = ObjectiveTable(this)
     internal val callbacks = CallbackTable(this)
     internal val arrays = ArrayTable(this)
+    internal val flat = FlatTable(this)
     internal val boxes = BoxTable(this)
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
@@ -54,7 +54,7 @@ class ProgramLowering(
     private val inlining = InlineRequests(module, isOptimized = !checksCasts)
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
-    private val signatures = HashMap<Int, Signature>()
+    private val emissions = Emissions(module, runtime)
     private val externals = HashMap<String, Int>()
     private val bridges = HashMap<Triple<Int, Signature, List<Guard>>, Int>()
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
@@ -128,8 +128,7 @@ class ProgramLowering(
 
     internal fun string(text: String): Int = strings.getOrPut(text) { classes.string(text) }
 
-    internal fun declare(name: String, signature: Signature, flags: Int): Int =
-        module.add(MirFunction(name, signature.result.type, signature.types, flags, results = signature.results)).also { if (signature.parameters.any(Representation::isTuple)) signatures[it] = signature }
+    internal fun declare(name: String, signature: Signature, flags: Int): Int = emissions.declare(name, signature, flags)
 
     internal fun function(declaration: Declaration): Int = functions[declaration] ?: run {
         val signature = signature(declaration)
@@ -211,19 +210,14 @@ class ProgramLowering(
         val body = MirFunction(target.name, target.returnType, target.parameterTypes, target.flags)
         body.origin = target.origin
         body.identity = target.identity
-        val emission = emission(body, function)
+        val emission = emissions.begin(function, body)
         emission.completion = body.parameterTypes.lastIndex
         FunctionLowering(LoweringContext(this, scope, emission), signature.result).lower()
         if (emission.suspension == Flow.NONE) target.adopt(body) else coroutines.lower(body, function)
     }
 
     private fun lowering(scope: Scope, function: Int, result: Representation) =
-        FunctionLowering(LoweringContext(this, scope, emission(module.functions[function], function)), result)
-
-    private fun emission(target: MirFunction, index: Int): Emission {
-        target.trace(SourceTable())
-        return Emission(target, runtime, signatures[index])
-    }
+        FunctionLowering(LoweringContext(this, scope, emissions.begin(function)), result)
 
     private fun schedule(function: Int, action: () -> Unit) {
         pending.addLast {

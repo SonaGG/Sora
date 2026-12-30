@@ -49,3 +49,34 @@ Labelled(text=kept, position=Vector(x=1.0, y=2.0, z=3.0), tags=[kept])
 Vector(x=8.0, y=10.0, z=12.0)
 Labelled(text=n199, position=Vector(x=201.0, y=201.0, z=201.0), tags=[t199, n198])
 [Labelled(text=n0, position=Vector(x=2.0, y=2.0, z=2.0), tags=[t0, one]), Labelled(text=n50, position=Vector(x=52.0, y=52.0, z=52.0), tags=[t50, n49]), Labelled(text=n100, position=Vector(x=102.0, y=102.0, z=102.0), tags=[t100, n99]), Labelled(text=n150, position=Vector(x=152.0, y=152.0, z=152.0), tags=[t150, n149])]
+[Vector(x=0.0, y=0.0, z=0.0), Vector(x=1.0, y=1.0, z=1.0), Vector(x=7.0, y=7.0, z=7.0), Vector(x=3.0, y=3.0, z=3.0), Vector(x=2.0, y=2.0, z=2.0)]
+5
+true
+[Labelled(text=changed, position=Vector(x=7.0, y=7.0, z=7.0), tags=[]), Labelled(text=n1, position=Vector(x=1.5, y=1.5, z=1.5), tags=[t0]), Labelled(text=n2, position=Vector(x=2.5, y=2.5, z=2.5), tags=[t0, t1])]
+Labelled(text=n0, position=Vector(x=0.5, y=0.5, z=0.5), tags=[])
+[Labelled(text=n0, position=Vector(x=0.5, y=0.5, z=0.5), tags=[]), Labelled(text=changed, position=Vector(x=7.0, y=7.0, z=7.0), tags=[]), Labelled(text=n1, position=Vector(x=1.5, y=1.5, z=1.5), tags=[t0])]
+[0, 1, 4, 9]
+[Vector(x=0.0, y=1.0, z=0.0), null, Vector(x=0.0, y=1.0, z=0.0)]
+[Place(vector=Vector(x=0.0, y=0.0, z=0.0)), Place(vector=Vector(x=1.0, y=1.0, z=1.0))]
+[true, false, true]
+[Mixed(flag=true, byte=0, char=c, short=7, long=8589934592, double=0.1, float=2.0, int=0), Mixed(flag=true, byte=1, char=c, short=7, long=8589934592, double=0.1, float=2.0, int=1)]
+[text0, same]
+ArrayIndexOutOfBoundsException
+ArrayIndexOutOfBoundsException
+IllegalArgumentException
+ClassCastException
+ArrayIndexOutOfBoundsException
+Vector(x=32.0, y=32.0, z=32.0)
+20
+k7t619
+t0
+k1k19
+9.0
+k3t3 k6t6 k9t9 k12t12 k15t15 
+5
+IndexOutOfBoundsException
+true
+ArrayIndexOutOfBoundsException
+tag29921round11
+372
+171928

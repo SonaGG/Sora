@@ -124,6 +124,10 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         initialize(address, type.element, value, AliasGroup.elements(type.element.kind))
     }
 
+    fun rememberElements(array: Int, addresses: List<Int>) = remember(array) {
+        for (address in addresses) builder.call(runtime.rememberElement, MirType.VOID, array, address)
+    }
+
     fun remember(holder: Int) = remember(holder) { builder.call(runtime.remember, MirType.VOID, holder) }
 
     private inline fun remember(holder: Int, log: () -> Unit) {

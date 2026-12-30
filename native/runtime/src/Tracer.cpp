@@ -102,9 +102,9 @@ void Tracer::scan(Object* object) {
 
 void Tracer::scan(Object* array, CompressedReference* begin, CompressedReference* end) {
     sawPinned_ = false;
-    for (auto* slot = begin; slot < end; ++slot) {
-        if (*slot) *slot = compress(forward(decompress<Object>(*slot)));
-    }
+    array->visitElements(begin, end, [this](CompressedReference& reference) {
+        if (reference) reference = compress(forward(decompress<Object>(reference)));
+    });
     if (sawPinned_ && array->state & Object::kUnlogged) heap.retain(array);
 }
 

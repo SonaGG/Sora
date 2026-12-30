@@ -20,7 +20,7 @@ internal class Tuples(private val builder: MirBuilder) {
         return if (representation.isTuple) create(parts.copyOfRange(first, first + representation.parts.size)) else parts[first]
     }
 
-    fun join(values: List<Int>): Int = create(values.flatMap { parts(it).asList() }.toIntArray())
+    fun join(values: List<Int>): Int = values.singleOrNull() ?: create(values.flatMap { parts(it).asList() }.toIntArray())
 
     fun spread(values: IntArray): IntArray = if (values.any(::isTuple)) values.flatMap { parts(it).asList() }.toIntArray() else values
 

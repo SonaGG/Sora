@@ -52,7 +52,7 @@ private:
     }
 
     static CompressedReference* clampEnd(Object* array, CompressedReference* slice) {
-        auto* end = array->elementReferences() + array->elementCount();
+        auto* end = array->elementsEnd();
         return slice + kSliceLength > end ? end : slice + kSliceLength;
     }
 

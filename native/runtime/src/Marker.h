@@ -14,8 +14,8 @@ public:
     void begin();
     void add(Object* object);
     void addReferences(Object* object);
-    void addReferences(const CompressedReference* begin, const CompressedReference* end) {
-        for (auto* slot = begin; slot < end; ++slot) add(decompress<Object>(*slot));
+    void addReferences(Object* array, const CompressedReference* begin, const CompressedReference* end) {
+        array->visitElements(begin, end, [this](const CompressedReference& reference) { add(decompress<Object>(reference)); });
     }
     void start() { wake(); }
     bool finish();

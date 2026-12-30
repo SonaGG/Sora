@@ -283,7 +283,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         }
         val values = owner.fields.map { members.initialValue(it, program.types.ofField(it)) ?: return Flow.NONE }
         if (!flow.isReachable) return Flow.NONE
-        enterValue(if (values.size == 1) values.single() else tuples.join(values))
+        enterValue(tuples.join(values))
         owner.members.filter { it.kind == NodeKind.ANONYMOUS_INITIALIZER }.forEach(::lowerStatements)
         return Flow.NONE
     }

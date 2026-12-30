@@ -112,8 +112,8 @@ void Heap::remember(Object* object) {
 
 void Heap::remember(Object* array, const CompressedReference* begin, size_t count) {
     if (!count) return;
-    auto isSliced = old_.isLarge(array) && dirty_.add(array, begin, begin + count, [this](auto* first, auto* last) {
-        if (sora_marking) marker_.addReferences(first, last);
+    auto isSliced = old_.isLarge(array) && dirty_.add(array, begin, begin + count, [this, array](auto* first, auto* last) {
+        if (sora_marking) marker_.addReferences(array, first, last);
     });
     if (!isSliced) remember(array);
 }

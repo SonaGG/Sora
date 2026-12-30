@@ -149,4 +149,7 @@ fun main() {
     shapes()
     coroutines()
     survive()
+    flatArrays()
+    flatLists()
+    flatSurvivors()
 }

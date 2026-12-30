@@ -43,7 +43,7 @@ void MarkWorker::visit(uint64_t entry) {
         for (uint32_t index = 0; index < info->referenceCount; ++index) visitReference(*object->field(info->referenceOffsets()[index]));
         if (info->isWeak()) heap.addMarkedWeak(object);
     }
-    if (info->elementsAreReferences()) visitElements(object, info, slice);
+    if (info->hasElementReferences()) visitElements(object, info, slice);
 }
 
 void MarkWorker::visitElements(Object* object, const TypeInfo* info, uint32_t slice) {
@@ -52,7 +52,8 @@ void MarkWorker::visitElements(Object* object, const TypeInfo* info, uint32_t sl
     uint32_t start = slice * kSlice;
     uint32_t end = count - start > kSlice ? start + kSlice : count;
     if (end < count) pending_.push(entryOf(object, slice + 1));
-    for (uint32_t index = start; index < end; ++index) visitReference(elements[index]);
+    size_t slots = info->elementSlots();
+    object->visitElements(elements + start * slots, elements + end * slots, [this](CompressedReference& reference) { visitReference(reference); });
 }
 
 }

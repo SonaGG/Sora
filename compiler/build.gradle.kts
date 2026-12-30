@@ -62,7 +62,7 @@ for (platform in toolchain.targets.get()) {
     }
 
     val tuplePrograms = tasks.register<TestProgramsTask>("testTuplePrograms$suffix") {
-        sources.from(fileTree("src/test/tuples"))
+        sources.from(fileTree("src/test/tuples"), layout.settingsDirectory.dir("library/src/commonMain").asFileTree)
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         libraryName.set("tuples")

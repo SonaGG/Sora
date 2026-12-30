@@ -46,6 +46,12 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     fun array(type: ArrayType): ClassInfo = of(program.resolver.classNamed(type.className.substringBefore('/'), type.name))
 
+    fun flat(type: FlatType, declaration: Declaration): ClassInfo {
+        val typeInfo = program.module.add(type.layout.typeInfo())
+        val superclass = program.resolver.superclass(declaration)
+        return ClassInfo(declaration.name, listOf(declaration), superclass, type.layout, typeInfo) { names.ofType(declaration) }.also { add(type, it) }
+    }
+
     fun box(representation: Representation): ClassInfo =
         of(representation.valueClass ?: program.resolver.classNamed("kotlin", checkNotNull(representation.kind.className)))
 

@@ -26,16 +26,21 @@ struct TypeInfo {
     static constexpr uint8_t kWeak = 2;
     static constexpr uint8_t kForeign = 8;
     static constexpr uint8_t kForeignSubclass = 16;
+    static constexpr uint8_t kElementsHoldReferences = 32;
     static constexpr uint16_t kPackageLength = 0x3FFF;
     static constexpr uint16_t kShowsPackage = 0x4000;
     static constexpr uint16_t kShowsName = 0x8000;
 
     bool elementsAreReferences() const { return traits & kElementsAreReferences; }
+    bool elementsHoldReferences() const { return traits & kElementsHoldReferences; }
+    bool hasElementReferences() const { return traits & (kElementsAreReferences | kElementsHoldReferences); }
     bool isWeak() const { return traits & kWeak; }
     bool isForeign() const { return traits & kForeign; }
     bool isForeignSubclass() const { return traits & kForeignSubclass; }
     const uint32_t* referenceOffsets() const { return table + methodCount; }
-    const uint32_t* instanceRanges() const { return referenceOffsets() + referenceCount; }
+    const uint32_t* instanceRanges() const { return referenceOffsets() + referenceCount + elementsHoldReferences(); }
+    uint32_t elementMask() const { return elementsAreReferences() ? 1 : referenceOffsets()[referenceCount]; }
+    size_t elementSlots() const { return elementSize / sizeof(uint32_t); }
 };
 
 using CompressedReference = uint32_t;
@@ -84,6 +89,7 @@ struct Object {
         return reinterpret_cast<CompressedReference*>(reinterpret_cast<uint8_t*>(this) + offset);
     }
     CompressedReference* elementReferences() { return field(typeInfo()->instanceSize); }
+    CompressedReference* elementsEnd() { return elementReferences() + typeInfo()->elementSlots() * elementCount(); }
     size_t size() { return size(typeInfo()); }
     size_t size(const TypeInfo* info) {
         size_t bytes = info->instanceSize;
@@ -95,9 +101,23 @@ struct Object {
     void visitReferences(Visit visit) {
         auto* info = typeInfo();
         for (uint32_t index = 0; index < info->referenceCount; ++index) visit(*field(info->referenceOffsets()[index]));
-        if (!info->elementsAreReferences()) return;
-        auto* elements = elementReferences();
-        for (uint32_t index = 0; index < elementCount(); ++index) visit(elements[index]);
+        if (info->hasElementReferences()) visitElements(elementReferences(), elementsEnd(), visit);
+    }
+
+    template <typename Slot, typename Visit>
+    void visitElements(Slot* begin, Slot* end, Visit visit) {
+        auto* info = typeInfo();
+        if (info->elementsAreReferences()) {
+            for (auto* slot = begin; slot < end; ++slot) visit(*slot);
+            return;
+        }
+        size_t slots = info->elementSlots();
+        uint32_t mask = info->elementMask();
+        size_t position = static_cast<size_t>(begin - elementReferences()) % slots;
+        for (auto* slot = begin; slot < end; ++slot) {
+            if (mask >> position & 1) visit(*slot);
+            if (++position == slots) position = 0;
+        }
     }
 
 private:
