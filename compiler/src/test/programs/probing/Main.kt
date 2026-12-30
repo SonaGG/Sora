@@ -36,7 +36,7 @@ private fun single(size: Int, change: Int) {
     val values = IntArray(size) { 10 + it }
     if (change < size) values[change] = -4
     raise(values, 0, size, 5)
-    check(values.withIndex().all { (index, value) -> value == if (index == change) 5 else 10 + index })
+    for (index in values.indices) check(values[index] == if (index == change) 5 else 10 + index)
 }
 
 fun main() {
