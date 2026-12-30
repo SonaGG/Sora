@@ -1,5 +1,6 @@
 #include "Artifact.h"
 #include "DebugEmission.h"
+#include "ExchangeLowering.h"
 #include "ForeignLinker.h"
 #include "ForeignTransitions.h"
 #include "Format.h"
@@ -64,6 +65,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     if (error.empty() && kind != OutputKind::Bitcode) {
         relocateImageAddresses(*module, options.shared);
         if (options.shared) prepareSharedLibrary(*module);
+        if (options.optimizationLevel == 0) lowerExchanges(*module, *machine);
     }
     if (error.empty()) error = emit(*module, *machine, kind, options.optimizationLevel, output);
     if (error.empty()) error = failures;

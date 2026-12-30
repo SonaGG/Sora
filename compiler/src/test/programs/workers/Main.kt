@@ -56,6 +56,7 @@ fun collect() {
 fun main() {
     val workers = List(4) { Worker.start(name = "worker $it") }
     compute(workers)
+    println((1..500).count { !Contention(workers.size).isEvaluatedOnce(workers) })
     queue(workers)
     fail(workers[0])
     collect()

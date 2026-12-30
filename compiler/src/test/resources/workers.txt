@@ -2,6 +2,7 @@
 [3100]
 1
 worker 1
+0
 10800
 true
 Worker is already terminated
