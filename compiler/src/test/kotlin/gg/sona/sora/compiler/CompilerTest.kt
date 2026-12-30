@@ -171,6 +171,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun allocationfree() = checkRecorded("allocationfree", levels = listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE))
 
     @Test
+    fun reference() = checkRecorded("reference")
+
+    @Test
     fun ownership() = checkRecorded("ownership")
 
     @Test

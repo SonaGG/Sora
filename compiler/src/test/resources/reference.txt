@@ -1,0 +1,13 @@
+1.0 5.0 0..999 1000
+1.0
+[outside, refused, refused]
+outside
+3 1.0 3.0 3.0 1
+1
+closed 1
+null
+10
+145.0
+999.0
+4
+20.0 refused true
