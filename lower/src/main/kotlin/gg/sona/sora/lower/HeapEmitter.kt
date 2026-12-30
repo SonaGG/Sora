@@ -52,15 +52,21 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         val size = builder.binary(MirOp.AND, padded, builder.const(MirType.I64, -ObjectLayout.ALIGNMENT.toLong()))
         val top = reserve(typeInfo, first + 1, first + 2) { builder.binary(MirOp.ADD, it, size) }
         storeType(top, type)
-        builder.store(builder.offset(top, ArrayType.LENGTH_OFFSET), count, COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.LENGTH))
-        builder.ret(top)
+        builder.branch(first + 5)
         startBlock()
         builder.branch(builder.compare(IntPredicate.SLT, count, builder.const(MirType.I32, 0)), first + 3, first + 4)
         startBlock()
         builder.call(failure, MirType.VOID)
         builder.unreachable()
         startBlock()
-        builder.ret(builder.call(runtime.allocate, MirType.REF, type, count))
+        val created = builder.call(runtime.allocate, MirType.REF, type, count)
+        builder.branch(first + 5)
+        startBlock()
+        val array = builder.phi(MirType.REF, 2)
+        builder.setIncoming(array, 0, first + 1, top)
+        builder.setIncoming(array, 1, first + 4, created)
+        builder.store(builder.offset(array, ArrayType.LENGTH_OFFSET), count, COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.LENGTH))
+        builder.ret(array)
     }
 
     fun arrayLength(array: Int): Int =

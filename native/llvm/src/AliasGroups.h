@@ -4,6 +4,6 @@
 
 namespace sora {
 
-bool belongsTo(const llvm::LoadInst& load, uint32_t group);
+bool belongsTo(const llvm::Instruction& access, uint32_t group);
 
 }

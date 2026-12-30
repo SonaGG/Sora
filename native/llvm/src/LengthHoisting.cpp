@@ -17,10 +17,16 @@ namespace sora {
 
 namespace {
 
-llvm::Value* measuredArray(const llvm::LoadInst& load) {
-    if (!load.isSimple() || !belongsTo(load, kLengthGroup)) return nullptr;
+struct Length {
+    llvm::Instruction* position;
+    llvm::Value* value;
+};
+
+llvm::Value* measuredArray(const llvm::Instruction& access) {
+    auto* address = llvm::getLoadStorePointerOperand(&access);
+    if (!address || access.isVolatile() || access.isAtomic() || !belongsTo(access, kLengthGroup)) return nullptr;
     llvm::APInt offset(64, 0);
-    auto* array = load.getPointerOperand()->stripAndAccumulateConstantOffsets(load.getDataLayout(), offset, true);
+    auto* array = address->stripAndAccumulateConstantOffsets(access.getDataLayout(), offset, true);
     return offset == kLengthOffset ? const_cast<llvm::Value*>(array) : nullptr;
 }
 
@@ -70,25 +76,28 @@ llvm::PreservedAnalyses LengthHoistingPass::run(llvm::Function& function, llvm::
     if (changed) simplify(function, analyses);
     auto& loops = analyses.getResult<llvm::LoopAnalysis>(function);
     auto& dominators = analyses.getResult<llvm::DominatorTreeAnalysis>(function);
-    if (loops.empty()) return changed ? llvm::PreservedAnalyses::none() : llvm::PreservedAnalyses::all();
-    llvm::DenseMap<llvm::Value*, llvm::SmallVector<llvm::LoadInst*, 2>> known;
+    llvm::DenseMap<llvm::Value*, llvm::SmallVector<Length, 2>> known;
     for (auto* block : llvm::ReversePostOrderTraversal<llvm::Function*>(&function)) {
         for (auto& instruction : llvm::make_early_inc_range(*block)) {
-            auto* load = llvm::dyn_cast<llvm::LoadInst>(&instruction);
-            auto* array = load ? measuredArray(*load) : nullptr;
+            auto* array = measuredArray(instruction);
             if (!array) continue;
             auto& lengths = known[array];
-            auto* previous = llvm::find_if(lengths, [&](auto* length) { return dominators.dominates(length, load); });
-            llvm::LoadInst* length = previous == lengths.end() ? nullptr : *previous;
-            if (!length) {
-                if (auto* preheader = outermostPreheader(loops.getLoopFor(block), array)) {
-                    length = measure(*load, array, preheader->getTerminator());
-                }
-                lengths.push_back(length ? length : load);
+            if (auto* store = llvm::dyn_cast<llvm::StoreInst>(&instruction)) {
+                lengths.push_back({store, store->getValueOperand()});
+                continue;
             }
-            if (!length) continue;
-            load->replaceAllUsesWith(length);
-            load->eraseFromParent();
+            auto& load = llvm::cast<llvm::LoadInst>(instruction);
+            auto* previous = llvm::find_if(lengths, [&](auto& length) { return length.value->getType() == load.getType() && dominators.dominates(length.position, &load); });
+            llvm::Value* length = previous == lengths.end() ? nullptr : previous->value;
+            if (!length) {
+                auto* preheader = outermostPreheader(loops.getLoopFor(block), array);
+                auto* measured = preheader ? measure(load, array, preheader->getTerminator()) : &load;
+                lengths.push_back({measured, measured});
+                if (!preheader) continue;
+                length = measured;
+            }
+            load.replaceAllUsesWith(length);
+            load.eraseFromParent();
             changed = true;
         }
     }
