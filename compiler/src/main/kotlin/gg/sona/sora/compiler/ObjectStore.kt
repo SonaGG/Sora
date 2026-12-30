@@ -1,8 +1,10 @@
 package gg.sona.sora.compiler
 
 import java.io.IOException
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
@@ -73,7 +75,7 @@ internal class ObjectStore(private val directory: Path, private val limit: Long?
         if (written < TRIM_INTERVAL || !writtenSinceTrim.compareAndSet(written, 0)) return
         attempt {
             if (!Files.isDirectory(directory)) return@attempt
-            val entries = Files.walk(directory).use { files -> files.toList() }.mapNotNull(::entry).sortedBy { it.second.lastModifiedTime() }
+            val entries = entries().sortedBy { it.second.lastModifiedTime() }
             removeAbandoned(entries)
             var excess = entries.sumOf { it.second.size() } - (limit ?: defaultLimit())
             for ((file, attributes) in entries) {
@@ -91,10 +93,17 @@ internal class ObjectStore(private val directory: Path, private val limit: Long?
         }
     }
 
-    private fun entry(file: Path): Pair<Path, BasicFileAttributes>? = try {
-        Files.readAttributes(file, BasicFileAttributes::class.java).takeIf { it.isRegularFile }?.let { file to it }
-    } catch (_: IOException) {
-        null
+    private fun entries(): List<Pair<Path, BasicFileAttributes>> = buildList {
+        Files.walkFileTree(directory, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+                if (attributes.isRegularFile) add(file to attributes)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(file: Path, failure: IOException): FileVisitResult = FileVisitResult.CONTINUE
+
+            override fun postVisitDirectory(directory: Path, failure: IOException?): FileVisitResult = FileVisitResult.CONTINUE
+        })
     }
 
     private fun defaultLimit(): Long = minOf(MAXIMUM_SIZE, Files.getFileStore(directory).usableSpace / FREE_SPACE_SHARE)
