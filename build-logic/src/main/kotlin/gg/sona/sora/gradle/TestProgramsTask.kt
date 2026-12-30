@@ -98,7 +98,7 @@ abstract class TestProgramsTask @Inject constructor(
 
     private fun fragmentArguments(): List<String> {
         val (common, platform) = sources.files.partition { it.startsWith(commonRoot.get().asFile) }
-        val paths = common.map { "common:${it.path}" } + platform.map { "platform:${it.path}" }
+        val paths = common.map { "common:${it.invariantSeparatorsPath}" } + platform.map { "platform:${it.invariantSeparatorsPath}" }
         return listOf("-Xmulti-platform", "-Xfragments=common,platform", "-Xfragment-refines=platform:common") + paths.sorted().map { "-Xfragment-sources=$it" }
     }
 
