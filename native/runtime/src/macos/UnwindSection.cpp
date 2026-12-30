@@ -20,7 +20,7 @@ struct dyld_unwind_sections {
 
 bool _dyld_find_unwind_sections(void* address, dyld_unwind_sections* sections);
 
-extern const mach_header_64 _mh_execute_header;
+extern const mach_header_64 __dso_handle;
 
 }
 
@@ -84,8 +84,8 @@ UnwindSection program;
 
 void prepareUnwinding() {
     unsigned long size;
-    auto* index = getsectiondata(&_mh_execute_header, "__TEXT", "__unwind_info", &size);
-    program = sectionOf(&_mh_execute_header, index, getsectiondata(&_mh_execute_header, "__TEXT", "__eh_frame", &size));
+    auto* index = getsectiondata(&__dso_handle, "__TEXT", "__unwind_info", &size);
+    program = sectionOf(&__dso_handle, index, getsectiondata(&__dso_handle, "__TEXT", "__eh_frame", &size));
 }
 
 UnwindEntry UnwindSection::find(uintptr_t address) const {

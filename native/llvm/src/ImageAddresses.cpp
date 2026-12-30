@@ -10,7 +10,8 @@ namespace sora {
 namespace {
 
 constexpr uint64_t kImageBase = uint64_t{1} << 32;
-constexpr char kHeader[] = "_mh_execute_header";
+constexpr char kProgramHeader[] = "_mh_execute_header";
+constexpr char kLibraryHeader[] = "_mh_dylib_header";
 constexpr char kAddresses[] = "image_addresses";
 constexpr char kSection[] = "__DATA,__addresses,regular,live_support";
 
@@ -26,8 +27,8 @@ bool needsDefinitions(const llvm::Module& module) { return isRelocated(module) &
 
 class AddressRewriter {
 public:
-    explicit AddressRewriter(llvm::Module& module)
-        : module_(module), layout_(module.getDataLayout()), short_(llvm::Type::getInt32Ty(module.getContext())),
+    AddressRewriter(llvm::Module& module, bool shared)
+        : module_(module), header_(shared ? kLibraryHeader : kProgramHeader), layout_(module.getDataLayout()), short_(llvm::Type::getInt32Ty(module.getContext())),
           long_(llvm::Type::getInt64Ty(module.getContext())) {}
 
     void run() {
@@ -109,9 +110,9 @@ private:
     }
 
     llvm::Constant* header() {
-        if (auto* existing = module_.getNamedGlobal(kHeader)) return existing;
+        if (auto* existing = module_.getNamedGlobal(header_)) return existing;
         auto* header = new llvm::GlobalVariable(module_, llvm::Type::getInt8Ty(module_.getContext()), true, llvm::GlobalValue::ExternalLinkage,
-                                                nullptr, kHeader);
+                                                nullptr, header_);
         header->setDSOLocal(true);
         return header;
     }
@@ -137,6 +138,7 @@ private:
     }
 
     llvm::Module& module_;
+    const char* header_;
     const llvm::DataLayout& layout_;
     llvm::Type* short_;
     llvm::Type* long_;
@@ -161,7 +163,7 @@ llvm::Value* typeWord(llvm::IRBuilderBase& builder, llvm::Value* type) {
 }
 
 void relocateImageAddresses(llvm::Module& module, bool shared) {
-    if (isRelocated(module) || (shared && module.getTargetTriple().isOSBinFormatELF())) AddressRewriter(module).run();
+    if (isRelocated(module) || (shared && module.getTargetTriple().isOSBinFormatELF())) AddressRewriter(module, shared).run();
 }
 
 }

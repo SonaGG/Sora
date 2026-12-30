@@ -44,6 +44,7 @@ abstract class ProgramLinker internal constructor(
             }
             val definitions = directory.write("exports.def", ByteBuffer.wrap(exportList(exports).encodeToByteArray()))
             run(sharedArguments(request, definitions))
+            finish(request)
         } finally {
             directory.deleteRecursively()
         }
@@ -57,8 +58,7 @@ abstract class ProgramLinker internal constructor(
 
     internal open fun exportList(names: List<String>): String = names.joinToString("\n", "EXPORTS\n")
 
-    internal open fun sharedArguments(request: LinkRequest, definitions: Path): List<String> =
-        throw IllegalArgumentException("Sora can not link shared libraries for this platform yet")
+    internal abstract fun sharedArguments(request: LinkRequest, definitions: Path): List<String>
 
     protected fun MutableList<String>.addInputs(inputs: List<Path>, objectCount: Int) {
         if (objectCount == 1) add(inputs.first().toString()) else addAll(listOf("--whole-archive", inputs.first().toString(), "--no-whole-archive"))

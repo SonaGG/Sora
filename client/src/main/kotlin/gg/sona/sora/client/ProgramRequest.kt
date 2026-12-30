@@ -41,8 +41,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
         private val SHARED = setOf("dynamic", "static")
         private val HOST = HostTarget.name
-        private val PROGRAM_TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64", "macos_arm64", "macos_x64")
-        private val LIBRARY_TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64")
+        private val TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64", "macos_arm64", "macos_x64")
 
         fun obstacle(arguments: List<String>): String? {
             val kind = arguments.zipWithNext().lastOrNull { it.first in PRODUCES }?.second ?: "program"
@@ -76,8 +75,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         }
 
         private fun isSupported(kind: String, target: String): Boolean = when (kind) {
-            "program" -> target in PROGRAM_TARGETS
-            "dynamic" -> target in LIBRARY_TARGETS
+            "program", "dynamic" -> target in TARGETS
             else -> false
         }
 

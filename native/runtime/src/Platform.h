@@ -35,6 +35,7 @@ constexpr int kFailureCode = 134;
 uintptr_t imageEnd();
 void detachWhenThreadEnds();
 void constructForeignObjects();
+void prepareLibrary();
 int64_t monotonicNanoseconds();
 int64_t systemNanoseconds();
 

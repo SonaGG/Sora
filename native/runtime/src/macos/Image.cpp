@@ -7,7 +7,7 @@
 
 extern "C" {
 
-extern const mach_header_64 _mh_execute_header;
+extern const mach_header_64 __dso_handle;
 extern const uint8_t stackMapsBegin[] __asm__("section$start$__DATA_CONST$__gcmaps");
 extern const uint8_t stackMapsEnd[] __asm__("section$end$__DATA_CONST$__gcmaps");
 extern const uint8_t tracesBegin[] __asm__("section$start$__DATA_CONST$__traces");
@@ -26,7 +26,7 @@ uint32_t wordOf(const void* address) { return static_cast<uint32_t>(reinterpret_
 
 #ifdef __aarch64__
 
-void relocate(uintptr_t address) { *reinterpret_cast<uint32_t*>(address) += wordOf(&_mh_execute_header); }
+void relocate(uintptr_t address) { *reinterpret_cast<uint32_t*>(address) += wordOf(&__dso_handle); }
 
 #else
 
@@ -62,5 +62,10 @@ ByteRange traceSection() { return {tracesBegin, tracesEnd}; }
 uintptr_t imageEnd() { return reinterpret_cast<uintptr_t>(imageLast); }
 
 void constructForeignObjects() {}
+
+void prepareLibrary() {
+    relocateAddresses();
+    prepareUnwinding();
+}
 
 }

@@ -38,6 +38,7 @@ void startLibrary() {
     if (__atomic_load_n(&isReady, __ATOMIC_ACQUIRE)) return;
     MutexGuard guard(starting);
     if (isReady) return;
+    prepareLibrary();
     start();
     sora_thread.anchorStack = 0;
     World::leave();

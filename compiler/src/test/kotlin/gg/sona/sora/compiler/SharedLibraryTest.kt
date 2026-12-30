@@ -2,7 +2,6 @@ package gg.sona.sora.compiler
 
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Callable
@@ -16,7 +15,6 @@ import kotlin.test.assertEquals
 class SharedLibraryTest : ProgramTest(ProgramHost.current) {
     @Test
     fun javaThreadsShareTheLibrary() {
-        assumeTrue(host != ProgramHost.MACOS_ARM64 && host != ProgramHost.MACOS_X64, "shared libraries for macOS are not supported")
         for ((level, collectsAlways) in CONFIGURATIONS) {
             val library = SharedLibrary(compileShared(level, collectsAlways))
             Executors.newFixedThreadPool(THREADS).use { threads ->

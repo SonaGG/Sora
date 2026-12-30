@@ -47,7 +47,8 @@ class ProgramRequestTest {
     fun sharedLibrariesAreAccepted() {
         assertNotNull(ProgramRequest.of(listOf("-target", "mingw_x64", "-produce", "dynamic", "-Xinclude=main.klib")))
         assertNotNull(ProgramRequest.of(listOf("-target", "linux_x64", "-produce", "dynamic", "-Xinclude=main.klib")))
-        assertEquals("-produce dynamic", ProgramRequest.obstacle(listOf("-target", "macos_arm64", "-produce", "dynamic", "-Xinclude=main.klib")))
+        assertNotNull(ProgramRequest.of(listOf("-target", "macos_arm64", "-produce", "dynamic", "-Xinclude=main.klib")))
+        assertEquals("-produce static", ProgramRequest.obstacle(listOf("-target", "macos_arm64", "-produce", "static", "-Xinclude=main.klib")))
         assertNull(ProgramRequest.obstacle(listOf("-target", "mingw_x64", "-produce", "library", "-include-binary", "native.a", "main.kt")))
     }
 
