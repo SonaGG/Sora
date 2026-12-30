@@ -18,11 +18,11 @@ class SoraPlugin : Plugin<Settings> {
         val host = Host.current ?: return logger.warn("Sora has no version for this machine, so the stock compiler builds this project")
         val release = Release.bundled
         val directories = Directories.of(providers)
-        val home = directories.sora(release.version)
+        val home = directories.sora(release.version).path
         settings.gradle.beforeProject { project ->
             if (project == project.rootProject) SoraInstaller(project, host, release, directories).install()
-            project.extensions.extraProperties[NATIVE_HOME] = home.path
         }
+        settings.gradle.lifecycle.beforeProject { it.extensions.extraProperties[NATIVE_HOME] = home }
     }
 
     private companion object {
