@@ -5,7 +5,7 @@
 namespace sora {
 
 constexpr uint32_t kMagic = 0x534F5241;
-constexpr uint32_t kFormatVersion = 18;
+constexpr uint32_t kFormatVersion = 19;
 
 enum class Type : uint8_t { Void, I1, I8, I16, I32, I64, F32, F64, Ref, Ptr, I64I64, I64F64, F64I64, F64F64, I64x2, F32x2, F32x3, F32x4, F64x2, F64x3, F64x4, Narrow, Vector, Count };
 
@@ -17,7 +17,7 @@ enum class Op : uint8_t {
     Trunc, ZExt, SExt, SIToFP, FPToSI, FPExt, FPTrunc, BitCast,
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
-    Thread, AddressBits, ToPointer, Invoke, InvokeIndirect, UIToFP,
+    Thread, AddressBits, TypeWord, ToPointer, Invoke, InvokeIndirect, UIToFP,
     AtomicExchange, AtomicAdd, CompareExchange, ByValue,
 };
 

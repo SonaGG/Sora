@@ -52,6 +52,7 @@ enum class MirOp(val operandCount: Int = 0) {
     UNREACHABLE,
     THREAD,
     ADDRESS_BITS(1),
+    TYPE_WORD(1),
     TO_POINTER(1),
     INVOKE,
     INVOKE_INDIRECT(1),

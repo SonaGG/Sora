@@ -175,7 +175,7 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 18
+        const val VERSION = 19
         const val CONSTANT_DATA = 1
         const val EXPORTED_DATA = 2
         const val OBJECT_DATA = 4

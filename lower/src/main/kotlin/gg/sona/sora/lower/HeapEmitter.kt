@@ -141,7 +141,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     private fun volatility(isVolatile: Boolean): Int = if (isVolatile) MemoryFlag.VOLATILE.mask else 0
 
     private fun storeType(address: Int, type: Int) {
-        builder.store(address, builder.addressBits(type), ObjectLayout.ALIGNMENT, AliasGroup.mask(AliasGroup.TYPE))
+        builder.store(address, builder.typeWord(type), ObjectLayout.ALIGNMENT, AliasGroup.mask(AliasGroup.TYPE))
     }
 
     private companion object {

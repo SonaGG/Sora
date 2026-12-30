@@ -90,6 +90,7 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::ByValue: return first(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
+        case Op::TypeWord: return typeWord(builder_, first(index));
         case Op::ToPointer: return pointerInImage(builder_, first(index), typeOf(index));
         default: return record_.op(index) < Op::FNeg ? emitBinary(index) : emitConversion(index);
     }

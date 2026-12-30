@@ -110,6 +110,8 @@ class MirBuilder(private val function: MirFunction) {
 
     fun addressBits(pointer: Int): Int = function.append(MirOp.ADDRESS_BITS, MirType.I64, 0, pointer, 0, 0)
 
+    fun typeWord(type: Int): Int = function.append(MirOp.TYPE_WORD, MirType.I64, 0, type, 0, 0)
+
     fun toPointer(address: Int): Int = function.append(MirOp.TO_POINTER, MirType.PTR, 0, address, 0, 0)
 
     fun toReference(address: Int, type: Int = MirFunction.NO_VALUE): Int = function.append(MirOp.TO_POINTER, MirType.REF, 0, address, type + 1, 0)
