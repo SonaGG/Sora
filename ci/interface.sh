@@ -2,6 +2,7 @@
 set -euo pipefail
 
 version="$1"
+kotlin=2.4.21
 root="$(cd "$(dirname "$0")/.." && pwd)"
 log="$(mktemp)"
 
@@ -12,7 +13,7 @@ show_servers() {
 }
 trap show_servers EXIT
 
-"$root/gradlew" -p "$root/ci/interface" "-Pkotlin.native.home=$HOME/.konan/sora/$version" --no-daemon --no-configuration-cache --console=plain \
+"$root/gradlew" -p "$root/ci/interface" "-Pkotlin.native.home=$HOME/.konan/sora/$version-kotlin-$kotlin" --no-daemon --no-configuration-cache --console=plain \
     runReleaseExecutableHost 2>&1 | tee "$log"
 grep -q '^coroutines 5050' "$log"
 grep -q '^rendering ff0000ff ff00ff00' "$log"
