@@ -17,14 +17,16 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     private val constructions = if (usesFields) Constructions(module, program.fields, program.runtime, program.initialized, selectors) else null
     private val values = ValueFlow(program, constructions?.let { it::isMissing })
 
-    fun apply() {
+    fun apply(): AllocationReport? {
         constructions?.analyze()
         values.run()
         for ((index, function) in module.functions.toList().withIndex()) {
             if (function.isDeclaration || index in targets) continue
             if (usesFields && !values.isReached(index)) module.replace(index, function.emptied()) else rewrite(index, function)
         }
+        val allocations = AllocationCheck(program, values, targets).run()
         if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors)).run()
+        return allocations
     }
 
     private fun rewrite(index: Int, function: MirFunction) {

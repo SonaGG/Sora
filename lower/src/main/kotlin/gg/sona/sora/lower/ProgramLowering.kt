@@ -87,7 +87,7 @@ class ProgramLowering(
         classes.complete()
         inlining.refuseRecursion(dispatch.all)
         if (!checksCasts && usesFieldFacts) specialize()
-        if (!checksCasts) ProgramFacts(this, usesFieldFacts).apply()
+        if (!checksCasts) allocations = ProgramFacts(this, usesFieldFacts).apply()
         return module
     }
 
@@ -100,6 +100,9 @@ class ProgramLowering(
     }
 
     var exports = emptyList<ExportedFunction>()
+        private set
+
+    var allocations: AllocationReport? = null
         private set
 
     val warnings: List<String> get() = inlining.warnings + tests.warnings
@@ -139,7 +142,7 @@ class ProgramLowering(
         val index = when {
             external == AssociatedObjects.EXTERNAL -> associations.finder(signature)
             external != null && !ExternalLowering.isInline(external) -> external(external, signature).also { objective.use(external, isDeclared = true) }
-            else -> declare(declaration.name, signature, MANAGED or inlining.flags(declaration)).also {
+            else -> declare(declaration.name, signature, MANAGED or inlining.flags(declaration) or AllocationRequests.flags(declaration)).also {
                 inlining.add(it)
                 module.functions[it].identity = declaration.identity
                 define(declaration, signature, it, external)

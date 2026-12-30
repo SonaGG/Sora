@@ -29,6 +29,8 @@ internal class BoxTable(private val program: ProgramLowering) {
         }
     }
 
+    fun isBoxing(function: Int): Boolean = functions.containsValue(function)
+
     fun fill(function: Int) {
         val builder = MirBuilder(program.module.functions[function])
         builder.startBlock()

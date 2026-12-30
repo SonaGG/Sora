@@ -46,6 +46,10 @@ class MirFunction(
 
     fun detail(instruction: Int): Int = heads[instruction] ushr 16
 
+    fun add(flag: FunctionFlag) {
+        flags = flags or flag.mask
+    }
+
     fun remove(flag: FunctionFlag) {
         flags = flags and flag.mask.inv()
     }

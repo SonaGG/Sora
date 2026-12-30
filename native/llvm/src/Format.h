@@ -36,6 +36,7 @@ enum FunctionFlag : uint32_t {
     kBackward = 1u << 11,
     kAvailable = 1u << 12,
     kContext = 1u << 13,
+    kAllocationFree = 1u << 14,
 };
 
 enum MemoryFlag : uint32_t {
@@ -85,6 +86,7 @@ constexpr char kCallbackName[] = "sora-callback";
 constexpr char kSharedName[] = "sora-shared";
 constexpr char kBackwardName[] = "sora-backward";
 constexpr char kContextName[] = "sora-context";
+constexpr char kAllocationFreeName[] = "sora-allocation-free";
 constexpr char kLeafName[] = "gc-leaf-function";
 constexpr char kGcName[] = "sora";
 
