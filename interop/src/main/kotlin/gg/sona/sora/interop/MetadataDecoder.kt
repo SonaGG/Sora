@@ -27,7 +27,7 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
                 10 -> properties.add(readProperty())
                 13 -> entries.add(readEntry())
                 2 -> types.rejectTable()
-                ANNOTATION -> annotations.add(types.readAnnotation())
+                25, ANNOTATION -> annotations.add(types.readAnnotation())
                 else -> skip()
             }
         }
@@ -56,8 +56,8 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
                 7, 8 -> types.rejectTable()
                 9 -> flags = int()
                 13 -> rejectContext()
-                ANNOTATION -> annotations.add(types.readAnnotation())
-                FUNCTION_RECEIVER_ANNOTATION -> receiverAnnotations.add(types.readAnnotation())
+                12, ANNOTATION -> annotations.add(types.readAnnotation())
+                34, FUNCTION_RECEIVER_ANNOTATION -> receiverAnnotations.add(types.readAnnotation())
                 else -> skip()
             }
         }
@@ -90,10 +90,10 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
                 9, 10 -> types.rejectTable()
                 11 -> flags = int()
                 17 -> rejectContext()
-                ANNOTATION -> annotations.add(types.readAnnotation())
-                GETTER_ANNOTATION -> getterAnnotations.add(types.readAnnotation())
-                SETTER_ANNOTATION -> setterAnnotations.add(types.readAnnotation())
-                PROPERTY_RECEIVER_ANNOTATION -> receiverAnnotations.add(types.readAnnotation())
+                14, ANNOTATION -> annotations.add(types.readAnnotation())
+                15, GETTER_ANNOTATION -> getterAnnotations.add(types.readAnnotation())
+                16, SETTER_ANNOTATION -> setterAnnotations.add(types.readAnnotation())
+                33, PROPERTY_RECEIVER_ANNOTATION -> receiverAnnotations.add(types.readAnnotation())
                 CONSTANT -> value = types.readValue()
                 else -> skip()
             }
@@ -116,7 +116,7 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
             when (field) {
                 1 -> flags = int()
                 2 -> parameters.add(readParameter())
-                ANNOTATION -> annotations.add(types.readAnnotation())
+                3, ANNOTATION -> annotations.add(types.readAnnotation())
                 else -> skip()
             }
         }
@@ -136,7 +136,7 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
                 3 -> type = types.read()
                 4 -> elementType = types.read()
                 5, 6 -> types.rejectTable()
-                ANNOTATION -> annotations.add(types.readAnnotation())
+                7, ANNOTATION -> annotations.add(types.readAnnotation())
                 else -> skip()
             }
         }
@@ -150,7 +150,7 @@ internal class MetadataDecoder(private val cursor: MetadataCursor, private val n
         cursor.nested { field ->
             when (field) {
                 1 -> name = int()
-                ANNOTATION -> annotations.add(types.readAnnotation())
+                2, ANNOTATION -> annotations.add(types.readAnnotation())
                 else -> skip()
             }
         }

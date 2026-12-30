@@ -17,7 +17,7 @@ internal class TypeDecoder(private val cursor: MetadataCursor, private val names
                 7 -> parameter = int()
                 5, 8 -> throw MalformedKlibException("Interop type is flexible")
                 9, 12 -> throw MalformedKlibException("Interop type is not expanded")
-                ANNOTATION -> annotations = (annotations ?: ArrayList(1)).also { it.add(readAnnotation()) }
+                100, ANNOTATION -> annotations = (annotations ?: ArrayList(1)).also { it.add(readAnnotation()) }
                 else -> skip()
             }
         }
@@ -39,7 +39,7 @@ internal class TypeDecoder(private val cursor: MetadataCursor, private val names
                 4 -> variance = int()
                 5 -> bounds.add(read())
                 6 -> rejectTable()
-                ANNOTATION -> annotations.add(readAnnotation())
+                100, ANNOTATION -> annotations.add(readAnnotation())
                 else -> skip()
             }
         }
