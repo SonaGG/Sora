@@ -28,8 +28,15 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
 
-    sourceSets.commonTest.dependencies {
-        implementation(kotlin("test"))
+    applyDefaultHierarchyTemplate()
+
+    sourceSets {
+        val unixMain = create("unixMain") { dependsOn(nativeMain.get()) }
+        linuxMain.get().dependsOn(unixMain)
+        appleMain.get().dependsOn(unixMain)
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
 

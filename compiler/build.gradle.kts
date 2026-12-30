@@ -25,7 +25,7 @@ dependencies {
 val toolchain = SoraToolchain(providers)
 val kotlinNative = toolchain.kotlinNative
 
-val librarySources = fileTree(layout.settingsDirectory.dir("library/src/commonMain/kotlin"))
+val librarySources = layout.settingsDirectory.dir("library/src")
 
 val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirectory.dir("test-interop")) }
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
@@ -46,7 +46,9 @@ for (platform in toolchain.targets.get()) {
     val interopKlibs = toolchain.interopKlibs.orNull?.let { fileTree(layout.settingsDirectory.dir("$it/${platform.klibName}")) } ?: files(interop).asFileTree
 
     val library = tasks.register<TestProgramsTask>("testLibrary$suffix") {
-        sources.from(librarySources)
+        val system = if (platform.directory.startsWith("windows")) "mingwMain" else "unixMain"
+        sources.from(listOf("commonMain", "nativeMain", system).map { fileTree(librarySources.dir("$it/kotlin")) })
+        commonRoot.set(librarySources.dir("commonMain"))
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         libraryName.set("library")
@@ -79,6 +81,15 @@ for (platform in toolchain.targets.get()) {
         libraryName.set("tuples")
         options.set(listOf("-XXLanguage:+FullValueClasses", "-XXLanguage:+NameBasedDestructuring"))
         outputDirectory.set(layout.buildDirectory.dir("tuple-programs/${platform.directory}"))
+    }
+
+    val rejectedPrograms = tasks.register<TestProgramsTask>("testRejectedPrograms$suffix") {
+        sources.from(fileTree("src/test/rejected"))
+        libraries.from(files(library).asFileTree)
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        libraryName.set("rejected")
+        outputDirectory.set(layout.buildDirectory.dir("rejected-programs/${platform.directory}"))
     }
 
     val version = { version: String -> listOf("-language-version", version, "-api-version", version) }
@@ -143,7 +154,7 @@ for (platform in toolchain.targets.get()) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
-    testPrograms.configure { into(platform.klibName) { from(library, programs, olderPrograms, tuplePrograms, variants, mixtures) } }
+    testPrograms.configure { into(platform.klibName) { from(library, programs, olderPrograms, tuplePrograms, rejectedPrograms, variants, mixtures) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {

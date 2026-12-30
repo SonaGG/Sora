@@ -53,6 +53,9 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Internal
     abstract val sourceRoot: DirectoryProperty
 
+    @get:Internal
+    abstract val commonRoot: DirectoryProperty
+
     @get:Input
     abstract val leavesOutDescriptions: Property<Boolean>
 
@@ -77,6 +80,7 @@ abstract class TestProgramsTask @Inject constructor(
             args("@${sourceList().path}")
             libraries.files.forEach { args("-l", it.path) }
             if (sourceRoot.isPresent) args("-Xklib-relative-path-base=${sourceRoot.get().asFile.path}")
+            if (commonRoot.isPresent) args(fragmentArguments())
             if (olderFormat.isPresent) args(olderFormatArguments(olderFormat.get()))
             args(options.get())
             args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve(libraryName.get()).path)
@@ -90,6 +94,12 @@ abstract class TestProgramsTask @Inject constructor(
 
     private fun sourceList(): File = temporaryDir.resolve("sources.txt").apply {
         writeText(sources.files.map { it.path }.sorted().joinToString("\n") { "\"${it.replace('\\', '/')}\"" })
+    }
+
+    private fun fragmentArguments(): List<String> {
+        val (common, platform) = sources.files.partition { it.startsWith(commonRoot.get().asFile) }
+        val paths = common.map { "common:${it.path}" } + platform.map { "platform:${it.path}" }
+        return listOf("-Xmulti-platform", "-Xfragments=common,platform", "-Xfragment-refines=platform:common") + paths.sorted().map { "-Xfragment-sources=$it" }
     }
 
     private fun olderFormatArguments(version: String): List<String> {
