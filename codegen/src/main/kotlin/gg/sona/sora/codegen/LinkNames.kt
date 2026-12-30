@@ -47,7 +47,7 @@ internal class LinkNames(private val module: MirModule) {
         var hash = StableHash.of(function.origin.orEmpty())
         hash = StableHash.add(hash, function.identity.hashCode())
         hash = StableHash.add(hash, function.returnType.ordinal)
-        for (type in function.parameterTypes) hash = StableHash.add(hash, type.ordinal)
+        for (type in function.parameterTypes + function.results) hash = StableHash.add(hash, type.ordinal)
         return "${function.name}#${StableHash.text(hash)}"
     }
 

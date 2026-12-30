@@ -1,7 +1,7 @@
 package gg.sona.sora.mir
 
 class SignatureRewriter(private val index: Int, private val source: MirFunction, private val module: MirModule, private val table: ParameterTable) {
-    private val target = MirFunction(source.name, source.returnType, source.parameterTypes.indices.flatMap(::typesOf), source.flags, source.copies)
+    private val target = MirFunction(source.name, source.returnType, source.parameterTypes.indices.flatMap(::typesOf), source.flags, source.copies, source.results)
     private val builder = MirBuilder(target)
     private val flow = ControlFlow(source)
     private val cloner = FunctionCloner(flow, target)

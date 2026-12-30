@@ -5,7 +5,7 @@ import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.mir.MirType
 
-internal class EntryLowering(context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
+internal class EntryLowering(private val context: LoweringContext, private val function: FunctionLowering, private val members: MemberLowering) {
     private val program = context.program
     private val source = context.source
     private val builder = context.builder
@@ -21,14 +21,14 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
             program.storages.initializerOfCompanion(owner)?.let(members::ensure)
             return
         }
-        locals.enter(owner, builder.parameter(0), Representation.REFERENCE)
+        locals.enter(owner, context.parameter(0), Representation.REFERENCE)
         if (owner.name == CLEANER) builder.call(program.external(REGISTER_CLEANER, REGISTRATION), MirType.VOID, locals.self)
         captures(captures, first = 1)
         val shape = program.shapes.of(owner)
-        captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), builder.parameter(index + 1)) }
+        captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), context.parameter(index + 1)) }
         if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.of(owner).initializer?.let(members::ensure)
         if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
-        shape.outer?.let { members.store(locals.self, it, builder.parameter(first)) }
+        shape.outer?.let { members.store(locals.self, it, context.parameter(first)) }
     }
 
     fun function(declaration: Declaration, signature: Signature) {
@@ -36,7 +36,7 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
         captures(captures, first = 0)
         parameters(declaration, signature, captures.size)
         if (declaration[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
-            locals.enter(checkNotNull(declaration.owner), builder.parameter(captures.size), signature.parameters[captures.size])
+            locals.enter(checkNotNull(declaration.owner), context.parameter(captures.size), signature.parameters[captures.size])
         }
         statics(declaration)
     }
@@ -48,12 +48,12 @@ internal class EntryLowering(context: LoweringContext, private val function: Fun
     }
 
     fun captures(captures: List<Capture>, first: Int) {
-        captures.forEachIndexed { index, capture -> function.bind(capture.symbol, builder.parameter(index + first), capture.representation) }
+        captures.forEachIndexed { index, capture -> function.bind(capture.symbol, context.parameter(index + first), capture.representation) }
     }
 
     private fun parameters(declaration: Declaration, signature: Signature, first: Int) {
         declaration.parameters.forEachIndexed { index, parameter ->
-            locals.bind(declaration, parameter, builder.parameter(index + first), signature.parameters[index + first])
+            locals.bind(declaration, parameter, context.parameter(index + first), signature.parameters[index + first])
         }
     }
 

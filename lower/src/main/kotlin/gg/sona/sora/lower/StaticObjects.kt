@@ -61,6 +61,7 @@ internal class StaticObjects(private val program: ProgramLowering, private val i
             arguments[constructor.tree[parameter, Slot.SYMBOL]] = value
         }
         if (parameters.hasNext() || !onlyStoresFields(constructor)) return null
+        if (program.types.tuples.componentsOf(type) != null) return null
         if (program.types.isUnboxed(type)) return arguments.values.singleOrNull()
         return create(root, type, arguments)
     }

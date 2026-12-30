@@ -7,6 +7,8 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeSymbols) {
+    internal val tuples = Tuples(builder)
+
     var block = 0
         private set
 
@@ -82,12 +84,18 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     internal fun address(holder: Int, slot: FieldSlot): Int = builder.offset(holder, slot.offset, slot.number)
 
     internal fun load(holder: Int, slot: FieldSlot, isVolatile: Boolean = false): Int =
-        load(address(holder, slot), slot.representation, slot.aliasGroup, isVolatile)
+        if (slot.representation.isTuple) tuples.create(IntArray(slot.parts.size) { load(holder, slot.parts[it]) })
+        else load(address(holder, slot), slot.representation, slot.aliasGroup, isVolatile)
 
-    internal fun initialize(holder: Int, slot: FieldSlot, value: Int) = initialize(address(holder, slot), slot.representation, value, slot.aliasGroup)
+    internal fun initialize(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) {
+        val values = tuples.parts(value)
+        slot.parts.forEachIndexed { index, part -> initialize(address(holder, part), part.representation, values[index], part.aliasGroup, isVolatile) }
+    }
 
-    internal fun store(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) =
-        store(holder, address(holder, slot), slot.representation, value, slot.aliasGroup, isVolatile)
+    internal fun store(holder: Int, slot: FieldSlot, value: Int, isVolatile: Boolean = false) {
+        if (slot.parts.any { it.representation.isReference }) remember(holder)
+        initialize(holder, slot, value, isVolatile)
+    }
 
     fun load(address: Int, representation: Representation, aliasGroup: Int, isVolatile: Boolean = false): Int {
         val flags = AliasGroup.mask(aliasGroup) or volatility(isVolatile)

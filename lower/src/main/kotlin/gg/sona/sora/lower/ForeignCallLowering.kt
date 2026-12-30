@@ -17,7 +17,7 @@ internal class ForeignCallLowering(private val context: LoweringContext, private
     fun lowerBody(callee: Declaration, symbol: String, signature: Signature) {
         val arguments = callee.parameters.mapIndexed { index, parameter ->
             if (callee.tree[parameter, Slot.VARARG_ELEMENT_TYPE] != IrTree.NONE) throw UnsupportedFeatureException("Reference to a variadic C function")
-            ForeignArgument(program.foreignTypes.ofParameter(callee, parameter), builder.parameter(index), signature.parameters[index])
+            ForeignArgument(program.foreignTypes.ofParameter(callee, parameter), context.parameter(index), signature.parameters[index])
         }
         val result = program.foreignTypes.ofResult(callee)
         function.returnValue(function.coerce(call(callee, symbol, arguments, result), result.managed, signature.result))

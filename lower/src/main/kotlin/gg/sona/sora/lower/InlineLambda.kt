@@ -12,7 +12,7 @@ internal class InlineLambda(
     private val bound: List<InlineArgument>,
 ) {
     val types: List<Representation> = context.program.types.ofParameters(function).drop(bound.size)
-    val result: Representation = context.program.types.ofReturn(function)
+    val result: Representation = context.program.types.representation(function.scope, function[Slot.TYPE])
 
     fun bounds(index: Int): Bounds {
         val parameter = function.parameters[index + bound.size]

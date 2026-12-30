@@ -15,6 +15,8 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     val flow = emission.flow
     val regions = emission.regions
     val source: SourceFile get() = scope.source
+
+    fun parameter(index: Int): Int = emission.parameter(index)
     val trace = emission.target.sources?.let { SourceTrace(emission.target, it, program.module.symbols, source, name) }
 
     fun declare(function: Declaration) {

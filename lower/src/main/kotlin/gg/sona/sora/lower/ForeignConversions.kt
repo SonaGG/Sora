@@ -63,7 +63,7 @@ internal class ForeignConversions(context: LoweringContext, private val function
 
     fun callback(target: Declaration, signature: Signature, types: ForeignSignature, passing: ForeignPassing) = receive(types, passing) { imported ->
         val arguments = IntArray(imported.size) { function.coerce(imported[it], types.parameters[it].managed, signature.parameters[it]) }
-        val value = flow.call(program.function(target), signature.result.type, *arguments)
+        val value = flow.call(program.function(target), signature, arguments)
         if (types.result.managed == Representation.UNIT) Flow.NONE else function.coerce(value, signature.result, types.result.managed)
     }
 

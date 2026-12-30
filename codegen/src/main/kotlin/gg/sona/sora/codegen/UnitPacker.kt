@@ -156,6 +156,7 @@ class UnitPacker(private val plan: UnitPlan) {
         writer.word(function.returnType.ordinal)
         writer.word(function.parameterTypes.size)
         writer.word(function.copies.size)
+        writer.word(function.results.size)
         writer.word(if (isImported) 0 else function.heads.size)
         writer.word(if (isImported) 0 else function.blockStarts.size)
         writer.word(if (isImported) 0 else function.extra.size)
@@ -165,6 +166,7 @@ class UnitPacker(private val plan: UnitPlan) {
             writer.word(copy.size)
             writer.word(copy.alignment)
         }
+        for (type in function.results) writer.word(type.ordinal)
     }
 
     private inline fun IntBuffer.forEach(action: (Int) -> Unit) = forEachIndexed { _, value -> action(value) }
@@ -175,7 +177,7 @@ class UnitPacker(private val plan: UnitPlan) {
 
     private companion object {
         const val MAGIC = 0x534F5241
-        const val VERSION = 19
+        const val VERSION = 20
         const val CONSTANT_DATA = 1
         const val EXPORTED_DATA = 2
         const val OBJECT_DATA = 4

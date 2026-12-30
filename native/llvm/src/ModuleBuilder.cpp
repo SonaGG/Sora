@@ -198,11 +198,18 @@ void ModuleBuilder::declareGlobal(const GlobalRecord& record) {
 void ModuleBuilder::declare(const FunctionRecord& record) {
     llvm::SmallVector<llvm::Type*, 8> parameters;
     for (uint32_t parameter : record.parameterTypes) parameters.push_back(types_[parameter]);
-    auto* signature = llvm::FunctionType::get(type(record.returnType), parameters, false);
+    std::optional<ReturnLayout> results;
+    if (record.returnType == Type::Tuple) {
+        llvm::SmallVector<llvm::Type*, 8> parts;
+        for (uint32_t result : record.results) parts.push_back(types_[result]);
+        results.emplace(context_, parts, module_->getTargetTriple().isX86());
+    }
+    auto* signature = llvm::FunctionType::get(results ? results->type() : type(record.returnType), parameters, false);
     bool external = record.blockStarts.empty() || record.flags & kExported;
     bool available = record.flags & kAvailable;
     auto linkage = linkageOf(external, available);
     auto* function = llvm::Function::Create(signature, linkage, record.name, *module_);
+    if (results) returnLayouts_.emplace(function, std::move(*results));
     for (size_t index = 0; index < record.copies.size(); index += 3) {
         function->addParamAttrs(record.copies[index], passedByValue(context_, record.copies[index + 1], record.copies[index + 2]));
     }

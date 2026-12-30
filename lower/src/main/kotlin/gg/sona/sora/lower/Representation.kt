@@ -2,7 +2,12 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.MirType
 
-data class Representation(val kind: ValueKind, val valueClass: Declaration? = null, val isNullable: Boolean = false) {
+data class Representation(
+    val kind: ValueKind,
+    val valueClass: Declaration? = null,
+    val isNullable: Boolean = false,
+    val parts: List<Representation> = emptyList(),
+) {
     val type: MirType get() = kind.type
 
     val size: Int get() = kind.size
@@ -13,7 +18,11 @@ data class Representation(val kind: ValueKind, val valueClass: Declaration? = nu
 
     val isReference: Boolean get() = kind == ValueKind.REFERENCE
 
-    val isValue: Boolean get() = isPrimitive || isReference
+    val isTuple: Boolean get() = kind == ValueKind.TUPLE
+
+    val isValue: Boolean get() = isPrimitive || isReference || isTuple
+
+    val leaves: List<Representation> get() = if (isTuple) parts else listOf(this)
 
     val isFloating: Boolean get() = kind == ValueKind.FLOAT || kind == ValueKind.DOUBLE
 

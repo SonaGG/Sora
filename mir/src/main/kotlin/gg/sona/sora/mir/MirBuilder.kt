@@ -146,6 +146,10 @@ class MirBuilder(private val function: MirFunction) {
 
     fun resumed(): Int = function.append(MirOp.RESUMED, MirType.I1, 0, 0, 0, 0)
 
+    fun pack(parts: IntArray): Int = function.append(MirOp.PACK, MirType.TUPLE, 0, 0, addAll(parts), parts.size)
+
+    fun extract(tuple: Int, index: Int, type: MirType): Int = function.append(MirOp.EXTRACT, type, 0, tuple, index, 0)
+
     fun ret(): Int = function.append(MirOp.RET, MirType.VOID, 0, -1, 0, 0)
 
     fun ret(value: Int): Int = function.append(MirOp.RET, MirType.VOID, 0, value, 0, 0)

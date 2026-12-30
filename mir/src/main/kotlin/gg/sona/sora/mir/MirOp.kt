@@ -61,12 +61,16 @@ enum class MirOp(val operandCount: Int = 0) {
     ATOMIC_ADD(2),
     COMPARE_EXCHANGE(3),
     BY_VALUE(1),
+    PACK,
+    EXTRACT(1),
     SUSPEND,
     RESUME(1),
     RESUMED,
     ;
 
     val isCall: Boolean get() = this == CALL || this == CALL_INDIRECT || isInvoke
+
+    val takesList: Boolean get() = isCall || this == PACK
 
     val isInvoke: Boolean get() = this == INVOKE || this == INVOKE_INDIRECT
 

@@ -1,0 +1,51 @@
+Vector(x=2.0, y=1.0, z=5.0)
+Labelled(text=global, position=Vector(x=1.0, y=2.0, z=3.0), tags=[a, b])
+[0/1, 1/2, 1/1, 3/2]
+onezero! at Vector(x=0.0, y=2.0, z=0.0) with 1
+kind 2 after one! at Vector(x=2.0, y=2.0, z=2.0) with 4
+kind 2 after none at Vector(x=0.0, y=0.0, z=0.0) with 0
+Labelled(text=none, position=Vector(x=0.0, y=0.0, z=0.0), tags=[])
+Vector(x=3.0, y=3.0, z=3.0)
+Vector(x=2.0, y=2.0, z=2.0)
+Vector(x=4.0, y=5.0, z=4.0)
+Vector(x=15.5, y=15.5, z=15.5)
+Vector(x=5.0, y=2.0, z=5.0) null Labelled(text=changed, position=Vector(x=5.0, y=2.0, z=5.0), tags=[x]) Vector(x=10.0, y=4.0, z=10.0) Bounds(left=-3, top=-2, right=1, bottom=9)
+Vector(x=0.0, y=0.0, z=0.0)
+true
+Bounds(left=-3, top=-2, right=1, bottom=9)
+[Vector(x=0.0, y=0.0, z=0.0), Vector(x=1.0, y=1.0, z=1.0), Vector(x=3.0, y=3.0, z=3.0)]
+Vector(x=3.0, y=3.0, z=3.0)
+Vector(x=4.0, y=4.0, z=4.0)
+Vector(x=1.0, y=2.0, z=1.0)
+true
+3/18
+7/8
+zero at Vector(x=0.0, y=1.0, z=0.0) with 0 Vector(x=1.0, y=2.0, z=1.0)
+fixed Vector(x=4.0, y=4.0, z=4.0)
+one at Vector(x=1.0, y=1.0, z=1.0) with 3 Vector(x=2.0, y=2.0, z=2.0)
+fixed Vector(x=0.0, y=0.0, z=0.0)
+[1/3, 1/2, 3/4]
+6/7
+true
+false
+true
+true
+false
+true
+null
+[1/2, 2/4]
+true
+Place(vector=Vector(x=0.0, y=1.0, z=0.0))
+Mixed(flag=true, byte=-3, char=q, short=-300, long=1099511627776, double=0.25, float=1.5, int=-7)
+32000
+Wide(a=1, b=2, c=3, d=4, e=5, f=6, g=7, h=8, i=9, j=10, k=11, l=12, m=13, n=14, o=15, p=16, q=17)
+Matrix(a=1.0, b=5.0, c=9.0, d=13.0, e=2.0, f=6.0, g=10.0, h=14.0, i=3.0, j=7.0, k=11.0, l=15.0, m=4.0, n=8.0, o=12.0, p=16.0)
+Longs(a=1, b=2, c=3, d=4)
+Names(first=a, second=b, third=c, fourth=4)
+Vector(x=1.0, y=1.0, z=1.0)
+Vector(x=2.0, y=2.0, z=2.0)
+left 3 right 1
+Labelled(text=kept, position=Vector(x=1.0, y=2.0, z=3.0), tags=[kept])
+Vector(x=8.0, y=10.0, z=12.0)
+Labelled(text=n199, position=Vector(x=201.0, y=201.0, z=201.0), tags=[t199, n198])
+[Labelled(text=n0, position=Vector(x=2.0, y=2.0, z=2.0), tags=[t0, one]), Labelled(text=n50, position=Vector(x=52.0, y=52.0, z=52.0), tags=[t50, n49]), Labelled(text=n100, position=Vector(x=102.0, y=102.0, z=102.0), tags=[t100, n99]), Labelled(text=n150, position=Vector(x=152.0, y=152.0, z=152.0), tags=[t150, n149])]

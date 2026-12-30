@@ -61,6 +61,15 @@ for (platform in toolchain.targets.get()) {
         outputDirectory.set(layout.buildDirectory.dir("older-programs/${platform.directory}"))
     }
 
+    val tuplePrograms = tasks.register<TestProgramsTask>("testTuplePrograms$suffix") {
+        sources.from(fileTree("src/test/tuples"))
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        libraryName.set("tuples")
+        options.set(listOf("-XXLanguage:+FullValueClasses", "-XXLanguage:+NameBasedDestructuring"))
+        outputDirectory.set(layout.buildDirectory.dir("tuple-programs/${platform.directory}"))
+    }
+
     val version = { version: String -> listOf("-language-version", version, "-api-version", version) }
     val inliner = "IrIntraModuleInlinerBeforeKlibSerialization"
     val variants = mapOf(
@@ -123,7 +132,7 @@ for (platform in toolchain.targets.get()) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
-    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms, variants, mixtures) } }
+    testPrograms.configure { into(platform.klibName) { from(programs, olderPrograms, tuplePrograms, variants, mixtures) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {

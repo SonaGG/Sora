@@ -6,6 +6,7 @@ class MirFunction(
     val parameterTypes: List<MirType>,
     flags: Int,
     val copies: List<ParameterCopy> = emptyList(),
+    val results: List<MirType> = emptyList(),
 ) {
     var flags = flags
         private set
@@ -61,7 +62,7 @@ class MirFunction(
     }
 
     fun duplicate(): MirFunction {
-        val copy = MirFunction(name, returnType, parameterTypes, flags, copies)
+        val copy = MirFunction(name, returnType, parameterTypes, flags, copies, results)
         copy.adopt(this)
         copy.heads = heads.copy()
         copy.first = first.copy()
@@ -73,7 +74,7 @@ class MirFunction(
     }
 
     fun emptied(): MirFunction {
-        val result = MirFunction(name, returnType, parameterTypes, flags, copies)
+        val result = MirFunction(name, returnType, parameterTypes, flags, copies, results)
         val builder = MirBuilder(result)
         builder.startBlock()
         builder.unreachable()
@@ -129,7 +130,7 @@ class MirFunction(
             op == MirOp.PHI -> repeat(second[instruction]) { action(extra[first[instruction] + it * 2 + 1]) }
             else -> {
                 repeat(op.operandCount) { action(operand(instruction, it)) }
-                if (op.isCall) repeat(third[instruction]) { action(extra[second[instruction] + it]) }
+                if (op.takesList) repeat(third[instruction]) { action(extra[second[instruction] + it]) }
             }
         }
     }

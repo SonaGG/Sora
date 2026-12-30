@@ -20,7 +20,7 @@ internal class FieldTable {
     fun register(typeInfo: Int, shape: ClassShape) {
         if (shapes.put(typeInfo, shape) != null) return
         shape.all.mapTo(tracked) { it.number }
-        shape.own.forEach { declaring[it.number] = shape }
+        shape.ownParts.forEach { declaring[it.number] = shape }
     }
 
     fun areTogether(first: Int, second: Int): Boolean = declaring[first]?.let { it === declaring[second] } == true

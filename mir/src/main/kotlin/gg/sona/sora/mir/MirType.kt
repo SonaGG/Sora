@@ -24,4 +24,5 @@ enum class MirType {
     F64_4,
     NARROW,
     V128,
+    TUPLE,
 }

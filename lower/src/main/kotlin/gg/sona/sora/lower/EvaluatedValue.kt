@@ -1,7 +1,7 @@
 package gg.sona.sora.lower
 
-internal class EvaluatedValue(val bits: Long, val target: EvaluatedObject? = null, val function: Int = NONE) {
-    val isNumber: Boolean get() = target == null && function == NONE
+internal class EvaluatedValue(val bits: Long, val target: EvaluatedObject? = null, val function: Int = NONE, val parts: List<EvaluatedValue> = emptyList()) {
+    val isNumber: Boolean get() = target == null && function == NONE && parts.isEmpty()
 
     val isNull: Boolean get() = isNumber && bits == 0L
 

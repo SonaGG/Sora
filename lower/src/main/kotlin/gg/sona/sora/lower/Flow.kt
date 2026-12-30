@@ -4,6 +4,7 @@ import gg.sona.sora.mir.MirBuilder
 import gg.sona.sora.mir.MirType
 
 internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitter) {
+    private val tuples = heap.tuples
     private var variables = IntArray(8)
     private var types = arrayOfNulls<Representation>(8)
     private var count = 0
@@ -79,24 +80,29 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
         val edge = edge(builder.branch(0), NONE)
         start()
         builder.retarget(edge.branch, heap.block)
-        val phis = IntArray(count) { variable ->
-            if (variables[variable] == NONE) return@IntArray NONE
-            val phi = builder.phi(checkNotNull(types[variable]).type, 2)
-            builder.setIncoming(phi, 0, edge.block, variables[variable])
-            variables[variable] = phi
-            phi
+        val phis = ArrayList<LoopPhi>()
+        for (variable in 0..<count) {
+            if (variables[variable] == NONE) continue
+            val leaves = checkNotNull(types[variable]).leaves
+            val parts = tuples.parts(variables[variable])
+            val merged = IntArray(leaves.size) { part ->
+                val phi = builder.phi(leaves[part].type, 2)
+                builder.setIncoming(phi, 0, edge.block, parts[part])
+                phis.add(LoopPhi(variable, part, phi))
+                phi
+            }
+            variables[variable] = if (tuples.isTuple(variables[variable])) tuples.create(merged) else merged.single()
         }
         return Loop(heap.block, phis)
     }
 
     fun closeLoop(loop: Loop) {
-        val phis = loop.phis.withIndex().filter { it.value != NONE }
         if (!isReachable) {
-            phis.forEach { builder.limitIncoming(it.value, 1) }
+            loop.phis.forEach { builder.limitIncoming(it.phi, 1) }
             return
         }
         builder.branch(loop.header)
-        phis.forEach { (variable, phi) -> builder.setIncoming(phi, 1, heap.block, variables[variable]) }
+        loop.phis.forEach { builder.setIncoming(it.phi, 1, heap.block, tuples.parts(variables[it.variable])[it.part]) }
         isReachable = false
     }
 
@@ -108,6 +114,11 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
     fun callIndirect(callee: Int, returnType: MirType, vararg arguments: Int): Int {
         val target = handler ?: return builder.callIndirect(callee, returnType, *arguments)
         return unwinding(target, builder.invokeIndirect(callee, returnType, *arguments))
+    }
+
+    fun call(callee: Int, signature: Signature, arguments: IntArray): Int {
+        val value = call(callee, signature.result.type, *tuples.spread(arguments))
+        return if (signature.result.isTuple) tuples.receive(value, signature.result) else value
     }
 
     private fun unwinding(target: Join, invoke: Int): Int {
@@ -135,12 +146,17 @@ internal class Flow(private val builder: MirBuilder, private val heap: HeapEmitt
     }
 
     private fun fitting(value: Int, representation: Representation): Int =
-        if (value != NONE && builder.type(value) == representation.type) value else NONE
+        if (value != NONE && tuples.fits(value, representation)) value else NONE
 
     private inline fun merge(edges: List<Edge>, representation: Representation, value: (Edge) -> Int): Int {
         val first = value(edges.first())
         if (edges.all { value(it) == first }) return first
         if (edges.any { value(it) == NONE }) return NONE
+        if (!representation.isTuple) return phi(edges, representation) { value(it) }
+        return tuples.create(IntArray(representation.parts.size) { part -> phi(edges, representation.parts[part]) { tuples.parts(value(it))[part] } })
+    }
+
+    private inline fun phi(edges: List<Edge>, representation: Representation, value: (Edge) -> Int): Int {
         val phi = builder.phi(representation.type, edges.size)
         edges.forEachIndexed { index, edge -> builder.setIncoming(phi, index, edge.block, value(edge)) }
         return phi

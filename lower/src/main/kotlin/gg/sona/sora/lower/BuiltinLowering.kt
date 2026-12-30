@@ -111,7 +111,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         val left = operand(arguments[0], shared, isNull[0])
         val right = operand(arguments[1], shared, isNull[1])
         if (!flow.isReachable) return Flow.NONE
-        if (shared.isFloating) return equalities.compare(left, right, shared)
+        if (shared.isFloating || shared.isTuple) return equalities.compare(left, right, shared)
         val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
         if (byIdentity || shared.isPrimitive || isEntry || isNull.any { it }) return builder.compare(IntPredicate.EQ, left, right)
         return equalities.compare(left, right, Representation.REFERENCE)

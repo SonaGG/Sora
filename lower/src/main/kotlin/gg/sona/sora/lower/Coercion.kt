@@ -8,6 +8,7 @@ internal class Coercion(context: LoweringContext) {
     private val program = context.program
     private val builder = context.builder
     private val heap = context.heap
+    private val tuples = context.heap.tuples
     private val flow = context.flow
 
     fun coerce(value: Int, from: Representation, to: Representation): Int = when {
@@ -16,7 +17,7 @@ internal class Coercion(context: LoweringContext) {
         from == Representation.UNIT -> builder.objectAddress(program.classes.unitObject)
         to == Representation.REFERENCE -> if (from.isNullable) unlessNull(value, from, to) { box(value, from) } else box(value, from)
         from == Representation.REFERENCE -> if (to.isNullable) unlessNull(value, from, to) { unbox(value, to) } else unbox(value, to)
-        from.type == to.type -> value
+        from.type == to.type && from.parts == to.parts -> value
         else -> throw UnsupportedFeatureException("Conversion from ${from.kind} to ${to.kind}")
     }
 
@@ -30,7 +31,8 @@ internal class Coercion(context: LoweringContext) {
     }
 
     private fun unbox(value: Int, to: Representation): Int =
-        heap.load(builder.offset(value, ObjectLayout.HEADER_SIZE), to, AliasGroup.BOX)
+        if (to.isTuple) tuples.join(slots(to).map { heap.load(value, it) })
+        else heap.load(builder.offset(value, ObjectLayout.HEADER_SIZE), to, AliasGroup.BOX)
 
     private fun box(value: Int, representation: Representation): Int {
         if (representation == Representation.BOOLEAN) {
@@ -41,7 +43,17 @@ internal class Coercion(context: LoweringContext) {
         program.boxes.function(representation)?.let { return builder.call(it, MirType.REF, value) }
         val type = program.classes.box(representation)
         val box = heap.allocate(type.typeInfo, type.layout)
-        heap.initialize(builder.offset(box, ObjectLayout.HEADER_SIZE), representation, value, AliasGroup.BOX)
+        if (representation.isTuple) {
+            val parts = tuples.parts(value)
+            slots(representation).flatMap { it.parts }.forEachIndexed { index, slot -> heap.initialize(box, slot, parts[index]) }
+        } else {
+            heap.initialize(builder.offset(box, ObjectLayout.HEADER_SIZE), representation, value, AliasGroup.BOX)
+        }
         return box
+    }
+
+    private fun slots(tuple: Representation): List<FieldSlot> {
+        val type = checkNotNull(tuple.valueClass)
+        return type.fields.map(program.shapes.of(type)::slot)
     }
 }

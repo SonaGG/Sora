@@ -14,14 +14,14 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         flow.start()
         for (guard in guards) check(guard, signature.result)
         val arguments = IntArray(signature.parameters.size) {
-            function.coerce(builder.parameter(it), signature.parameters[it], actual.parameters[it])
+            function.coerce(context.parameter(it), signature.parameters[it], actual.parameters[it])
         }
         val value = calls.invoke(callee, actual, arguments)
         if (flow.isReachable) function.returnValue(function.coerce(value, actual.result, signature.result))
     }
 
     private fun check(guard: Guard, result: Representation) {
-        val value = builder.parameter(guard.parameter)
+        val value = context.parameter(guard.parameter)
         if (guard.barrier == null) return function.casts.require(value, guard.bounds)
         val isValid = flow.split(function.casts.isInstance(value, guard.bounds))
         val accepted = flow.join()
@@ -42,9 +42,9 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         val parameters = signature.parameters.drop(1)
         val name = if (method.isSuspend) "kotlin.coroutines/SuspendFunction" else "kotlin/Function"
         val invoke = program.dispatch.selector(checkNotNull(program.resolver.functionNamed("$name${if (method.isSuspend) parameters.size - 1 else parameters.size}.invoke")))
-        val target = heap.load(builder.parameter(0), slot)
+        val target = heap.load(context.parameter(0), slot)
         val arguments = parameters.mapIndexed { index, representation ->
-            function.coerce(builder.parameter(index + 1), representation, Representation.REFERENCE)
+            function.coerce(context.parameter(index + 1), representation, Representation.REFERENCE)
         }
         val value = calls.invoke(invoke.index, invoke.signature, intArrayOf(target, *arguments.toIntArray()))
         function.returnValue(function.coerce(value, Representation.REFERENCE, signature.result))
@@ -52,7 +52,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
 
     fun box(representation: Representation, first: Int, table: Int) {
         flow.start()
-        val value = builder.parameter(0)
+        val value = context.parameter(0)
         val distance = builder.binary(MirOp.SUB, value, builder.const(representation.type, first.toLong()))
         val last = builder.const(representation.type, BoxTable.COUNT - 1L)
         val isCached = flow.split(builder.compare(IntPredicate.ULE, distance, last))
@@ -69,15 +69,15 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
     fun describe() {
         flow.start()
         val getter = program.dispatch.selector(program.known.throwableMessage)
-        val message = calls.invoke(getter.index, getter.signature, intArrayOf(builder.parameter(0)))
-        function.returnValue(builder.call(program.runtime.describe, MirType.REF, builder.parameter(0), message))
+        val message = calls.invoke(getter.index, getter.signature, intArrayOf(context.parameter(0)))
+        function.returnValue(builder.call(program.runtime.describe, MirType.REF, context.parameter(0), message))
     }
 
     fun commonFrames(function: Declaration) {
         flow.start()
         val throwable = program.known.throwable
-        val top = heap.loadReference(builder.parameter(0), slot(checkNotNull(function.owner), "top"))
-        val traces = intArrayOf(top, builder.parameter(1)).map { heap.loadReference(it, slot(throwable, "stackTrace")) }
+        val top = heap.loadReference(context.parameter(0), slot(checkNotNull(function.owner), "top"))
+        val traces = intArrayOf(top, context.parameter(1)).map { heap.loadReference(it, slot(throwable, "stackTrace")) }
         this.function.returnValue(builder.call(program.external(COMMON_FRAMES, COMMON_FRAMES_SIGNATURE), MirType.I32, *traces.toIntArray()))
     }
 
@@ -122,10 +122,10 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         flow.start()
         val onFailure = flow.join()
         if (catches) flow.handler = onFailure
-        val value = calls.invoke(program.function(target), signature, IntArray(signature.parameters.size, builder::parameter))
+        val value = calls.invoke(program.function(target), signature, IntArray(signature.parameters.size, context::parameter))
         if (!catches) return function.returnValue(value)
         flow.handler = null
-        if (signature.result.isValue) builder.store(builder.parameter(signature.parameters.size), value, signature.result.alignment)
+        if (signature.result.isValue) builder.store(context.parameter(signature.parameters.size), value, signature.result.alignment)
         function.returnValue(builder.nullRef())
         if (onFailure.edges.isEmpty()) return
         flow.place(onFailure)

@@ -5,7 +5,7 @@ import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.MirType
 
 internal class IdentityLowering(
-    context: LoweringContext,
+    private val context: LoweringContext,
     private val function: FunctionLowering,
     private val calls: CallLowering,
     private val members: MemberLowering,
@@ -26,14 +26,14 @@ internal class IdentityLowering(
     }
 
     private fun equals(closure: Closure) {
-        val other = builder.parameter(1)
+        val other = context.parameter(1)
         val result = flow.join(Representation.BOOLEAN)
         val isNull = flow.split(builder.compare(IntPredicate.EQ, other, builder.nullRef()))
         flow.jump(result, builder.const(MirType.I1, 0))
         flow.enterFalse(isNull)
         requireTrue(builder.call(program.typeTests.test(closure), MirType.I1, other), result)
         for (slot in compared(closure)) {
-            requireTrue(equality.compare(members.load(builder.parameter(0), slot), members.load(other, slot), slot.representation), result)
+            requireTrue(equality.compare(members.load(context.parameter(0), slot), members.load(other, slot), slot.representation), result)
         }
         flow.jump(result, builder.const(MirType.I1, 1))
         function.returnValue(flow.place(result))
@@ -57,7 +57,7 @@ internal class IdentityLowering(
     }
 
     private fun hash(slot: FieldSlot): Int {
-        val value = members.load(builder.parameter(0), slot)
+        val value = members.load(context.parameter(0), slot)
         val representation = slot.representation
         if (!representation.isPrimitive) return hashOfReference(function.coerce(value, representation, Representation.REFERENCE))
         val callee = program.known.hashCode(representation)

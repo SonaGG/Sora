@@ -16,6 +16,7 @@ enum class ValueKind(val type: MirType, val size: Int, val className: String? = 
     UNIT(MirType.VOID, 0, "Unit"),
     NOTHING(MirType.VOID, 0, "Nothing"),
     REFERENCE(MirType.REF, 4),
+    TUPLE(MirType.TUPLE, 0),
     ;
 
     val alignment: Int get() = minOf(size, Long.SIZE_BYTES)

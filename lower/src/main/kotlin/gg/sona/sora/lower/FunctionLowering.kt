@@ -13,6 +13,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val tree = context.tree
     private val builder = context.builder
     private val flow = context.flow
+    private val tuples = context.heap.tuples
     private val coercion = Coercion(context)
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
@@ -34,13 +35,14 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val threads by lazy { ThreadStorageLowering(context, this, calls) }
     val identities by lazy { IdentityLowering(context, this, calls, members) }
     val tests by lazy { TestLowering(context, this, calls, members) }
-    private var returnsSelf = false
+    private var own: Representation? = null
+    private val returnsSelf: Boolean get() = own != null
 
     fun lowerBody(function: Declaration, signature: Signature) {
         context.container = function
         flow.start()
-        if (program.types.owners.isBarrier(function)) hold(builder.parameter(0))
-        returnsSelf = function.kind == NodeKind.CONSTRUCTOR && program.types.isUnboxed(checkNotNull(function.owner))
+        if (program.types.owners.isBarrier(function)) hold(context.parameter(0))
+        own = if (function.kind == NodeKind.CONSTRUCTOR) checkNotNull(function.owner).takeIf(program.types::isUnboxed)?.let(program.types::ofValueClass) else null
         if (function.kind == NodeKind.CONSTRUCTOR) entry.constructor(function, signature, returnsSelf) else entry.function(function, signature)
         lowerDeclared(function)
     }
@@ -48,17 +50,17 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lowerClosure(function: Declaration, signature: Signature, shape: ClassShape, boundCount: Int) {
         context.container = function
         flow.start()
-        val instance = builder.parameter(0)
+        val instance = context.parameter(0)
         for (slot in shape.own) bind(slot.key as Int, members.load(instance, slot), slot.representation)
         function.parameters.drop(boundCount).forEachIndexed { index, parameter ->
-            locals.bind(function, parameter, builder.parameter(index + 1), signature.parameters[index + 1])
+            locals.bind(function, parameter, context.parameter(index + 1), signature.parameters[index + 1])
         }
         lowerDeclared(function)
     }
 
     fun lowerIntrinsic(kind: String, signature: Signature) {
         flow.start()
-        returnValue(calls.intrinsic(kind, IntArray(signature.parameters.size, builder::parameter), signature))
+        returnValue(calls.intrinsic(kind, IntArray(signature.parameters.size, context::parameter), signature))
     }
 
     fun lowerForeign(function: Declaration, signature: Signature) {
@@ -68,13 +70,13 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun lowerExternal(name: String, signature: Signature) {
         flow.start()
-        returnValue(calls.external(name, IntArray(signature.parameters.size, builder::parameter)))
+        returnValue(calls.external(name, IntArray(signature.parameters.size, context::parameter)))
     }
 
     fun lowerProgressionEnd(signature: Signature) {
         flow.start()
         val progressions = ProgressionLowering(program, builder, flow)
-        returnValue(progressions.last(builder.parameter(0), builder.parameter(1), builder.parameter(2), signature.result))
+        returnValue(progressions.last(context.parameter(0), context.parameter(1), context.parameter(2), signature.result))
     }
 
     fun lowerDefaults(target: Declaration, isMissing: BooleanArray) {
@@ -85,21 +87,21 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val trailing = if (target.isSuspend) 1 else 0
         val first = signature.parameters.size - isMissing.size - trailing
         val arguments = IntArray(signature.parameters.size)
-        repeat(first) { arguments[it] = builder.parameter(it) }
+        repeat(first) { arguments[it] = context.parameter(it) }
         entry.captures(captures, first - captures.size)
         if (target[Slot.DISPATCH_RECEIVER] != IrTree.NONE) {
             val owner = if (target.kind == NodeKind.CONSTRUCTOR) target.owner?.owner else target.owner
-            locals.enter(checkNotNull(owner), builder.parameter(first), signature.parameters[first])
+            locals.enter(checkNotNull(owner), context.parameter(first), signature.parameters[first])
         }
         var provided = first
         target.parameters.forEachIndexed { index, parameter ->
             val representation = signature.parameters[index + first]
-            val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else builder.parameter(provided++)
+            val value = if (isMissing[index]) lower(context.initializer(target, parameter), representation) else context.parameter(provided++)
             if (!flow.isReachable) return
             arguments[index + first] = value
             locals.bind(target, parameter, value, representation)
         }
-        if (target.isSuspend) arguments[arguments.lastIndex] = builder.parameter(provided)
+        if (target.isSuspend) arguments[arguments.lastIndex] = context.parameter(provided)
         val value = calls.invoke(calls.target(target), signature, arguments)
         if (flow.isReachable) returnValue(value)
     }
@@ -168,8 +170,8 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun returnValue(value: Int) {
         if (!flow.isReachable) return
-        val returned = if (returnsSelf) locals.self else value
-        if (returned == Flow.NONE) builder.ret() else builder.ret(returned)
+        val returned = if (returnsSelf) coerce(locals.self, checkNotNull(own), result) else value
+        if (returned == Flow.NONE) builder.ret() else builder.ret(tuples.send(returned))
         flow.stop()
     }
 
@@ -190,7 +192,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         locals.self = instance
     }
 
-    fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, result)
+    fun enterValue(value: Int) = locals.enter(checkNotNull(locals.type), value, checkNotNull(own))
 
     fun enumerationOf(type: Declaration, value: Int): Int = enums.ofValue(type, value)
 
@@ -279,9 +281,9 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             members.initialize(owner, locals.self)
             return Flow.NONE
         }
-        val field = owner.fields.single()
-        val value = members.initialValue(field, program.types.ofField(field)) ?: return Flow.NONE
-        enterValue(value)
+        val values = owner.fields.map { members.initialValue(it, program.types.ofField(it)) ?: return Flow.NONE }
+        if (!flow.isReachable) return Flow.NONE
+        enterValue(if (values.size == 1) values.single() else tuples.join(values))
         owner.members.filter { it.kind == NodeKind.ANONYMOUS_INITIALIZER }.forEach(::lowerStatements)
         return Flow.NONE
     }

@@ -12,6 +12,7 @@ import gg.sona.sora.klib.TypeProjection
 
 internal class TypeMapper(private val resolver: Resolver) {
     val owners = NativeOwners(resolver, this)
+    val tuples = TupleShapes(resolver, this)
     private val pointed = HashMap<Declaration, Boolean>()
     private val open = HashSet<Declaration>()
     private val recursive = HashSet<Declaration>()
@@ -24,7 +25,10 @@ internal class TypeMapper(private val resolver: Resolver) {
         return scope.source.representations[type] ?: compute(scope, type).also { scope.source.representations[type] = it }
     }
 
-    fun ofReturn(function: Declaration): Representation = representation(function.scope, function[Slot.TYPE])
+    fun ofReturn(function: Declaration): Representation = returned(representation(function.scope, function[Slot.TYPE]))
+
+    fun returned(representation: Representation): Representation =
+        if (representation.isTuple && !tuples.isReturnable(representation)) Representation.REFERENCE else representation
 
     fun ofParameter(function: Declaration, parameter: Int): Representation = stored(function.scope, function.tree[parameter, Slot.TYPE])
 
@@ -32,7 +36,8 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     fun ofField(field: Declaration): Representation {
         val representation = stored(field.scope, field[Slot.TYPE])
-        return if (representation.isReference || !field.isUncheckedLateinit) representation else Representation.REFERENCE
+        val isWhole = representation.isTuple && Annotations.has(field, VOLATILE)
+        return if (isWhole || !representation.isReference && field.isUncheckedLateinit) Representation.REFERENCE else representation
     }
 
     fun className(scope: Scope, type: Int): String? {
@@ -79,14 +84,18 @@ internal class TypeMapper(private val resolver: Resolver) {
         }
         if (type.name == ForeignTypes.VECTOR) return if (isNullable) Representation.REFERENCE else Representation(ValueKind.VECTOR, type)
         if (isPointed(type)) return Representation(ValueKind.POINTER, boxed(type), isNullable)
+        tuples.componentsOf(type)?.let { components ->
+            return if (isNullable) Representation.REFERENCE else Representation(ValueKind.TUPLE, type, parts = components.flatMap { it.representation.leaves }.map(::plain))
+        }
         if (!open.add(type)) {
             recursive.add(type)
             return Representation.REFERENCE
         }
         val (scope, underlying) = underlyingType(type)
-        val kind = stored(scope, underlying).kind
+        val content = stored(scope, underlying)
+        val kind = content.kind
         open.remove(type)
-        if (!isNullable) return Representation(kind, type)
+        if (!isNullable) return Representation(kind, type, parts = content.parts)
         val hasSpareNull = (kind == ValueKind.REFERENCE || kind == ValueKind.POINTER) && !acceptsNull(scope, underlying)
         return if (hasSpareNull) Representation(kind, type, isNullable = true) else Representation.REFERENCE
     }
@@ -111,10 +120,14 @@ internal class TypeMapper(private val resolver: Resolver) {
         if (!type.classFlags.isValue) return type.name != ForeignTypes.VECTOR
         val equals = type.functions.firstOrNull { it.simpleName == "equals" && it.parameters.size == 2 && it[Slot.OVERRIDDEN] != IrTree.NONE }
         if (equals != null && GENERATED !in type.source.string(equals[Slot.ORIGIN])) return false
+        tuples.componentsOf(type)?.let { components -> return components.all { it.representation.valueClass?.let(::comparesByValue) != false } }
         return underlyingType(type).let { (scope, underlying) -> stored(scope, underlying) }.valueClass?.let(::comparesByValue) != false
     }
 
+    private fun plain(part: Representation): Representation = Representation(part.kind)
+
     private fun isInline(type: Declaration): Boolean {
+        if (tuples.componentsOf(type) != null) return true
         if (type[Slot.UNDERLYING_TYPE] != IrTree.NONE) return true
         return type.classFlags.modality == Modality.FINAL && type.fields.size == 1 && resolver.superclass(type) == null
     }
@@ -168,6 +181,7 @@ internal class TypeMapper(private val resolver: Resolver) {
 
     private companion object {
         const val ANY = "kotlin/Any"
+        const val VOLATILE = "kotlin.concurrent/Volatile"
         const val GENERATED = "GENERATED_"
         const val NATIVE_POINTER = "kotlin.native.internal/NativePtr"
         val NATIVE_POINTERS = setOf(NATIVE_POINTER, "kotlin.native.internal/NonNullNativePtr")

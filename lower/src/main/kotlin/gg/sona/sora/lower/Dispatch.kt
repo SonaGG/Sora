@@ -96,7 +96,7 @@ internal class Dispatch(private val program: ProgramLowering) {
     private fun emitDirect(selector: Selector) {
         val builder = MirBuilder(selector.thunk)
         builder.startBlock()
-        val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
+        val arguments = IntArray(selector.thunk.parameterTypes.size, builder::parameter)
         finish(builder, selector, builder.call(selector.targets.values.first(), selector.signature.result.type, *arguments))
     }
 
@@ -135,7 +135,7 @@ internal class Dispatch(private val program: ProgramLowering) {
         val builder = MirBuilder(thunk)
         val heap = HeapEmitter(builder, program.runtime)
         heap.startBlock()
-        val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
+        val arguments = IntArray(selector.thunk.parameterTypes.size, builder::parameter)
         val type = heap.typeInfo(arguments[0])
         entries.forEachIndexed { index, (candidate, function) ->
             if (index < entries.lastIndex) {
@@ -153,7 +153,7 @@ internal class Dispatch(private val program: ProgramLowering) {
         selector.targets.forEach { (type, function) -> type.setMethod(slot, function) }
         val builder = MirBuilder(selector.thunk)
         builder.startBlock()
-        val arguments = IntArray(selector.signature.parameters.size, builder::parameter)
+        val arguments = IntArray(selector.thunk.parameterTypes.size, builder::parameter)
         val type = builder.toPointer(builder.load(MirType.I32, arguments[0], Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         val address = builder.offset(type, ObjectLayout.TABLE_OFFSET + slot * Int.SIZE_BYTES)
         val method = builder.toPointer(builder.load(MirType.I32, address, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask))

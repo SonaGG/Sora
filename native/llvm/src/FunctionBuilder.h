@@ -24,6 +24,8 @@ private:
     llvm::Value* emitAtomic(uint32_t index);
     llvm::CallBase* emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments);
     llvm::Value* emitSwitch(uint32_t index);
+    llvm::Value* emitPack(uint32_t index);
+    llvm::Value* emitExtract(uint32_t index);
     llvm::Value* extendIndex(llvm::Value* index);
     llvm::BasicBlock* predecessor(uint32_t block, llvm::BasicBlock* target) const;
     void connectPhis();
@@ -31,7 +33,7 @@ private:
     llvm::Value* first(uint32_t index) const { return values_[record_.first[index]]; }
     llvm::Value* second(uint32_t index) const { return values_[record_.second[index]]; }
     llvm::Value* third(uint32_t index) const { return values_[record_.third[index]]; }
-    llvm::Type* typeOf(uint32_t index) const { return module_.type(record_.type(index)); }
+    llvm::Type* typeOf(uint32_t index) const;
 
     ModuleBuilder& module_;
     const FunctionRecord& record_;

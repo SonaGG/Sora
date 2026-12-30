@@ -33,6 +33,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun set(node: Int): Int {
         val field = field(node)
+        if (!field.field.isStatic && program.types.isUnboxed(checkNotNull(field.owner))) throw UnsupportedFeatureException("Assignment to ${field.name}")
         val slot = slot(field)
         val holder = holder(field, node)
         val value = function.lower(tree[node, Slot.VALUE], slot.representation)
@@ -108,7 +109,9 @@ internal class MemberLowering(private val context: LoweringContext, private val 
     private fun underlying(field: Declaration, node: Int): Int {
         val owner = program.types.ofValueClass(checkNotNull(field.owner))
         val value = function.lower(tree[node, Slot.RECEIVER], owner)
-        return convert(value, field, node)
+        if (!flow.isReachable) return Flow.NONE
+        val component = program.types.tuples.componentsOf(checkNotNull(field.owner))?.first { it.field == field } ?: return convert(value, field, node)
+        return convert(heap.tuples.slice(value, component.first, component.representation), field, node)
     }
 
     private fun constant(value: StaticValue, field: Declaration, node: Int): Int {

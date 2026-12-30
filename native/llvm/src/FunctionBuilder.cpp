@@ -88,6 +88,8 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
         case Op::Unreachable: return builder_.CreateUnreachable();
         case Op::ByValue: return first(index);
+        case Op::Pack: return emitPack(index);
+        case Op::Extract: return emitExtract(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
         case Op::AddressBits: return builder_.CreatePtrToInt(first(index), typeOf(index));
         case Op::TypeWord: return typeWord(builder_, first(index));
@@ -240,6 +242,23 @@ llvm::Value* FunctionBuilder::emitSwitch(uint32_t index) {
         result->addCase(key, blocks_[record_.extra[start + 2 + item * 2]]);
     }
     return result;
+}
+
+llvm::Value* FunctionBuilder::emitPack(uint32_t index) {
+    llvm::SmallVector<llvm::Value*, 8> parts;
+    for (uint32_t part : record_.extra.slice(record_.second[index], record_.third[index])) parts.push_back(values_[part]);
+    return module_.returnLayout(function_).pack(builder_, parts);
+}
+
+llvm::Value* FunctionBuilder::emitExtract(uint32_t index) {
+    uint32_t call = record_.first[index];
+    bool isDirect = record_.op(call) == Op::Call || record_.op(call) == Op::Invoke;
+    const auto& layout = module_.returnLayout(isDirect ? *module_.function(record_.first[call]) : function_);
+    return layout.extract(builder_, first(index), record_.second[index]);
+}
+
+llvm::Type* FunctionBuilder::typeOf(uint32_t index) const {
+    return record_.type(index) == Type::Tuple ? function_.getReturnType() : module_.type(record_.type(index));
 }
 
 llvm::Value* FunctionBuilder::extendIndex(llvm::Value* index) {

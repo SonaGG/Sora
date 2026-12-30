@@ -100,6 +100,8 @@ internal class StaticEvaluator(
                 folded(ConstantFolder.convert(op, function.type(first), type, number(values, first)), op)
             MirOp.FNEG -> EvaluatedValue(ConstantFolder.normalize(type, number(values, first) xor if (type == MirType.F32) 1L shl 31 else Long.MIN_VALUE))
             MirOp.CALL -> call(function, values, instruction)
+            MirOp.PACK -> EvaluatedValue(0, parts = List(function.third[instruction]) { value(values, function.extra[second + it]) })
+            MirOp.EXTRACT -> value(values, first).parts[second]
             in MirOp.ADD..MirOp.FREM -> folded(ConstantFolder.binary(op, type, number(values, first), number(values, second)), op)
             else -> throw EvaluationFailure("contains $op in ${function.name}")
         }

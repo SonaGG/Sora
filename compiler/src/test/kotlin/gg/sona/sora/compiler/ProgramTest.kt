@@ -16,7 +16,7 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     lateinit var directory: Path
 
     protected val compiler = Compiler.fromSystemProperties()
-    protected open val extras = listOf("older.klib")
+    protected open val extras = listOf("older.klib", "tuples.klib")
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
     protected val klibs by lazy {
         val klibName = host.target.klibName

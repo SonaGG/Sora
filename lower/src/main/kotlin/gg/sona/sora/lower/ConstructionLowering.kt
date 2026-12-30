@@ -39,9 +39,15 @@ internal class ConstructionLowering(
         if (constructor.name == ANY_CONSTRUCTOR || constructor.name == ENUM_CONSTRUCTOR) return Flow.NONE
         if (program.objective.isExternal(checkNotNull(constructor.owner))) return function.messages.delegate(node, constructor, self)
         val arguments = calls.arguments(node, constructor) ?: return Flow.NONE
-        if (program.types.isUnboxed(checkNotNull(constructor.owner))) function.enterValue(calls.constructValue(arguments))
+        if (program.types.isUnboxed(checkNotNull(constructor.owner))) enterValue(arguments)
         else calls.construct(arguments, self)
         return Flow.NONE
+    }
+
+    private fun enterValue(arguments: CallArguments) {
+        val value = calls.constructValue(arguments)
+        val own = program.types.ofValueClass(checkNotNull(arguments.callee.owner))
+        function.enterValue(function.coerce(value, arguments.signature.result, own))
     }
 
     fun literal(node: Int): Int {

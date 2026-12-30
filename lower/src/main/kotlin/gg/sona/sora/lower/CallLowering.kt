@@ -125,7 +125,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val symbol = ForeignTypes.symbolOf(callee)
         if (symbol != null) return foreignCalls.lowerBody(callee, symbol, signature)
         val member = checkNotNull(ForeignMember.of(callee, program.resolver))
-        val arguments = IntArray(signature.parameters.size, builder::parameter)
+        val arguments = IntArray(signature.parameters.size, context::parameter)
         function.returnValue(foreignMembers.lower(callee, member, arguments))
     }
 
@@ -134,7 +134,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun external(name: String, arguments: IntArray): Int = externals.lower(name, arguments)
 
     fun invoke(target: Int, signature: Signature, arguments: IntArray): Int {
-        val value = flow.call(target, signature.result.type, *arguments)
+        val value = flow.call(target, signature, arguments)
         if (signature.result == Representation.NOTHING) {
             builder.unreachable()
             flow.stop()
