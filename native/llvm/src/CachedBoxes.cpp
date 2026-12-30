@@ -17,12 +17,12 @@ constexpr int64_t kSmallest = -128;
 
 struct CachedBox {
     llvm::GlobalVariable* table;
-    llvm::Value* offset;
+    llvm::Value* offset = nullptr;
 };
 
 std::optional<CachedBox> cachedBox(llvm::Value* pointer) {
-    llvm::Value* address;
-    llvm::Value* offset;
+    llvm::Value* address = nullptr;
+    llvm::Value* offset = nullptr;
     if (!match(pointer, m_IntToPtr(m_c_Add(m_PtrToInt(m_Value(address)), m_Value(offset))))) return std::nullopt;
     auto* table = llvm::dyn_cast<llvm::GlobalVariable>(address->stripPointerCasts());
     return table && table->getName().starts_with(kTables) ? std::optional(CachedBox{table, offset}) : std::nullopt;
@@ -34,9 +34,9 @@ int64_t smallestIn(const llvm::GlobalVariable& table) {
 }
 
 llvm::Value* valueOf(llvm::IRBuilder<>& builder, const CachedBox& box, llvm::Type* type) {
-    llvm::Value* index;
-    llvm::Value* narrow;
-    llvm::Value* source;
+    llvm::Value* index = nullptr;
+    llvm::Value* narrow = nullptr;
+    llvm::Value* source = nullptr;
     if (!match(box.offset, m_Shl(m_Value(index), m_SpecificInt(kBoxShift)))) index = builder.CreateLShr(box.offset, kBoxShift);
     if (match(index, m_ZExt(m_Value(narrow)))) index = narrow;
     auto smallest = smallestIn(*box.table);
