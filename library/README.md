@@ -251,6 +251,55 @@ writing. Every access checks its index. Other compilers store boxed objects in a
 - **Wrong casts** of a `NativeBuffer` or `Slice` to other elements can read memory outside of the buffer.
 - **Lifetimes** have no names. A function with several borrowed arguments and a borrowed result keeps all of them borrowed.
 
+## Programs without a collector
+
+With the binary option `gc=noop`, a release build leaves out the garbage collector:
+
+```kotlin
+kotlin.targets.withType<KotlinNativeTarget> { binaries.all { binaryOption("gc", "noop") } }
+```
+
+Nothing scans or moves memory, and no thread ever stops for it. The build fails with a list of all places that need a
+collector:
+
+```
+2 places need a collector, but gc=noop leaves it out
+Main.kt:15:40: creates game.Item
+    in game.spawn (Main.kt:15:40)
+    in game.main (Main.kt:42:5)
+    Annotate the class with @Owned and close its objects, make it a value class, or create the object once in a top-level property.
+```
+
+Debug builds keep the collector and only check ownership in files that use these annotations. A release build checks ownership
+in all files of the program.
+
+| Memory | When it is freed |
+| --- | --- |
+| Objects of `@Owned` classes, `Arc`, `Mutex` | Right after their `close()` |
+| `NativeBuffer`, `TextBuffer` | In `close()` |
+| Lambdas for parameters with `@Borrowed`, and jobs | After the call or the job |
+| Value classes, and objects that the compiler removes | They need no memory |
+| Constants, and what top-level properties and `object`s create when they are set up | Never |
+| Exceptions with their messages and stack traces | Never |
+
+- **Not possible** at any other time: arrays, collections, joined strings, `Weak`, coroutines, lambdas that are kept, and numbers
+  that are stored as `Any`. Create collections of a fixed size once in a top-level property, and use `NativeBuffer` for the rest.
+- **Exceptions** are for errors. A program that throws in every frame slowly uses more memory. An owned value that is open when an
+  exception passes is not freed either, unless `use { }` closes it.
+- **Constructors** that throw do not free the object that they were creating.
+- **Two `Arc` that own each other** are never freed.
+- **Text**: `println` prints constants. `TextBuffer` builds everything else, and one buffer can be used again for every frame:
+
+```kotlin
+TextBuffer().use { text ->
+    text.append("Score: ")
+    text.append(score)
+    text.println()
+}
+```
+
+- **Other compilers** know `gc=noop` too, but they never free ordinary objects and report nothing.
+
 ## `@ForceInline` and `@NeverInline`
 
 They make the optimizer inline a function at every call or at none.
