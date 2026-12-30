@@ -4,6 +4,7 @@
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/SetVector.h"
 #include "llvm/IR/IRBuilder.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/Transforms/Utils/SSAUpdater.h"
 
@@ -14,6 +15,15 @@ namespace {
 using Blocks = llvm::SmallSetVector<llvm::BasicBlock*, 4>;
 using Holds = llvm::MapVector<llvm::Value*, Blocks>;
 
+void use(llvm::Value& value, llvm::ReturnInst& exit) {
+    llvm::IRBuilder<> builder(&exit);
+    auto* type = llvm::FunctionType::get(builder.getVoidTy(), {value.getType()}, false);
+    auto* call = builder.CreateCall(llvm::InlineAsm::get(type, "", "r", true), &value);
+    call->addFnAttr(llvm::Attribute::get(builder.getContext(), kLeafName));
+    call->setDoesNotThrow();
+    call->setMemoryEffects(llvm::MemoryEffects::inaccessibleMemOnly() | llvm::MemoryEffects::argMemOnly(llvm::ModRefInfo::Ref));
+}
+
 void holdUntilReturn(llvm::Value& value, const Blocks& blocks, llvm::ArrayRef<llvm::ReturnInst*> returns) {
     llvm::SSAUpdater updater;
     updater.Initialize(value.getType(), "held");
@@ -22,7 +32,7 @@ void holdUntilReturn(llvm::Value& value, const Blocks& blocks, llvm::ArrayRef<ll
     for (auto* block : blocks) updater.AddAvailableValue(block, &value);
     for (auto* exit : returns) {
         auto* held = updater.GetValueAtEndOfBlock(exit->getParent());
-        if (!llvm::isa<llvm::Constant>(held)) llvm::IRBuilder<>(exit).CreateIntrinsic(llvm::Intrinsic::fake_use, {}, {held});
+        if (!llvm::isa<llvm::Constant>(held)) use(*held, *exit);
     }
 }
 
