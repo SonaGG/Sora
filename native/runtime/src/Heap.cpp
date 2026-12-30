@@ -53,6 +53,7 @@ Object* Heap::allocate(TypeInfo* type, uint32_t elementCount) {
 Object* Heap::allocateOld(size_t size) {
     if (old_.usedBytes() + size > limit()) collect();
     auto* object = reinterpret_cast<Object*>(old_.allocate(size));
+    __builtin_memset(object, 0, size);
     remembered_.add(object);
     return object;
 }

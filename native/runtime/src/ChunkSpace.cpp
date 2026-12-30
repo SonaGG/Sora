@@ -19,7 +19,6 @@ uint8_t* ChunkSpace::allocate(size_t size) {
     }
     auto* result = current_->top;
     current_->top += size;
-    __builtin_memset(result, 0, size);
     return result;
 }
 
