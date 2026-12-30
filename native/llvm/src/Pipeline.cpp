@@ -26,6 +26,7 @@
 #include "ReferenceAnchors.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
+#include "SteppedLoops.h"
 #include "WideLoops.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/PassInstrumentation.h"
@@ -82,6 +83,7 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     groupChecks(passes, false);
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(SteppedLoopsPass());
 }
 
 void unrollRecursion(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {

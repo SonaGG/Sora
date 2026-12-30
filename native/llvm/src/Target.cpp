@@ -12,6 +12,8 @@ namespace sora {
 
 namespace {
 
+constexpr unsigned kLoopAlignment = 16;
+
 llvm::CodeGenOptLevel codegenLevel(uint32_t level, bool sharesSlots) {
     if (level == 0) return sharesSlots ? llvm::CodeGenOptLevel::Less : llvm::CodeGenOptLevel::None;
     return level == 3 ? llvm::CodeGenOptLevel::Aggressive : llvm::CodeGenOptLevel::Default;
@@ -65,6 +67,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         auto* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target) return nullptr;
         llvm::TargetOptions settings;
+        if (triple.isAArch64() && (options.optimizationLevel == 2 || options.optimizationLevel == 3)) settings.LoopAlignment = kLoopAlignment;
         settings.DataSections = true;
         settings.UniqueSectionNames = false;
         settings.EmulatedTLS = false;
