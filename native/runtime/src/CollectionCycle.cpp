@@ -21,6 +21,7 @@ bool Heap::shouldCompact() const {
 }
 
 void Heap::collectStopped() {
+    auto start = monotonicNanoseconds();
     full_ = shouldCompact();
     if (full_) prepareFull();
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
@@ -31,10 +32,12 @@ void Heap::collectStopped() {
     pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
     visitRoots();
     tracing_.run();
-    if (!full_) youngLog_.addSurviving(tracing_.copiedBytes() - copiedBefore);
+    auto copied = tracing_.copiedBytes() - copiedBefore;
+    if (!full_) youngLog_.addSurviving(copied);
     if (countsObjects() && !full_) countSurvivors(scannedBefore, rescanned);
     examine();
     isCrowded_ = false;
+    if (!full_ && !stress_) nursery_.adapt(copied, monotonicNanoseconds() - start);
     collectNursery();
     ++youngCollections_;
     if (full_) finishFull();

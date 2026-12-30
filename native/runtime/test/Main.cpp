@@ -36,6 +36,7 @@ void runAll() {
     testPinning();
     testLargeObjects();
     testYoungLog();
+    testNursery();
     testForeignStack();
     testReferenceTable();
     testThreads();

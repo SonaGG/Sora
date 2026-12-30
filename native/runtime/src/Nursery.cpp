@@ -42,12 +42,28 @@ bool Nursery::extend(size_t size, uint8_t*& begin, uint8_t*& end) {
     return false;
 }
 
+void Nursery::adapt(size_t survivingBytes, int64_t pause) {
+    if (survivingBytes * kCrowdedShare > size_ && pause <= kShortPause) {
+        excesses_ = 0;
+        if (size_ < kLargestGrowth) wanted_ = size_ * 2 < kLargestGrowth ? size_ * 2 : kLargestGrowth;
+    } else if (survivingBytes * kIdleShare >= size_ && pause <= kLongPause) {
+        excesses_ = 0;
+    } else if (++excesses_ == kPatience) {
+        excesses_ = 0;
+        wanted_ = size_ / 2;
+    }
+}
+
 void Nursery::resize(size_t threads) {
     size_t minimum = __atomic_load_n(&minimum_, __ATOMIC_RELAXED);
-    size_t size = threads * kShare > minimum ? threads * kShare : minimum;
+    size_t least = wanted_ > minimum ? wanted_ : minimum;
+    size_t size = threads * kShare > least ? threads * kShare : least;
     size = size < kReservation ? (size + kShare - 1) & ~(kShare - 1) : kReservation;
     if (size > committed_) {
         if (!commit(memory_ + committed_, size - committed_)) return;
+        committed_ = size;
+    } else if (size < size_ && !holes_.size()) {
+        decommit(memory_ + size, committed_ - size);
         committed_ = size;
     }
     size_ = size;
