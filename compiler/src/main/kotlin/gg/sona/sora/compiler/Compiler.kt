@@ -10,6 +10,7 @@ import gg.sona.sora.interop.InteropCache
 import gg.sona.sora.link.ProgramLinker
 import gg.sona.sora.lower.ForeignAbi
 import gg.sona.sora.lower.ProgramLowering
+import gg.sona.sora.lower.survey.AllocationSurvey
 import java.nio.file.Path
 
 class Compiler(
@@ -42,6 +43,7 @@ class Compiler(
         cpu: String = target.baselineCpu,
         features: String = "",
         exporting: Set<Path> = emptySet(),
+        survey: AllocationSurvey? = null,
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
@@ -49,7 +51,7 @@ class Compiler(
         val opened = report.measure(BuildPhase.LOAD) { klibs.map(klibPool::open) }
         val isTested = klibs.map(tested::contains)
         val isExported = klibs.map(exporting::contains)
-        val key = if (programs == null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
+        val key = if (programs == null || survey != null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
             val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n$isExported\n${linker.toolchain}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime)
             opened.forEach { key.add(it.digest) }
@@ -57,7 +59,7 @@ class Compiler(
         }
         if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, if (exporting.isEmpty()) listOf(output) else listOf(output, ExportHeader.of(output))) }) return report
         val libraries = opened.map(OpenKlib::library)
-        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG)
+        val program = ProgramLowering(libraries, collectsAlways, checksCasts, checksAssertions, abi(target), processorLimit?.ordinal, usesFieldFacts, level != OptimizationLevel.DEBUG, survey)
         val module = report.measure(BuildPhase.LOWER) { program.lower(entry, libraries.filterIndexed { index, _ -> isTested[index] }, libraries.filterIndexed { index, _ -> isExported[index] }) }
         report.warnings += program.warnings
         val foreign = program.foreignLibraries
