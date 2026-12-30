@@ -35,7 +35,7 @@ internal class Statics(private val program: ProgramLowering) {
         val type = ArrayType.Array
         val bytes = arrayBytes(type, elements.size)
         val targets = elements.mapIndexedNotNull { index, element -> element?.let { type.dataOffset + index * Int.SIZE_BYTES to it } }
-        return add(name, bytes, program.classes.array(type).typeInfo, targets, holdsReferences = true, isConstant = elements.isEmpty())
+        return add(name, bytes, program.classes.array(type).typeInfo, targets, elements.isNotEmpty(), isConstant = elements.isEmpty())
     }
 
     fun numbers(name: String, elements: List<Int>): Int {

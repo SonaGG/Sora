@@ -86,6 +86,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun enums() = checkRecorded("enums")
 
     @Test
+    fun collectsWithEmptyEnums() = check("vacant", "[]", "0")
+
+    @Test
     fun exceptions() = checkRecorded("exceptions")
 
     @Test
