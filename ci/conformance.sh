@@ -2,8 +2,8 @@
 set -euo pipefail
 
 arguments=("$@")
-if [ ! -d conformance/out/box-tests/compiler ]; then
-    rm -rf conformance/out/box-tests
+if [ ! -d conformance/out/box-tests-2.4.21/compiler ]; then
+    rm -rf conformance/out/box-tests-2.4.21
     arguments+=(--fetch)
 fi
 

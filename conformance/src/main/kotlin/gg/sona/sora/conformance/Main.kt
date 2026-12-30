@@ -21,8 +21,9 @@ object Main {
         if (Target.host.isWindows) ProcessorLimit.apply(processors)
         val home = directory("sora.conformance.home")
         val kotlinHome = directory("sora.kotlin.home")
-        val checkout = home.resolve("out/box-tests")
-        if (options.fetches) BoxTestsFetcher(checkout, "v${kotlinHome.fileName.toString().substringAfterLast('-')}").fetch()
+        val version = kotlinHome.fileName.toString().substringAfterLast('-')
+        val checkout = home.resolve("out/box-tests-$version")
+        if (options.fetches) BoxTestsFetcher(checkout, "v$version").fetch()
         val tests = checkout.resolve(BoxTestsFetcher.TESTS)
         check(tests.exists()) { "No test data in $tests, download it with --fetch" }
         val (report, duration) = measureTimedValue { measure(home, kotlinHome, tests, options) }
