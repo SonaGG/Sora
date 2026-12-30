@@ -10,7 +10,7 @@ case "$version" in *-SNAPSHOT) kind=snapshots ;; esac
 
 cp -R "$root/ci/smoke/." "$project"
 rm -rf "$project/build" "$project/.gradle"
-echo "kotlin.sourceSets.commonMain.dependencies { implementation(\"gg.sona:sora-library:$version\") }" >> "$project/build.gradle.kts"
+echo "kotlin { sourceSets { commonMain.dependencies { implementation(\"gg.sona:sora-library:$version\") } } }" >> "$project/build.gradle.kts"
 sed 's/^fun main() = \(.*\)/fun main() {\n    check(gg.sona.sora.runtime.YoungCollections.isSupported)\n    \1\n}/' \
     "$root/ci/smoke/src/commonMain/kotlin/Main.kt" > "$project/src/commonMain/kotlin/Main.kt"
 cat > "$project/settings.gradle.kts" <<EOF
