@@ -39,6 +39,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     fun lowerBody(function: Declaration, signature: Signature) {
         context.container = function
         flow.start()
+        if (program.owners.isBarrier(function)) hold(builder.parameter(0))
         returnsSelf = function.kind == NodeKind.CONSTRUCTOR && program.types.isUnboxed(checkNotNull(function.owner))
         if (function.kind == NodeKind.CONSTRUCTOR) entry.constructor(function, signature, returnsSelf) else entry.function(function, signature)
         lowerDeclared(function)
@@ -147,7 +148,16 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         return Flow.NONE
     }
 
-    fun lower(node: Int, expected: Representation): Int = when {
+    fun lower(node: Int, expected: Representation): Int {
+        val value = lowerExpected(node, expected)
+        if (value == Flow.NONE || expected != Representation.REFERENCE || !flow.isReachable) return value
+        if (program.owners.contains(context.scope, tree[node, Slot.TYPE])) hold(value)
+        return value
+    }
+
+    private fun hold(value: Int) = builder.call(program.runtime.hold, MirType.VOID, value)
+
+    private fun lowerExpected(node: Int, expected: Representation): Int = when {
         !flow.isReachable -> Flow.NONE
         tree.kind(node) == NodeKind.CALL -> context.at(node) { calls.lower(node, expected) }
         expected == Representation.REFERENCE && control.yieldsReference(node) -> control.lowerReference(node)

@@ -19,6 +19,7 @@ class SourceFile internal constructor(val library: Library, val file: IrFile) {
     internal val resolved = SymbolCache(file.signatureCount)
     internal val declared = SymbolCache(file.signatureCount)
     internal val representations = arrayOfNulls<Representation>(file.typeCount)
+    internal val owners = arrayOfNulls<Boolean>(file.typeCount)
 
     internal val scope = Scope(this)
 

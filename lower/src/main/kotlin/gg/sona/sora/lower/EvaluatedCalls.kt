@@ -24,7 +24,7 @@ internal class EvaluatedCalls(private val program: ProgramLowering, private val 
                 if (arguments[1].bits != 0L) throw EvaluationFailure("creates an array")
                 EvaluatedValue(0, record(memory.create(typeOf(arguments[0]), current)))
             }
-            "sora_remember", "sora_remember_element" -> EvaluatedValue.ZERO
+            "sora_remember", "sora_remember_element", "sora.hold" -> EvaluatedValue.ZERO
             "Kotlin_Int_countLeadingZeroBits" -> EvaluatedValue(arguments[0].bits.toInt().countLeadingZeroBits().toLong())
             "sora_begin_initialization" -> begin(arguments[0])
             "sora_end_initialization" -> end(arguments[0], arguments[1])

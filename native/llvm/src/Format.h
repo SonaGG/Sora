@@ -72,6 +72,7 @@ constexpr char kDecodeName[] = "sora.decode";
 constexpr char kEncodeName[] = "sora.encode";
 constexpr char kNewName[] = "sora.new";
 constexpr char kEscapedName[] = "sora.escaped";
+constexpr char kHoldName[] = "sora.hold";
 constexpr char kRememberName[] = "sora_remember";
 constexpr char kRememberElementName[] = "sora_remember_element";
 constexpr char kEndInitializationName[] = "sora_end_initialization";

@@ -20,6 +20,9 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
     fun cleanups() = checkRecorded("cleanups")
 
     @Test
+    fun nativeOwnersOutliveCalls() = checkRecorded("holding")
+
+    @Test
     fun collector() = checkRecorded("collector", NORMAL)
 
     @Test

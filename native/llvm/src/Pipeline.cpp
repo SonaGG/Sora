@@ -7,6 +7,7 @@
 #include "Format.h"
 #include "FrameTables.h"
 #include "GlobalChecks.h"
+#include "Holds.h"
 #include "IndexRanges.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
@@ -136,6 +137,7 @@ std::string verify(llvm::Module& module) {
 std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
+    expandHolds(module);
     expandObjectiveReferences(module);
     if (level == 0) {
         expandAllocations(module);
