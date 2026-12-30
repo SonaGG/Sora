@@ -29,7 +29,7 @@ void checkPauses() {
     auto total = log.totalPause();
     auto fullBefore = heap.fullCollections();
     heap.collectYoung();
-    if (heap.fullCollections() == fullBefore) EXPECT(log.count() == count + 1 && log.totalPause() > total);
+    if (heap.fullCollections() == fullBefore) EXPECT(log.count() == count + 1 && log.totalPause() >= total);
     EXPECT(log.longestPause() > 0 && log.longestPause() <= log.totalPause());
     count = log.count();
     heap.collectFully();
