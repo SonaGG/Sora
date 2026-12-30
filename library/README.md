@@ -9,7 +9,7 @@ kotlin.sourceSets.commonMain.dependencies {
 }
 ```
 
-This page explains the ideas. The [reference](REFERENCE.md) lists every declaration.
+Every declaration has KDoc, which the IDE shows. This page explains the ideas.
 
 The Gradle plugin `gg.sona.sora` adds the repository for the group `gg.sona`. Without the plugin, or when projects declare
 their own repositories, add `https://maven.cloverclient.com/releases` yourself.
