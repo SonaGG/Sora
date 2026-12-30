@@ -20,6 +20,8 @@ class SoraToolchain(private val providers: ProviderFactory) {
 
     val previousLanguage: Provider<String> by lazy { libraryVersion.map { "2.${it - 1}" } }
 
+    val unitesSetup: Provider<Boolean> by lazy { libraryVersion.map { it >= 5 } }
+
     val kotlinNative: Provider<String> = providers.gradleProperty("sora.kotlin.home").orElse(konan.zip(kotlinVersion) { directory, version -> "$directory/${host.kotlinNativeDirectory(version)}" })
 
     val targets: Provider<List<RuntimePlatform>> = providers.gradleProperty("sora.targets")

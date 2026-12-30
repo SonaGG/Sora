@@ -83,6 +83,15 @@ for (platform in toolchain.testTargets.get()) {
         outputDirectory.set(layout.buildDirectory.dir("tuple-programs/${platform.directory}"))
     }
 
+    val setupPrograms = tasks.register<TestProgramsTask>("testSetupPrograms") {
+        sources.from(fileTree("src/test/setup"))
+        kotlinNativeHome.set(kotlinNative)
+        target.set(platform.klibName)
+        libraryName.set("setup")
+        options.set(listOf("-XXLanguage:+CompanionBlocks"))
+        outputDirectory.set(layout.buildDirectory.dir("setup-programs/${platform.directory}"))
+    }
+
     val rejectedPrograms = tasks.register<TestProgramsTask>("testRejectedPrograms$suffix") {
         sources.from(fileTree("src/test/rejected"))
         libraries.from(files(library).asFileTree)
@@ -154,7 +163,8 @@ for (platform in toolchain.testTargets.get()) {
     }
 
     testInterop.configure { into(platform.klibName) { from(interopKlibs) } }
-    testPrograms.configure { into(platform.klibName) { from(library, programs, olderPrograms, tuplePrograms, rejectedPrograms, variants, mixtures) } }
+    val newerPrograms = if (toolchain.unitesSetup.get()) listOf(setupPrograms) else emptyList()
+    testPrograms.configure { into(platform.klibName) { from(library, programs, olderPrograms, tuplePrograms, rejectedPrograms, variants, mixtures, newerPrograms) } }
 }
 
 fun toolProperties(): CommandLineArgumentProvider {

@@ -26,8 +26,7 @@ internal class EntryLowering(private val context: LoweringContext, private val f
         captures(captures, first = 1)
         val shape = program.shapes.of(owner)
         captures.forEachIndexed { index, capture -> members.store(locals.self, shape.slot(capture.symbol), context.parameter(index + 1)) }
-        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.of(owner).initializer?.let(members::ensure)
-        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializerOfCompanion(owner)?.let(members::ensure)
+        if (owner.classFlags.kind != ClassKind.ENUM_CLASS) program.storages.initializersOf(owner).forEach(members::ensure)
         shape.outer?.let { members.store(locals.self, it, context.parameter(first)) }
     }
 

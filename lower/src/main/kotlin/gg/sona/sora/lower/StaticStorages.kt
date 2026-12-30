@@ -11,8 +11,10 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private val objects = HashMap<Declaration, StaticStorage>()
     private val locals = HashMap<SourceFile, StaticStorage>()
     private val purity = Purity(program)
-    private val constants = StaticObjects(program, ::isConstant)
+    private val order = SetupOrder(program)
+    private val constants = StaticObjects(program, order, ::isConstant)
     private val enums = HashMap<Declaration, EnumStorage>()
+    private val instances = HashMap<Declaration, Int>()
 
     fun of(source: SourceFile): StaticStorage = files[source] ?: run {
         val name = "statics:${source.unit}"
@@ -42,7 +44,10 @@ internal class StaticStorages(private val program: ProgramLowering) {
         val shape = ClassShape(name, null, fields.map { it to program.types.ofField(it) }, program.fields)
         val global = if (fields.isEmpty()) NO_GLOBAL else program.statics.instance(name, program.classes.describe(shape), shape, constantsOf(shape))
         val pending = shape.own.filter { isPending(it) }.mapNotNull { it.declaration }.filterNot(::isEager).toSet()
-        val initializer = if (pending.isEmpty()) null else program.initializer(name, scope, isRevocable, setOf(global)) { flag ->
+        val companion = owner?.let(::unitedCompanion)
+        val isSilent = pending.isEmpty() && companion == null && owner?.let(::supertypeInitializers).isNullOrEmpty()
+        val globals = setOfNotNull(global.takeIf { it != NO_GLOBAL }, companion?.let(::instanceOf))
+        val initializer = if (isSilent) null else program.initializer(name, scope, isRevocable, globals) { flag ->
             initializers.fields(flag, owner, fields.filter { it in pending })
         }
         return StaticStorage(global, shape, initializer, isDeferred = owner == null && pending.all(purity::ofInitializer))
@@ -63,13 +68,21 @@ internal class StaticStorages(private val program: ProgramLowering) {
     private fun ofProgram(type: Declaration): StaticStorage {
         val shape = program.shapes.of(type)
         val isConstant = isConstant(type)
-        val values = if (isConstant) constantsOf(shape) else emptyMap()
-        val global = program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape, values, storesConstants = isConstant)
-        val constructor = type.members.first { it.kind == NodeKind.CONSTRUCTOR }
-        val initializer = if (isConstant) null else program.initializer(type.name, type.scope, globals = setOf(global)) { flag ->
-            initializers.instance(flag, global, constructor)
+        val global = instanceOf(type)
+        val owner = type.owner?.takeIf { unitedCompanion(it) === type }
+        val initializer = when {
+            isConstant -> null
+            owner != null -> of(owner).initializer
+            else -> program.initializer(type.name, type.scope, globals = setOf(global)) { flag -> initializers.instance(flag, global, type) }
         }
         return StaticStorage(global, shape, initializer).also { objects[type] = it }
+    }
+
+    fun instanceOf(type: Declaration): Int = instances.getOrPut(type) {
+        val shape = program.shapes.of(type)
+        val isConstant = isConstant(type)
+        val values = if (isConstant) constantsOf(shape) else emptyMap()
+        program.statics.instance("object:${type.name}", program.classes.of(type).typeInfo, shape, values, storesConstants = isConstant)
     }
 
     fun ofEnum(type: Declaration): EnumStorage = enums[type] ?: run {
@@ -93,8 +106,15 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     fun nameOffset(type: Declaration): Int = enumSlot(program.shapes.of(type), "kotlin/Enum.name").offset
 
+    fun initializersOf(type: Declaration): List<LazyInitializer> = listOfNotNull(of(type).initializer, initializerOfCompanion(type)).distinct()
+
+    fun supertypeInitializers(type: Declaration): List<LazyInitializer> = order.supertypes(type).mapNotNull { of(it).initializer ?: initializerOfCompanion(it) }
+
+    fun unitedCompanion(type: Declaration): Declaration? =
+        type.companion?.takeUnless { !order.isUnited(type) || program.objective.isClassObject(it) || ThreadStorages.holds(it) || isConstant(it) }
+
     fun initializerOfCompanion(type: Declaration): LazyInitializer? {
-        val companion = type.companion ?: return null
+        val companion = type.companion?.takeUnless(program.objective::isClassObject) ?: return null
         return if (isConstant(companion)) null else ofObject(companion).initializer
     }
 
@@ -128,7 +148,8 @@ internal class StaticStorages(private val program: ProgramLowering) {
 
     private fun isConstant(type: Declaration): Boolean =
         !ThreadStorages.holds(type) && program.resolver.superclass(type) == null &&
-            type.members.none { it.kind == NodeKind.ANONYMOUS_INITIALIZER } && program.shapes.of(type).own.none(::isPending)
+            type.members.none { it.kind == NodeKind.ANONYMOUS_INITIALIZER } && program.shapes.of(type).own.none(::isPending) &&
+            order.isQuiet(type) && (type.classFlags.kind != ClassKind.COMPANION_OBJECT || order.isQuiet(checkNotNull(type.owner)))
 
     private fun constantsOf(shape: ClassShape): Map<FieldSlot, StaticValue> = buildMap {
         for (slot in shape.own) if (needsCode(slot)) constants.of(checkNotNull(slot.declaration))?.let { put(slot, it) }

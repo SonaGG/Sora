@@ -17,6 +17,8 @@ class Library(
     val name: String = klib.manifest.uniqueName
     val isPlatform: Boolean = name.startsWith(PLATFORM)
     internal val sharesVariables: Boolean = klib.manifest.abiVersion >= SHARING && klib.manifest.enables(INLINER, SHARING)
+
+    internal val unitesSetup: Boolean = klib.manifest.properties["new_companion_initialization"] == "true"
     internal val declarations = HashMap<Fingerprint, Declaration>()
     internal val entries by lazy(loadEntries)
     private val index by lazy(loadIndex)

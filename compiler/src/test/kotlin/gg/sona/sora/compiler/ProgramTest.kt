@@ -17,12 +17,12 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     lateinit var directory: Path
 
     protected val compiler = Compiler.fromSystemProperties()
-    protected open val extras = listOf("older.klib", "library.klib", "tuples.klib")
+    protected open val extras = listOf("older.klib", "library.klib", "tuples.klib", "setup.klib")
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
     private val platform = Path.of(System.getProperty("sora.test.platform"), host.target.klibName)
     protected val klibs by lazy {
         val klibName = host.target.klibName
-        (extras + "programs.klib").map { Path.of(System.getProperty("sora.test.programs"), klibName, it) } +
+        (extras + "programs.klib").map { Path.of(System.getProperty("sora.test.programs"), klibName, it) }.filter(Path::exists) +
             listOf(Path.of(System.getProperty("sora.test.stdlib"))) +
             INTEROP.map { Path.of(System.getProperty("sora.test.interop"), klibName, it) } +
             platform.listDirectoryEntries()

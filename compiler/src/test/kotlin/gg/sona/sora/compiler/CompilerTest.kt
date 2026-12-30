@@ -4,7 +4,9 @@ import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.link.ProgramHost
 import gg.sona.sora.lower.UnresolvedSymbolException
 import gg.sona.sora.lower.UnsupportedFeatureException
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.io.path.fileSize
+import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -64,6 +66,12 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
 
     @Test
     fun objects() = checkRecorded("objects")
+
+    @Test
+    fun setup() {
+        assumeTrue(klibs.any { it.name == "setup.klib" }, "This version of Kotlin has no companion blocks")
+        checkRecorded("setup")
+    }
 
     @Test
     fun staticReferencesSurviveYoungCollections() {

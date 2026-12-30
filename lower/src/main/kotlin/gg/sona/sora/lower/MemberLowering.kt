@@ -48,8 +48,8 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun instanceOf(type: Declaration): Int {
         val storage = program.storages.ofObject(type)
-        if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) ensureOwner(checkNotNull(type.owner))
-        storage.initializer?.let(::ensure)
+        val owner = if (type.classFlags.kind == ClassKind.COMPANION_OBJECT) initializerOf(checkNotNull(type.owner)) else null
+        listOfNotNull(owner, storage.initializer).distinct().forEach(::ensure)
         return holder(storage)
     }
 
@@ -58,10 +58,8 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         return if (storage.isThreadLocal) flow.call(storage.accessor, MirType.REF) else builder.objectAddress(storage.global)
     }
 
-    private fun ensureOwner(owner: Declaration) {
-        val storage = if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer
-        storage?.let(::ensure)
-    }
+    private fun initializerOf(owner: Declaration): LazyInitializer? =
+        if (owner.classFlags.kind == ClassKind.ENUM_CLASS) program.storages.ofEnum(owner).initializer else program.storages.of(owner).initializer
 
     fun ensure(initializer: LazyInitializer) {
         val done = flow.join()

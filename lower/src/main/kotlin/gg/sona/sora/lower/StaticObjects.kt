@@ -8,7 +8,7 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 
-internal class StaticObjects(private val program: ProgramLowering, private val isConstant: (Declaration) -> Boolean) {
+internal class StaticObjects(private val program: ProgramLowering, private val order: SetupOrder, private val isConstant: (Declaration) -> Boolean) {
     private val known = HashMap<Declaration, StaticValue?>()
     private val counts = HashMap<Declaration, Int>()
 
@@ -51,7 +51,7 @@ internal class StaticObjects(private val program: ProgramLowering, private val i
     private fun construct(root: Declaration, scope: Scope, tree: IrTree, node: Int, outer: Map<Int, StaticValue>): StaticValue? {
         val constructor = program.resolver.declared(scope, SymbolReference(tree[node, Slot.SYMBOL])) ?: return null
         val type = constructor.owner?.takeIf(::isPlain) ?: return null
-        if (constructor.source !== type.source || type.companion?.let { it !== root.owner && !isConstant(it) } == true) return null
+        if (constructor.source !== type.source || type.companion?.let { it !== root.owner && !isConstant(it) } == true || !order.isQuiet(type)) return null
         val arguments = HashMap<Int, StaticValue>()
         val parameters = constructor.parameters.iterator()
         tree.forEachChild(node, Slot.ARGUMENTS) { argument ->

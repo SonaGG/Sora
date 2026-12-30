@@ -1,0 +1,13 @@
+supertypes first: Root Named Middle Drawn Leaf
+once: 
+order of the program: first second last
+companion function: state touch
+9
+constant companion: 
+enum: brush red blue count all paint
+object: letters single
+3
+no statics of its own: unit
+ExceptionInInitializerError: no setup
+NoClassDefFoundError: null
+failure of a superclass: broken
