@@ -22,7 +22,10 @@ class SoraPlugin : Plugin<Settings> {
         settings.gradle.beforeProject { project ->
             if (project == project.rootProject) SoraInstaller(project, host, release, directories).install()
         }
-        settings.gradle.lifecycle.beforeProject { it.extensions.extraProperties[NATIVE_HOME] = home }
+        settings.gradle.lifecycle.beforeProject { project ->
+            project.extensions.extraProperties[NATIVE_HOME] = home
+            project.tasks.configureEach { if (StockWarning.appliesTo(it)) it.doFirst(StockWarning(home)) }
+        }
     }
 
     private companion object {

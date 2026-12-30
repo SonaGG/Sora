@@ -45,3 +45,13 @@ echo "The release executable has $size bytes"
 build clean runReleaseExecutableHost
 if grep -q "Installing Sora" "$log"; then exit 1; fi
 grep -q "Configuration cache entry" "$log"
+
+nested="$project/nested"
+mkdir -p "$nested/app/src"
+cp -R "$root/ci/smoke/src/commonMain" "$nested/app/src"
+cp "$root/ci/nested/build.gradle.kts" "$nested"
+sed 's/^rootProject.name = .*/include("app")/' "$project/settings.gradle.kts" > "$nested/settings.gradle.kts"
+project="$nested"
+build runReleaseExecutableHost
+grep -q '^{sora=2, compiles=1, kotlin=2, and=1, runs=1}' "$log"
+if grep -iE "sora.*stock compiler" "$log"; then exit 1; fi
