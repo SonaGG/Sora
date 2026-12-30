@@ -2,7 +2,7 @@ package gg.sona.sora.lower
 
 import gg.sona.sora.mir.IntBuffer
 
-internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM) {
+internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM, val typeLimit: Int = TYPES) {
     private val sites = PairTable()
     private val known = PairTable()
     private var siteCount = 0
@@ -47,6 +47,7 @@ internal class Contexts(private val base: Int, private val limit: Int = MAXIMUM)
 
     companion object {
         const val NONE = -1
+        const val TYPES = 8
         private const val DEEPEST = 2
         private const val MAXIMUM = 200_000
     }

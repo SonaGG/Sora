@@ -84,7 +84,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
     private fun slot(owner: Declaration, field: String): Int =
         program.shapes.of(owner).slot(owner.fields.first { it.simpleName == field }).offset
 
-    fun main(main: Declaration?, initializers: List<Int>, isStressed: Boolean, processorLimit: Int?, prologue: List<Int>) {
+    fun main(main: Declaration?, initializers: List<Int>, isStressed: Boolean, processorLimit: Int?, prologue: List<Int>, epilogue: Int?) {
         flow.start()
         if (isStressed) builder.call(program.runtime.setStress, MirType.VOID, builder.const(MirType.I1, 1))
         if (processorLimit != null) builder.call(program.runtime.limitVectors, MirType.VOID, builder.const(MirType.I32, processorLimit.toLong()))
@@ -93,6 +93,7 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         (prologue + initializers).forEach { flow.call(it, MirType.VOID) }
         if (main != null) start(main)
         flow.handler = null
+        if (epilogue != null) flow.call(epilogue, MirType.VOID)
         function.returnValue(Flow.NONE)
         if (onFailure != null) reportFailure(onFailure)
     }

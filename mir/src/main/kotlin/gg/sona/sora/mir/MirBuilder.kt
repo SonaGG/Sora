@@ -25,6 +25,8 @@ class MirBuilder(private val function: MirFunction) {
     fun compare(predicate: IntPredicate, left: Int, right: Int): Int =
         function.append(MirOp.ICMP, MirType.I1, predicate.ordinal, left, right, 0)
 
+    fun mark(comparison: Int, value: Int) = function.keepStable(comparison, value)
+
     fun compare(predicate: FloatPredicate, left: Int, right: Int): Int =
         function.append(MirOp.FCMP, MirType.I1, predicate.ordinal, left, right, 0)
 

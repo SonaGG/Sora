@@ -11,6 +11,10 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     private val pending = ArrayDeque<Int>()
     private val exact = PairTable()
 
+    var leaks: Leaks? = null
+
+    val borrowed by lazy(LazyThreadSafetyMode.NONE) { fixed(TypeSet.UNKNOWN, acceptsNull = true) }
+
     val unknown = fixed(TypeSet.UNKNOWN, acceptsNull = true)
     val nothing = fixed(TypeSet.EMPTY, acceptsNull = true)
 
@@ -62,6 +66,9 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
         val old = types[node]
         val merged = old.join(added, contexts)
         val state = if (acceptsNull) states[node] or ACCEPTS_NULL else states[node]
+        if (merged.isUnknown && leaks != null && node != borrowed) leaks?.run {
+            for (set in listOf(old, added)) for (type in set.toList()) add(contexts.typeOf(type))
+        }
         if (merged !== old || state != states[node]) {
             types[node] = merged
             states[node] = state or QUEUED

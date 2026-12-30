@@ -1,15 +1,17 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.lower.survey.IdentityUse
+import gg.sona.sora.lower.survey.RuntimeEffects
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirType
 
-internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int) -> Boolean)?) {
+internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int) -> Boolean)?, private val leaks: Leaks? = null) {
     private val module = program.module
     private val functions = module.functions
     private val dispatches = arrayOfNulls<Selector>(functions.size).also { all -> program.dispatch.all.forEach { all[it.index] = it } }
     private val targets = program.dispatch.all.associate { selector -> selector.index to selector.targets.mapKeys { it.key.typeInfo } }
-    private val contexts = Contexts(module.globals.size)
+    private val contexts = Contexts(module.globals.size, typeLimit = if (leaks == null) Contexts.TYPES else PRECISE_TYPES)
     private val graph: FlowGraph = FlowGraph(contexts, { fields.leave(it) }, ::visit)
     private val fields: ObjectFields = ObjectFields(graph, contexts, program.fields, isMissing)
     private val array = program.arrays.typeInfo
@@ -27,12 +29,13 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     private val reader = FunctionReader(program, graph, contexts, fields, this)
 
     fun run() {
+        graph.leaks = leaks
         if (fields.isActive) fill()
         functions.forEachIndexed { index, function -> if (!function.isDeclaration && function.flags and OPEN != 0) open(index) }
         do {
             while (reached.isNotEmpty()) reader.follow(reached.removeFirst())
             graph.run()
-        } while (reached.isNotEmpty())
+        } while (leaks?.proceed() == true || reached.isNotEmpty())
     }
 
     fun isReached(function: Int): Boolean = function == reader.allocator || instances[function]?.any { it.values != null } == true
@@ -100,9 +103,12 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     private fun interfaces(index: Int, function: MirFunction): IntArray = IntArray(function.parameterTypes.size + 1) { position ->
         val type = if (position == function.parameterTypes.size) function.returnType else function.parameterTypes[position]
-        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !inert.isIgnored(index, position))
+        val isKnown = type == MirType.REF && !function.isDeclaration && (position == function.parameterTypes.size || !isIgnored(index, position))
         if (isKnown) graph.node() else graph.unknown
     }
+
+    private fun isIgnored(function: Int, parameter: Int): Boolean =
+        (leaks == null || functions[function].name == IdentityUse.DEFAULT_EQUALS) && inert.isIgnored(function, parameter)
 
     fun open(index: Int) {
         val nodes = instance(index).interfaces
@@ -161,7 +167,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         val arguments = IntArray(nodes.size - 1) { if (selector.thunk.parameterTypes[it] == MirType.REF) nodes[it] else NONE }
         val site = CallSite(selector, arguments, if (selector.thunk.returnType == MirType.REF) nodes.last() else NONE)
         opened[selector.index] = site
-        for ((type, target) in targets.getValue(selector.index)) enter(site, type, target)
+        for ((type, target) in targets.getValue(selector.index)) if (leaks == null) enter(site, type, target) else leaks.whenLeaked(type) { enter(site, type, target) }
         site
     }
 
@@ -179,7 +185,9 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     }
 
     private fun pass(argument: Int, instance: FunctionInstance, parameter: Int) {
-        if (!inert.isIgnored(instance.function, parameter)) graph.connect(argument, instance.interfaces[parameter])
+        if (isIgnored(instance.function, parameter)) return
+        val function = functions[instance.function]
+        graph.connect(argument, if (function.isDeclaration && RuntimeEffects.isBorrowing(function.name)) graph.borrowed else instance.interfaces[parameter])
     }
 
     private fun enter(site: ContextSite) {
@@ -217,6 +225,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
 
     companion object {
         const val NONE = -1
+        private const val PRECISE_TYPES = 64
         private val OPEN = FunctionFlag.EXPORTED.mask or FunctionFlag.CALLBACK.mask
         private val SHARED = { Contexts.NONE }
     }

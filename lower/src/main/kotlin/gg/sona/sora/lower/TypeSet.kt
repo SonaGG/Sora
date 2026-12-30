@@ -22,9 +22,9 @@ internal class TypeSet private constructor(private val types: IntArray, val hasC
         if (isEmpty) return other
         if (covers(other, contexts)) return this
         val merged = merge(other, contexts, isPlain = false)
-        if (merged.size <= LIMIT && merged.contextCount(contexts) <= CONTEXTS) return merged
+        if (merged.size <= contexts.typeLimit && merged.contextCount(contexts) <= CONTEXTS) return merged
         val plain = merge(other, contexts, isPlain = true)
-        return if (plain.size > LIMIT) UNKNOWN else plain
+        return if (plain.size > contexts.typeLimit) UNKNOWN else plain
     }
 
     private fun contextCount(contexts: Contexts): Int = if (hasContexts) types.count(contexts::isContext) else 0
@@ -52,7 +52,6 @@ internal class TypeSet private constructor(private val types: IntArray, val hasC
     }
 
     companion object {
-        private const val LIMIT = 8
         private const val CONTEXTS = 4
         val EMPTY = TypeSet(IntArray(0), hasContexts = false)
         val UNKNOWN = TypeSet(IntArray(0), hasContexts = false)

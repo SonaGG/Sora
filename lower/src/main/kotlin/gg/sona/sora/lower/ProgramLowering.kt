@@ -3,6 +3,7 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.survey.AllocationSurvey
 import gg.sona.sora.mir.FunctionFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
@@ -16,6 +17,7 @@ class ProgramLowering(
     private val processorLimit: Int? = null,
     private val usesFieldFacts: Boolean = true,
     internal val delaysFrames: Boolean = false,
+    internal val survey: AllocationSurvey? = null,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module)
@@ -61,6 +63,7 @@ class ProgramLowering(
     private val strings = HashMap<String, Int>()
     private val pending = ArrayDeque<() -> Unit>()
     internal val tests = TestSuites(this)
+    internal val siteReport by lazy { declare("report:sites", Signature(emptyList(), Representation.UNIT), MANAGED or FunctionFlag.NO_INLINE.mask) }
 
     fun lower(entry: String, tested: List<Library> = emptyList(), exporting: List<Library> = emptyList()): MirModule {
         classes.string
@@ -74,7 +77,7 @@ class ProgramLowering(
         drain()
         val eager = entries.eagerSources().map(storages::eagerInitializer)
         val fill = declare("fill:boxes", signature, MANAGED)
-        lowering((main ?: known.describeThrowable).scope, start, signature.result).thunks.main(main, initializers, collectsAlways, processorLimit, listOf(fill) + eager)
+        lowering((main ?: known.describeThrowable).scope, start, signature.result).thunks.main(main, initializers, collectsAlways, processorLimit, listOf(fill) + eager, if (survey == null) null else siteReport)
         drain()
         boxes.fill(fill)
         dispatch.complete()
@@ -87,6 +90,7 @@ class ProgramLowering(
         classes.complete()
         inlining.refuseRecursion(dispatch.all)
         if (!checksCasts && usesFieldFacts) specialize()
+        survey?.separate(this)
         if (!checksCasts) allocations = ProgramFacts(this, usesFieldFacts).apply()
         return module
     }

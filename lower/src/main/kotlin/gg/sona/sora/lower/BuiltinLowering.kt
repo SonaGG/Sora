@@ -113,6 +113,10 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         if (!flow.isReachable) return Flow.NONE
         if (shared.isFloating || shared.isTuple) return equalities.compare(left, right, shared)
         val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
+        if (byIdentity && program.survey != null) {
+            val types = arguments.map { program.types.declaration(context.scope, tree[it, Slot.TYPE]) }
+            return builder.compare(IntPredicate.EQ, left, right).also { builder.mark(it, program.survey.comparisons.add(types)) }
+        }
         if (byIdentity || shared.isPrimitive || isEntry || isNull.any { it }) return builder.compare(IntPredicate.EQ, left, right)
         return equalities.compare(left, right, Representation.REFERENCE)
     }
