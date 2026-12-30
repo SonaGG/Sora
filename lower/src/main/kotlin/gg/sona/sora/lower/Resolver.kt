@@ -63,11 +63,13 @@ internal class Resolver(private val libraries: List<Library>) {
             ?: throw UnresolvedSymbolException("$packageName/$name")
     }
 
-    fun topLevelFunction(packageName: String, description: String): Declaration {
+    fun topLevelFunction(packageName: String, description: String): Declaration =
+        topLevelFunctionOrNull(packageName, description) ?: throw UnresolvedSymbolException("$packageName/$description")
+
+    fun topLevelFunctionOrNull(packageName: String, description: String): Declaration? {
         hasher.hash(packageName, description.takeWhile(Char::isLetterOrDigit), CityHash.of(description))
         val signature = hasher.fingerprint()
         return libraries.firstNotNullOfOrNull { it.declarations[signature] } ?: find(libraries, signature, signature)
-            ?: throw UnresolvedSymbolException("$packageName/$description")
     }
 
     fun functionNamed(name: String): Declaration? = functionInterfaces.find(name)

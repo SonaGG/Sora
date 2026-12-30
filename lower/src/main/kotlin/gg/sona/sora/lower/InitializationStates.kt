@@ -9,8 +9,8 @@ import gg.sona.sora.mir.MirType
 
 internal class InitializationStates(private val program: ProgramLowering) {
     private val thrower by lazy {
-        val description = "ThrowFileFailedToInitializeException(kotlin.Throwable?){}"
-        program.function(program.resolver.topLevelFunction("kotlin.native.internal", description))
+        val declaration = program.resolver.topLevelFunctionOrNull(PACKAGE, "StaticInitializationFailure(kotlin.Throwable?;kotlin.native.internal.NativePtr){}")
+        program.function(declaration ?: program.resolver.topLevelFunction(PACKAGE, "ThrowFileFailedToInitializeException(kotlin.Throwable?){}"))
     }
 
     val enter: Int by lazy {
@@ -31,8 +31,7 @@ internal class InitializationStates(private val program: ProgramLowering) {
         val function = declare("rejectInitializer", MirType.VOID, FunctionFlag.NO_RETURN.mask, emptyList())
         val builder = MirBuilder(program.module.functions[function])
         builder.startBlock()
-        builder.call(thrower, MirType.VOID, builder.nullRef())
-        builder.unreachable()
+        raise(builder, builder.nullRef())
         function
     }
 
@@ -45,8 +44,7 @@ internal class InitializationStates(private val program: ProgramLowering) {
         val index = builder.parameter(0)
         builder.call(setter, MirType.VOID, index, builder.nullRef())
         builder.call(setter, MirType.VOID, builder.binary(MirOp.ADD, index, builder.const(MirType.I32, 1)), exception)
-        builder.call(thrower, MirType.VOID, exception)
-        builder.unreachable()
+        raise(builder, exception)
         function
     }
 
@@ -56,14 +54,19 @@ internal class InitializationStates(private val program: ProgramLowering) {
         builder.startBlock()
         val exception = HeapEmitter(builder, program.runtime).exception()
         end(builder, builder.parameter(0), FAILED)
-        builder.call(thrower, MirType.VOID, exception)
-        builder.unreachable()
+        raise(builder, exception)
         function
     }
 
     fun complete(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), DONE)
 
     fun invalidate(builder: MirBuilder, flag: Int) = end(builder, builder.globalAddress(flag), FAILED)
+
+    private fun raise(builder: MirBuilder, reason: Int) {
+        val takesType = program.module.functions[thrower].parameterTypes.size > 1
+        if (takesType) builder.call(thrower, MirType.VOID, reason, builder.nullRef(MirType.PTR)) else builder.call(thrower, MirType.VOID, reason)
+        builder.unreachable()
+    }
 
     private fun end(builder: MirBuilder, flag: Int, state: Long) {
         builder.call(program.runtime.endInitialization, MirType.VOID, flag, builder.const(MirType.I32, state))
@@ -75,6 +78,7 @@ internal class InitializationStates(private val program: ProgramLowering) {
     }
 
     private companion object {
+        const val PACKAGE = "kotlin.native.internal"
         const val PENDING = 0L
         const val DONE = 1L
         const val FAILED = 2L
