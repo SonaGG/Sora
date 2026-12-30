@@ -13,8 +13,8 @@ on:
       machine:
         description: Mac runner to use
         type: choice
-        default: macos-15
-        options: [macos-15, macos-latest, macos-26, macos-14]
+        default: macos-latest
+        options: [macos-latest, macos-15, macos-26, macos-14]
 
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
     name: Build, test and pack
     needs: plan
     if: needs.plan.outputs.ref != ''
-    runs-on: ${{ inputs.machine || 'macos-15' }}
+    runs-on: ${{ inputs.machine || 'macos-latest' }}
     timeout-minutes: 120
     permissions:
       contents: read
