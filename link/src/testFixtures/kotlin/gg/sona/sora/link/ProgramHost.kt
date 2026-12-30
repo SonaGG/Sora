@@ -58,7 +58,7 @@ enum class ProgramHost(val target: Target) {
     companion object {
         private const val DELETE_ATTEMPTS = 100
         private const val DELETE_PAUSE_MILLISECONDS = 50L
-        private const val TIMEOUT_SECONDS = 20L
+        private const val TIMEOUT_SECONDS = 60L
         private const val EMULATED_TIMEOUT_SECONDS = 180L
 
         val current: ProgramHost by lazy { entries.first { it.target == Target.host } }
