@@ -1,8 +1,10 @@
 package gg.sona.sora.lower
 
 import gg.sona.sora.klib.ConstKind
+import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.flattening.ObservedTypes
 import gg.sona.sora.mir.FloatPredicate
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirOp
@@ -113,6 +115,7 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         if (!flow.isReachable) return Flow.NONE
         if (shared.isFloating || shared.isTuple) return equalities.compare(left, right, shared)
         val isEntry = arguments.any { tree.kind(it) == NodeKind.GET_ENUM_VALUE }
+        if (byIdentity && context.container?.let(::isDataMember) == true) return builder.compare(IntPredicate.EQ, left, right).also { builder.mark(it, ObservedTypes.SHORTCUT) }
         if (byIdentity && program.survey != null) {
             val types = arguments.map { program.types.declaration(context.scope, tree[it, Slot.TYPE]) }
             return builder.compare(IntPredicate.EQ, left, right).also { builder.mark(it, program.survey.comparisons.add(types)) }
@@ -144,6 +147,9 @@ internal class BuiltinLowering(private val context: LoweringContext, private val
         tree.kind(node) == NodeKind.GET_ENUM_VALUE -> function.enumEntry(node)
         else -> function.lower(node, representation)
     }
+
+    private fun isDataMember(function: Declaration): Boolean =
+        function[Slot.ORIGIN].let { it != IrTree.NONE && function.source.string(it) == "GENERATED_DATA_CLASS_MEMBER" }
 
     private fun isNull(node: Int): Boolean =
         tree.kind(node) == NodeKind.CONST && tree[node, Slot.CONST_KIND] == ConstKind.NULL.ordinal

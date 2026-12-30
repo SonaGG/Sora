@@ -18,7 +18,7 @@ enum class Op : uint8_t {
     Offset, Index, Load, Store, Decode, Encode, Select, Phi,
     Call, CallIndirect, Br, CondBr, Switch, Ret, Unreachable,
     Thread, AddressBits, TypeWord, ToPointer, Invoke, InvokeIndirect, UIToFP,
-    AtomicExchange, AtomicAdd, CompareExchange, ByValue, Pack, Extract,
+    AtomicExchange, AtomicAdd, CompareExchange, ByValue, Pack, Extract, Known,
 };
 
 enum FunctionFlag : uint32_t {
@@ -46,6 +46,7 @@ enum MemoryFlag : uint32_t {
     kNonNull = 1u << 2,
     kAcquire = 1u << 3,
     kRelaxed = 1u << 4,
+    kUndivided = kAcquire | kRelaxed,
 };
 
 enum GlobalFlag : uint32_t {

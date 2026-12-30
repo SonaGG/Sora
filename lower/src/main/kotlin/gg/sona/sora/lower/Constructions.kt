@@ -23,6 +23,7 @@ internal class Constructions(
     private val exposed = BooleanArray(functions.size)
     private val tracked = arrayOfNulls<BitSet>(functions.size)
     private val summaries = HashMap<Int, ConstructionSummary?>()
+    private val origins = HashMap<Int, Int>()
     private var depth = 0
 
     fun analyze() {
@@ -33,9 +34,14 @@ internal class Constructions(
     }
 
     fun stability(field: Int): Int = when {
+        field in origins -> stability(origins.getValue(field))
         mutable[field] || !fields.isTracked(field) -> CHANGING
         shared[field] -> INITIALIZED
         else -> CONSTRUCTED
+    }
+
+    fun inherit(field: Int, origin: Int) {
+        origins[field] = origin
     }
 
     fun isMissing(field: Int): Boolean = missing[field]

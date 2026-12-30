@@ -64,7 +64,7 @@ internal class ControlLowering(private val context: LoweringContext, private val
             if (!flow.isReachable) return@forEachChild
             val condition = tree[branch, Slot.CONDITION]
             if (isTrue(condition)) {
-                flow.jump(join, function.lower(tree[branch, Slot.VALUE], representation))
+                flow.jump(join, outcome(node, branch, representation))
                 return@forEachChild
             }
             val value = function.lower(condition, Representation.BOOLEAN)
@@ -75,12 +75,15 @@ internal class ControlLowering(private val context: LoweringContext, private val
                 else -> return@forEachChild flow.jump(join, function.lower(tree[branch, Slot.VALUE], representation))
             }
             val otherwise = flow.split(value)
-            flow.jump(join, function.lower(tree[branch, Slot.VALUE], representation))
+            flow.jump(join, outcome(node, branch, representation))
             flow.enterFalse(otherwise)
         }
         flow.jump(join)
         return flow.place(join)
     }
+
+    private fun outcome(node: Int, branch: Int, representation: Representation): Int =
+        function.lower(tree[branch, Slot.VALUE], representation).let { if (representation.isReference) context.program.trusted.narrow(context, node, it) else it }
 
     private fun whileLoop(node: Int): Int {
         val targets = targets(node)

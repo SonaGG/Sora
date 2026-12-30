@@ -3,6 +3,7 @@ package gg.sona.sora.lower.survey
 import gg.sona.sora.lower.ArrayType
 import gg.sona.sora.lower.Constructions
 import gg.sona.sora.lower.Leaks
+import gg.sona.sora.lower.NativeTypes
 import gg.sona.sora.lower.ProgramLowering
 import gg.sona.sora.lower.ValueFlow
 import gg.sona.sora.mir.FunctionFlag
@@ -18,7 +19,7 @@ internal class EscapeStudy(private val program: ProgramLowering, constructions: 
     private val placements = Placements(functions, solver, ::isAllocator)
 
     fun follow() {
-        for (info in program.classes.instantiated) if (info.symbol != null || info.layout.elementSize != 0) leaks.add(info.typeInfo)
+        NativeTypes(program).addTo(leaks)
         values.run()
     }
 

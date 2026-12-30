@@ -29,7 +29,7 @@ internal class FunctionEscapes(private val function: MirFunction, private val is
                 join(node, function.second[instruction])
                 join(node, function.third[instruction])
             }
-            MirOp.ENCODE, MirOp.DECODE, MirOp.OFFSET, MirOp.INDEX -> if (node != EscapeSummary.NONE) join(node, first)
+            MirOp.ENCODE, MirOp.DECODE, MirOp.KNOWN, MirOp.OFFSET, MirOp.INDEX -> if (node != EscapeSummary.NONE) join(node, first)
             MirOp.LOAD -> if (node != EscapeSummary.NONE) graph.union(node, contentAt(first))
             MirOp.STORE -> store(first, function.second[instruction])
             MirOp.ATOMIC_EXCHANGE -> exchange(first, function.second[instruction], node)

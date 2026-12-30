@@ -87,7 +87,8 @@ llvm::Value* FunctionBuilder::emit(uint32_t index) {
         case Op::Switch: return emitSwitch(index);
         case Op::Ret: return record_.first[index] == UINT32_MAX ? builder_.CreateRetVoid() : builder_.CreateRet(first(index));
         case Op::Unreachable: return builder_.CreateUnreachable();
-        case Op::ByValue: return first(index);
+        case Op::ByValue:
+        case Op::Known: return first(index);
         case Op::Pack: return emitPack(index);
         case Op::Extract: return emitExtract(index);
         case Op::Thread: return builder_.CreateThreadLocalAddress(module_.thread());
@@ -156,6 +157,7 @@ llvm::Value* FunctionBuilder::emitLoad(uint32_t index) {
     if (flags & kVolatile) load->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
     if (flags & kAcquire && !function_.getParent()->getTargetTriple().isX86()) load->setAtomic(llvm::AtomicOrdering::Acquire);
     if (flags & kRelaxed) load->setAtomic(llvm::AtomicOrdering::Monotonic);
+    if ((flags & kUndivided) == kUndivided) load->setAtomic(llvm::AtomicOrdering::Unordered);
     if (flags & kInvariant) load->setMetadata(llvm::LLVMContext::MD_invariant_load, empty);
     if (flags >> kAliasShift) load->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(flags >> kAliasShift));
     if (auto stability = record_.third[index]) {
@@ -174,6 +176,7 @@ llvm::Value* FunctionBuilder::emitStore(uint32_t index) {
     auto* store = builder_.CreateAlignedStore(second(index), first(index), llvm::Align(record_.third[index]), isVolatile);
     if (auto group = record_.detail(index) >> kAliasShift) store->setMetadata(llvm::LLVMContext::MD_tbaa, module_.aliasTag(group));
     if (isVolatile) store->setAtomic(llvm::AtomicOrdering::SequentiallyConsistent);
+    if ((record_.detail(index) & kUndivided) == kUndivided) store->setAtomic(llvm::AtomicOrdering::Unordered);
     return store;
 }
 

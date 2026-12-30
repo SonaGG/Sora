@@ -1,6 +1,12 @@
 package gg.sona.sora.lower
 
-internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<Any, Representation>>, table: FieldTable) {
+internal class ClassShape(
+    val name: String,
+    val parent: ClassShape?,
+    fields: List<Pair<Any, Representation>>,
+    table: FieldTable,
+    known: Map<Any, FieldSlot> = emptyMap(),
+) {
     val own: List<FieldSlot>
     val ownParts: List<FieldSlot>
     val layout: ObjectLayout
@@ -19,7 +25,8 @@ internal class ClassShape(name: String, parent: ClassShape?, fields: List<Pair<A
                     continue
                 }
                 val part = remaining.removeAt(index)
-                val slot = FieldSlot(part.key, part.representation, offset, AliasGroup.field(name, offset), table.next())
+                val origin = known[part.key]
+                val slot = FieldSlot(part.key, part.representation, offset, origin?.aliasGroup ?: AliasGroup.field(name, offset), origin?.number ?: table.next())
                 add(slot)
                 placed.getOrPut(part.key, ::ArrayList).add(part.index to slot)
                 offset += part.representation.size

@@ -141,12 +141,19 @@ class MirBuilder(private val function: MirFunction) {
 
     fun type(value: Int): MirType = function.type(value)
 
+    fun isKnown(value: Int): Boolean = function.op(value) == MirOp.KNOWN && function.third[value] == 0
+
+    fun calls(value: Int, callee: Int): Boolean = function.op(value).isCall && function.first[value] == callee
+
     fun constantOf(value: Int): Long? {
         if (function.op(value) != MirOp.CONST) return null
         return function.first[value].toLong() and UInt.MAX_VALUE.toLong() or (function.second[value].toLong() shl Int.SIZE_BITS)
     }
 
     val nextBlock: Int get() = function.blockStarts.size
+
+    fun known(value: Int, type: Int, acceptsNull: Boolean): Int =
+        function.append(MirOp.KNOWN, function.type(value), 0, value, type, if (acceptsNull) 1 else 0)
 
     fun suspend(): Int = function.append(MirOp.SUSPEND, MirType.REF, 0, 0, 0, 0)
 

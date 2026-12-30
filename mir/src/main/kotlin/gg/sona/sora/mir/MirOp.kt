@@ -63,6 +63,7 @@ enum class MirOp(val operandCount: Int = 0) {
     BY_VALUE(1),
     PACK,
     EXTRACT(1),
+    KNOWN(1),
     SUSPEND,
     RESUME(1),
     RESUMED,

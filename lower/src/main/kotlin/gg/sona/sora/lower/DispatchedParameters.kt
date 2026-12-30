@@ -56,7 +56,7 @@ internal class DispatchedParameters(private val module: MirModule, private val t
         while (true) {
             current = when (function.op(current)) {
                 MirOp.PARAM -> return function.first[current]
-                MirOp.ENCODE, MirOp.DECODE, MirOp.LOAD, MirOp.OFFSET -> function.first[current]
+                MirOp.ENCODE, MirOp.DECODE, MirOp.KNOWN, MirOp.LOAD, MirOp.OFFSET -> function.first[current]
                 else -> return NONE
             }
         }

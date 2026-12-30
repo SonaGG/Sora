@@ -59,6 +59,7 @@ internal class FunctionReader(
             MirOp.ENCODE, MirOp.DECODE, MirOp.OFFSET, MirOp.INDEX -> if (nodes[first] == NONE) graph.node() else nodes[first]
             MirOp.LOAD, MirOp.ATOMIC_EXCHANGE, MirOp.COMPARE_EXCHANGE -> fieldAt(function, first).let { if (fields.isDistinct(it)) graph.node() else fields.of(it) }
             MirOp.PHI, MirOp.SELECT -> graph.node()
+            MirOp.KNOWN -> program.trusted.typeOf(function.second[instruction])?.let { graph.known(it, function.third[instruction] != 0) } ?: graph.node()
             MirOp.CALL, MirOp.INVOKE -> created(instance, function, instruction) ?: graph.node()
             else -> graph.unknown
         }
@@ -100,7 +101,7 @@ internal class FunctionReader(
                 graph.connect(known(nodes, second), node)
                 graph.connect(known(nodes, function.third[instruction]), node)
             }
-            MirOp.ENCODE, MirOp.DECODE, MirOp.OFFSET, MirOp.INDEX -> if (node != NONE) graph.connect(nodes[first], node)
+            MirOp.ENCODE, MirOp.DECODE, MirOp.KNOWN, MirOp.OFFSET, MirOp.INDEX -> if (node != NONE) graph.connect(known(nodes, first), node)
             MirOp.LOAD -> if (node != NONE) access(function, first, node, nodes, isStore = false)
             MirOp.STORE -> if (isReference(function.type(second))) access(function, first, known(nodes, second), nodes, isStore = true)
             MirOp.ATOMIC_EXCHANGE -> exchange(function, instruction, second, nodes)

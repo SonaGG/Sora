@@ -85,7 +85,7 @@ internal class StaticEvaluator(
             MirOp.NULL -> EvaluatedValue.ZERO
             MirOp.GLOBAL_ADDRESS -> EvaluatedValue(0, memory.of(first))
             MirOp.FUNCTION_ADDRESS -> EvaluatedValue(0, function = first)
-            MirOp.ENCODE, MirOp.DECODE, MirOp.TO_POINTER -> value(values, first)
+            MirOp.ENCODE, MirOp.DECODE, MirOp.KNOWN, MirOp.TO_POINTER -> value(values, first)
             MirOp.OFFSET -> value(values, first).moved(second.toLong())
             MirOp.INDEX -> value(values, first).moved(number(values, second) * function.third[instruction])
             MirOp.LOAD -> calls.state(value(values, first)) ?: memory.load(value(values, first), type, calls.current)

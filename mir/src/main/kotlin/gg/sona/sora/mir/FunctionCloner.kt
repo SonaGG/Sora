@@ -77,23 +77,23 @@ class FunctionCloner(private val flow: ControlFlow, private val target: MirFunct
         return append(instruction, values[source.first[instruction]], start, source.third[instruction])
     }
 
-    fun call(instruction: Int, arguments: IntArray): Int {
+    fun call(instruction: Int, arguments: IntArray, type: MirType = source.type(instruction)): Int {
         if (source.sources != null) target.location = source.locations[instruction]
-        val copy = call(instruction, source.op(instruction), arguments)
+        val copy = call(instruction, source.op(instruction), arguments, type)
         if (source.op(instruction).isTerminator) terminators.add(copy)
         values[instruction] = copy
         return copy
     }
 
     private fun call(instruction: Int, op: MirOp): Int =
-        call(instruction, op, IntArray(source.third[instruction]) { values[source.extra[source.second[instruction] + it]] })
+        call(instruction, op, IntArray(source.third[instruction]) { values[source.extra[source.second[instruction] + it]] }, source.type(instruction))
 
-    private fun call(instruction: Int, op: MirOp, arguments: IntArray): Int {
+    private fun call(instruction: Int, op: MirOp, arguments: IntArray, type: MirType): Int {
         val start = target.extra.size
         val count = source.third[instruction]
         arguments.forEach(target.extra::add)
         if (op.isInvoke) repeat(2) { target.extra.add(source.extra[source.second[instruction] + count + it]) }
-        return append(instruction, field(instruction, op, 0), start, arguments.size)
+        return target.append(op, type, source.detail(instruction), field(instruction, op, 0), start, arguments.size)
     }
 
     private fun retarget(terminator: Int) {

@@ -153,7 +153,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val value = lowerExpected(node, expected)
         if (value == Flow.NONE || expected != Representation.REFERENCE || !flow.isReachable) return value
         if (program.types.owners.contains(context.scope, tree[node, Slot.TYPE])) hold(value)
-        return value
+        return program.trusted.narrow(context, node, value)
     }
 
     private fun hold(value: Int) = builder.call(program.runtime.hold, MirType.VOID, value)

@@ -1,7 +1,11 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.lower.flattening.FlatSignatures
+import gg.sona.sora.lower.flattening.Flattening
+import gg.sona.sora.lower.flattening.ObservedTypes
 import gg.sona.sora.mir.ArgumentPromotion
 import gg.sona.sora.mir.IntPredicate
+import gg.sona.sora.mir.KnownTypes
 import gg.sona.sora.mir.MemoryFlag
 import gg.sona.sora.mir.MirFunction
 import gg.sona.sora.mir.MirModule
@@ -15,20 +19,26 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     private val byIndex = selectors.associateBy { it.index }
     private val tests = program.typeTests.matches()
     private val constructions = if (usesFields) Constructions(module, program.fields, program.runtime, program.initialized, selectors) else null
-    private val values = ValueFlow(program, constructions?.let { it::isMissing })
+    private val leaks = if (usesFields && program.collects) Leaks() else null
+    private val values = ValueFlow(program, constructions?.let { it::isMissing }, leaks)
 
     fun apply(main: Int?): AllocationReport? {
         constructions?.analyze()
+        if (leaks != null) NativeTypes(program).addTo(leaks)
         val known = module.functions.size
         program.survey?.measure("flow", values::run) ?: values.run()
         if (constructions != null) program.survey?.run(program, constructions, targets)
+        val flattening = constructions?.takeIf { program.collects }?.let { Flattening(program, values, it, known) }
+        flattening?.study(ObservedTypes(program, values, checkNotNull(leaks), targets, known))
         for ((index, function) in module.functions.take(known).withIndex()) {
             if (function.isDeclaration || index in targets) continue
             if (usesFields && !values.isReached(index) && !program.passedBoxes.isOwned(index)) module.replace(index, function.emptied()) else rewrite(index, function)
         }
         program.survey?.finish()
         val allocations = AllocationCheck(program, values, targets).run(main)
-        if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors)).run()
+        val signatures = flattening?.run() ?: FlatSignatures()
+        program.parallelism.forEach(module.functions.size) { KnownTypes.erase(module.functions[it]) }
+        if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors, signatures)).run()
         return allocations
     }
 

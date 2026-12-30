@@ -10,6 +10,7 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     private val nexts = IntBuffer()
     private val pending = ArrayDeque<Int>()
     private val exact = PairTable()
+    private val bounds = HashMap<Int, TypeSet>()
 
     var leaks: Leaks? = null
 
@@ -19,6 +20,9 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     val nothing = fixed(TypeSet.EMPTY, acceptsNull = true)
 
     fun node(): Int = create(TypeSet.EMPTY, 0)
+
+    fun known(type: Int, acceptsNull: Boolean): Int =
+        create(TypeSet.EMPTY, if (acceptsNull) BOUNDED else BOUNDED or NEVER_NULL).also { bounds[it] = TypeSet.of(type) }
 
     fun nodeOf(type: Int): Int {
         val known = exact[0, type]
@@ -63,6 +67,11 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
     }
 
     private fun add(node: Int, added: TypeSet, acceptsNull: Boolean) {
+        if (states[node] and BOUNDED == 0) return merge(node, added, acceptsNull)
+        merge(node, if (added.isUnknown) bounds.getValue(node) else added, acceptsNull && states[node] and NEVER_NULL == 0)
+    }
+
+    private fun merge(node: Int, added: TypeSet, acceptsNull: Boolean) {
         val old = types[node]
         val merged = old.join(added, contexts)
         val state = if (acceptsNull) states[node] or ACCEPTS_NULL else states[node]
@@ -93,5 +102,7 @@ internal class FlowGraph(private val contexts: Contexts, private val leave: (hol
         const val ACCEPTS_NULL = 1
         const val QUEUED = 2
         const val FIXED = 4
+        const val BOUNDED = 8
+        const val NEVER_NULL = 16
     }
 }

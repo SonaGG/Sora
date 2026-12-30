@@ -23,6 +23,7 @@ class ProgramLowering(
     internal val delaysFrames: Boolean = false,
     internal val survey: AllocationSurvey? = null,
     internal val collects: Boolean = true,
+    internal val parallelism: Parallelism = Parallelism.NONE,
 ) {
     internal val module = MirModule("program")
     internal val runtime = RuntimeSymbols(module, collects)
@@ -36,6 +37,7 @@ class ProgramLowering(
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
     internal val guards = Guards(this)
+    internal val trusted = TrustedTypes(this)
     internal val sharedVariables = SharedVariables(this)
     internal val captures = CaptureTable(types, sharedVariables)
     internal val dispatch = Dispatch(this)

@@ -22,7 +22,7 @@ internal class KnownObjects(
         val function = functions[frame.function]
         return when (function.op(value)) {
             MirOp.PARAM -> frame.arguments.getOrNull(function.first[value])
-            MirOp.ENCODE, MirOp.DECODE -> of(frame, function.first[value])
+            MirOp.ENCODE, MirOp.DECODE, MirOp.KNOWN -> of(frame, function.first[value])
             MirOp.GLOBAL_ADDRESS -> if (function.type(value) == MirType.REF) ofGlobal(function.first[value], DEEPEST_GLOBAL) else null
             MirOp.TO_POINTER -> if (function.second[value] != 0) KnownObject(function.second[value] - 1, emptyMap()) else null
             MirOp.PHI, MirOp.SELECT -> guarded(frame, value) { merged(frame, function, value) }

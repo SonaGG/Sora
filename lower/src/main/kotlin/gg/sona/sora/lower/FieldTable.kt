@@ -23,6 +23,12 @@ internal class FieldTable {
         shape.ownParts.forEach { declaring[it.number] = shape }
     }
 
+    fun replace(typeInfo: Int, shape: ClassShape) {
+        shapes[typeInfo] = shape
+        shape.all.mapTo(tracked) { it.number }
+        shape.ownParts.forEach { declaring[it.number] = shape }
+    }
+
     fun areTogether(first: Int, second: Int): Boolean = declaring[first]?.let { it === declaring[second] } == true
 
     fun hide(shape: ClassShape) {

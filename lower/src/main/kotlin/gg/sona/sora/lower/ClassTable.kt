@@ -33,6 +33,7 @@ internal class ClassTable(private val program: ProgramLowering) {
 
     var needsNames = false
     var needsInstances = false
+    private var instances: InstanceTable? = null
 
     fun of(type: Declaration): ClassInfo = classes[type] ?: when (type.name) {
         STRING -> create(type, ObjectLayout(STRING, STRING_HEADER_SIZE, elementSize = 1))
@@ -78,6 +79,8 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     fun describe(shape: ClassShape, layout: ObjectLayout = shape.layout): Int = program.module.add(layout.typeInfo()).also { program.fields.register(it, shape) }
+
+    fun find(type: Declaration): ClassInfo? = classes[type]
 
     fun descriptor(type: Declaration): Int = classes[type]?.typeInfo ?: descriptors.getOrPut(type) {
         needsNames = true
@@ -135,10 +138,15 @@ internal class ClassTable(private val program: ProgramLowering) {
     }
 
     fun complete() {
-        val instances = if (needsInstances) InstanceTable(program.resolver, classes.values) else null
+        instances = if (needsInstances) InstanceTable(program.resolver, classes.values) else null
         for ((type, symbol) in symbols) classes[type]?.symbol = symbol
         for (type in classes.values) describe(type, instances?.of(type))
         for ((type, index) in descriptors) if (type !in classes) describe(type, index, instances?.of(type))
+    }
+
+    fun replaceLayout(type: ClassInfo, layout: ObjectLayout) {
+        type.layout = layout
+        describe(type, instances?.of(type))
     }
 
     private val numberOrder = compareBy<Any>(

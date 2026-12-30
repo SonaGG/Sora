@@ -4,7 +4,7 @@ internal class ClassInfo(
     val name: String,
     val supertypes: List<Declaration>,
     val superclass: Declaration?,
-    val layout: ObjectLayout,
+    var layout: ObjectLayout,
     val typeInfo: Int,
     val closure: Closure? = null,
     val function: Declaration? = null,

@@ -14,6 +14,12 @@ abstract class RuntimeTest(host: ProgramHost, private val newerCpu: String) : Pr
     fun blobs() = checkRecorded("blobs")
 
     @Test
+    fun flattening() = checkRecorded("flat")
+
+    @Test
+    fun flatFieldsAreNotTorn() = check("tearing", "torn 0", levels = listOf(OptimizationLevel.RELEASE))
+
+    @Test
     fun bitFields() = checkRecorded("bitfields")
 
     @Test
