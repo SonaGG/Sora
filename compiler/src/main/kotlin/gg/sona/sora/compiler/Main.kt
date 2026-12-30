@@ -3,6 +3,7 @@ package gg.sona.sora.compiler
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.codegen.VectorLevel
+import gg.sona.sora.lower.ForbiddenAllocationException
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -24,12 +25,17 @@ object Main {
         val writesObjects = "-objects" in flags
         val cache = if (writesObjects) null else ObjectCache()
         val compiler = Compiler.fromSystemProperties(cache, writesObjects = writesObjects)
-        val report = compiler.compile(
-            klibs, values[1], Path.of(values[0]), target, level,
-            collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
-            usesFieldFacts = "-no-field-facts" !in flags,
-            exporting = if ("-shared" in flags) setOf(klibs.first()) else emptySet(),
-        )
+        val report = try {
+            compiler.compile(
+                klibs, values[1], Path.of(values[0]), target, level,
+                collectsAlways = "-stress" in flags, debuggable = "-g" in flags, vectors = vectors, processorLimit = limit,
+                usesFieldFacts = "-no-field-facts" !in flags,
+                exporting = if ("-shared" in flags) setOf(klibs.first()) else emptySet(),
+            )
+        } catch (failure: ForbiddenAllocationException) {
+            System.err.println("error: ${failure.message}")
+            exitProcess(1)
+        }
         report.warnings.forEach { System.err.println("warning: $it") }
         cache?.finish()
     }
