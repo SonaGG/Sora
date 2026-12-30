@@ -10,6 +10,7 @@ namespace sora {
 namespace {
 
 constexpr unsigned kFewestCalls = 2;
+constexpr llvm::StringLiteral kThrowName = "sora_throw";
 
 Blocks failingBlocks(llvm::Function& function) {
     Blocks failing;
@@ -24,11 +25,11 @@ Blocks failingBlocks(llvm::Function& function) {
 
 llvm::DebugLoc failurePosition(const Blocks& region) {
     llvm::DebugLoc position;
-    llvm::DebugLoc last;
     for (auto& instruction : *region.back()) {
         if (!isRealCall(instruction) || !instruction.getDebugLoc()) continue;
-        position = last ? last : instruction.getDebugLoc();
-        last = instruction.getDebugLoc();
+        auto* callee = llvm::cast<llvm::CallInst>(instruction).getCalledFunction();
+        bool isThrow = callee && callee->getName() == kThrowName;
+        if (!isThrow || !position) position = instruction.getDebugLoc();
     }
     return position;
 }

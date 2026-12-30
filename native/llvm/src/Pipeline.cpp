@@ -188,6 +188,10 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     passes.addPass(PollPlacementPass());
     passes.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
     passes.run(module, modules);
+    if (level != 0) {
+        outlineFailures(module);
+        modules.invalidate(module, llvm::PreservedAnalyses::none());
+    }
     if (auto message = verifySafepoints(module); !message.empty()) return message;
 
     forgetReturnedArguments(module);
