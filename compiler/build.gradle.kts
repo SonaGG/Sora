@@ -83,7 +83,7 @@ for (platform in toolchain.testTargets.get()) {
         outputDirectory.set(layout.buildDirectory.dir("tuple-programs/${platform.directory}"))
     }
 
-    val setupPrograms = tasks.register<TestProgramsTask>("testSetupPrograms") {
+    val setupPrograms = tasks.register<TestProgramsTask>("testSetupPrograms$suffix") {
         sources.from(fileTree("src/test/setup"))
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
