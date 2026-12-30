@@ -6,6 +6,7 @@
 #include "FailureOutlining.h"
 #include "Format.h"
 #include "FrameTables.h"
+#include "GlobalChecks.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
@@ -189,6 +190,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
         lowering.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
     }
     lowering.run(module, modules);
+    foldGlobalChecks(module);
     requireFrameTables(module);
     return verify(module);
 }
