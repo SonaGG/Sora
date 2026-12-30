@@ -32,14 +32,14 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     @AfterEach
     fun discardPrograms() = host.discard(directory)
 
-    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true) =
-        check(name, *recorded(name).toTypedArray(), collections = collections)
+    protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true, levels: List<OptimizationLevel> = OptimizationLevel.entries) =
+        check(name, *recorded(name).toTypedArray(), collections = collections, levels = levels)
 
     protected fun recorded(name: String): List<String> =
         checkNotNull(ProgramTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines()
 
-    protected fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true) {
-        for (level in OptimizationLevel.entries) {
+    protected fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true, levels: List<OptimizationLevel> = OptimizationLevel.entries) {
+        for (level in levels) {
             for (collectsAlways in collections) {
                 val (code, output) = host.run(compile("$name/main", level, collectsAlways))
                 assertEquals(0, code, "$level, $collectsAlways: $output")

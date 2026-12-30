@@ -162,6 +162,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun youngcollections() = checkRecorded("youngcollections")
 
     @Test
+    fun allocationfree() = checkRecorded("allocationfree", levels = listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE))
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test

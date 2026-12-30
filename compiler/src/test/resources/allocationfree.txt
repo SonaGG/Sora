@@ -1,0 +1,8 @@
+total 94 true
+moved 0 true
+closures 1 true
+checked 5 true
+compared true true
+sorted 12 true
+There are only 3 names, not 5
+The index -1 is negative
