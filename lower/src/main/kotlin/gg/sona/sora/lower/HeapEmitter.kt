@@ -62,6 +62,11 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun typeInfo(reference: Int): Int =
         builder.toPointer(builder.load(MirType.I32, reference, COMPRESSED_SIZE, AliasGroup.mask(AliasGroup.TYPE)))
 
+    fun state(reference: Int): Int {
+        val flags = AliasGroup.mask(AliasGroup.STATE) or MemoryFlag.RELAXED.mask
+        return builder.load(MirType.I32, builder.offset(reference, STATE_OFFSET), COMPRESSED_SIZE, flags)
+    }
+
     fun exception(): Int = builder.load(MirType.REF, builder.offset(builder.thread(), EXCEPTION_OFFSET), POINTER_SIZE)
 
     fun threadLocals(): Int = builder.load(MirType.REF, builder.offset(builder.thread(), LOCALS_OFFSET), POINTER_SIZE)
@@ -114,9 +119,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun remember(holder: Int) = remember(holder) { builder.call(runtime.remember, MirType.VOID, holder) }
 
     private inline fun remember(holder: Int, log: () -> Unit) {
-        val flags = AliasGroup.mask(AliasGroup.STATE) or MemoryFlag.RELAXED.mask
-        val state = builder.load(MirType.I32, builder.offset(holder, STATE_OFFSET), COMPRESSED_SIZE, flags)
-        val unlogged = builder.binary(MirOp.AND, state, builder.const(MirType.I32, UNLOGGED))
+        val unlogged = builder.binary(MirOp.AND, state(holder), builder.const(MirType.I32, UNLOGGED))
         val logging = builder.nextBlock
         builder.branch(builder.compare(IntPredicate.EQ, unlogged, builder.const(MirType.I32, 0)), logging + 1, logging)
         startBlock()

@@ -64,6 +64,7 @@ internal class ExternalLowering(
         "Kotlin_String_getStringLength" -> stringLength(arguments[0])
         "Kotlin_String_get" -> character(arguments[0], arguments[1])
         "Kotlin_Any_getTypeInfo" -> heap.typeInfo(arguments[0])
+        IDENTITY_HASH -> identityHash(arguments[0])
         "Kotlin_emptyArray" -> builder.objectAddress(program.arrays.empty(ArrayType.Array))
         "Kotlin_Double_toInt", "Kotlin_Float_toInt" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I32)
         "Kotlin_Double_toLong", "Kotlin_Float_toLong" -> builder.convert(MirOp.FPTOSI, arguments[0], MirType.I64)
@@ -71,6 +72,19 @@ internal class ExternalLowering(
         "Kotlin_Worker_invokeCFunction" -> flow.callIndirect(arguments[0], MirType.REF, arguments[1])
         "Kotlin_native_long_bits_to_double" -> builder.convert(MirOp.BITCAST, arguments[0], MirType.F64)
         else -> error("$name is not lowered inline")
+    }
+
+    private fun identityHash(value: Int): Int {
+        val result = flow.join(Representation.INT)
+        val isNull = flow.split(builder.compare(IntPredicate.EQ, value, builder.nullRef()))
+        flow.jump(result, builder.const(MirType.I32, 0))
+        flow.enterFalse(isNull)
+        val hash = builder.binary(MirOp.LSHR, heap.state(value), builder.const(MirType.I32, HASH_SHIFT))
+        val isMissing = flow.split(builder.compare(IntPredicate.EQ, hash, builder.const(MirType.I32, 0)))
+        flow.jump(result, flow.call(program.external(IDENTITY_HASH, HASH), MirType.I32, value))
+        flow.enterFalse(isMissing)
+        flow.jump(result, hash)
+        return flow.place(result)
     }
 
     private fun stringLength(string: Int): Int = builder.binary(MirOp.LSHR, heap.arrayLength(string), isWide(string))
@@ -104,6 +118,9 @@ internal class ExternalLowering(
     companion object {
         private const val UNCHECKED = "_without_BoundCheck"
         private const val WIDE_OFFSET = 12
+        private const val IDENTITY_HASH = "Kotlin_Any_hashCode"
+        private const val HASH_SHIFT = 4L
+        private val HASH = Signature(listOf(Representation.REFERENCE), Representation.INT)
         private const val CHARACTERS_OFFSET = 16
         private val ARRAY_OPERATIONS = ArrayType.entries.flatMap { type ->
             ArrayOperation.entries.map { "Kotlin_${type.name}_${it.name}" to (type to it) }
@@ -119,7 +136,7 @@ internal class ExternalLowering(
             "Kotlin_Double_isNaN", "Kotlin_Float_isNaN", "Kotlin_String_getStringLength", "Kotlin_String_get", "Kotlin_Any_getTypeInfo",
             "Kotlin_emptyArray", "Kotlin_Double_toInt", "Kotlin_Float_toInt",
             "Kotlin_Double_toLong", "Kotlin_Float_toLong", "Kotlin_native_int_bits_to_float", "Kotlin_native_long_bits_to_double",
-            "Kotlin_Worker_invokeCFunction",
+            "Kotlin_Worker_invokeCFunction", IDENTITY_HASH,
         )
 
         fun isInline(name: String): Boolean =
