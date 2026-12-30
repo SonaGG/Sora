@@ -21,10 +21,10 @@ internal class ExpressionTranslator(private val translation: Translation) {
         val site = translation.site(node)
         return when (tree.kind(node)) {
             NodeKind.CONST -> constant(node)
-            NodeKind.GET_VALUE -> translation.read(tree[node, Slot.SYMBOL], site)?.let { Step.Read(site, it) } ?: Step.Plain(site)
+            NodeKind.GET_VALUE -> translation.read(tree[node, Slot.SYMBOL], site)?.let { Step.Read(site, it, translation.spot(node)) } ?: Step.Plain(site)
             NodeKind.SET_VALUE -> {
                 val value = translate(tree[node, Slot.VALUE])
-                translation.read(tree[node, Slot.SYMBOL], site)?.let { Step.Assign(site, it, value) } ?: Step.Kept(site, listOf(value), "a variable")
+                translation.read(tree[node, Slot.SYMBOL], site)?.let { Step.Assign(site, it, value, translation.spot(node)) } ?: Step.Kept(site, listOf(value), "a variable")
             }
             NodeKind.BLOCK_BODY, NodeKind.BLOCK, NodeKind.COMPOSITE -> Step.Block(site, statements(node))
             NodeKind.RETURNABLE_BLOCK -> received(node, Step.Labeled(site, translation.label(tree[node, Slot.SYMBOL]), Step.Block(site, statements(node))))
@@ -132,7 +132,7 @@ internal class ExpressionTranslator(private val translation: Translation) {
         val value = if (initial == IrTree.NONE) null else translate(initial)
         val isNamed = origin == DEFINED
         val isMutable = VariableFlags(tree[node, Slot.FLAGS]).isVar || value == null
-        val variable = translation.declare(tree, node, if (isNamed) translation.name(tree, node) else null, isMutable)
+        val variable = translation.declare(tree, node, if (isNamed) translation.name(tree, node) else null, isMutable, isOwner = isNamed)
         return Step.Declare(translation.site(node), variable, value, isNamed)
     }
 

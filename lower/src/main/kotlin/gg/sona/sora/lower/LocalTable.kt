@@ -49,23 +49,31 @@ internal class LocalTable(private val context: LoweringContext, private val func
         val value = when {
             initial != IrTree.NONE -> function.lower(initial, representation)
             isLate -> context.builder.nullRef()
+            function.closings.isOwner(symbol) -> context.heap.absent(representation)
             else -> Flow.NONE
         }
         if (!flow.isReachable) return
         declare(symbol, value, VariableFlags(tree[node, Slot.FLAGS]).isVar || initial == IrTree.NONE, representation)
+        function.closings.open(symbol)
     }
 
     fun read(node: Int): Int {
         val local = find(tree[node, Slot.SYMBOL])
         val representation = function.representation(node)
         if (representation == Representation.NOTHING) return function.fail("ClassCastException")
-        return function.coerce(function.lateness.check(tree[node, Slot.SYMBOL], value(local)), local.representation, representation)
+        val value = function.coerce(function.lateness.check(tree[node, Slot.SYMBOL], value(local)), local.representation, representation)
+        function.closings.read(node)
+        return value
     }
 
     fun write(node: Int): Int {
         val local = find(tree[node, Slot.SYMBOL])
         val value = function.lower(tree[node, Slot.VALUE], local.representation)
-        if (flow.isReachable) write(local, value)
+        if (!flow.isReachable) return Flow.NONE
+        val owner = function.closings.replace(node)
+        if (!flow.isReachable) return Flow.NONE
+        write(local, value)
+        if (owner != null) function.closings.fill(owner, node)
         return Flow.NONE
     }
 

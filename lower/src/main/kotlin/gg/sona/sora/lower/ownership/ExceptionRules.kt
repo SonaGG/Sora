@@ -7,6 +7,7 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
         val state = walk.state ?: return
         requireFilledFields(state, site)
         nearest()?.interrupt(state)
+        for ((cell, status) in state.cells) if (status.isLive && cell.access == Mode.OWNED) cell.owner?.let { walk.closings.require(it) }
     }
 
     fun raise(step: Step.Throw): Content {

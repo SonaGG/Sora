@@ -3,6 +3,8 @@ package gg.sona.sora.lower.ownership
 internal class Violations {
     private val found = LinkedHashMap<Pair<Site, Any>, String>()
 
+    val closings = Closings()
+
     val isEmpty: Boolean get() = found.isEmpty()
 
     val messages: List<String> get() = found.entries.sortedWith(compareBy({ it.key.first.file }, { it.key.first.line }, { it.key.first.column }, { it.value })).map { it.value }

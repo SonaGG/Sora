@@ -17,6 +17,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val coercion = Coercion(context)
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
+    val closings = ClosingLowering(context, this, calls)
     val casts = CastLowering(context, this)
     val members = MemberLowering(context, this)
     private val construction = ConstructionLowering(context, this, calls)
@@ -132,7 +133,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
 
     fun lowerStatements(initializer: Declaration) {
         if (initializer[Slot.BODY] == IrTree.NONE) fail("UnsupportedOperationException")
-        else tree.forEachChild(context.statements(initializer), Slot.STATEMENTS, ::lowerStatement)
+        else closings.lowerStatements(initializer, context.statements(initializer))
     }
 
     fun representation(node: Int): Representation = program.types.representation(context.scope, tree[node, Slot.TYPE])
@@ -216,6 +217,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
                 for (slot in ACCESSORS) if (tree[node, slot] != IrTree.NONE) context.scope.declare(tree, tree[node, slot])
             }
             NodeKind.CALL -> context.at(node) { calls.lower(node, Representation.UNIT) }
+            NodeKind.COMPOSITE -> tree.forEachChild(node, Slot.STATEMENTS, ::lowerStatement)
             else -> lower(node)
         }
     }
@@ -258,7 +260,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             return
         }
         if (function.kind == NodeKind.FUNCTION && function.function.isTailrec) return tailCalls.lower(function, body)
-        tree.forEachChild(body, Slot.STATEMENTS, ::lowerStatement)
+        closings.lowerStatements(function, body)
         finish()
     }
 

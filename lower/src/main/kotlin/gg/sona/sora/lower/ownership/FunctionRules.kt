@@ -31,6 +31,7 @@ internal class FunctionRules(private val function: CheckedFunction, private val 
         cell.isParameter = true
         state.cells[cell] = if (mode == Mode.OWNED) Status(isLive = true, isEmpty = variable.type.isNullable) else Status.BORROWED
         state.contents[variable] = Content.of(Loan.whole(cell))
+        cell.owner?.let { walk.closings.give(it, it, isOwned = true) }
     }
 
     private fun bindSelf(self: SelfFacts) {

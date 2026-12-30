@@ -6,6 +6,7 @@ import gg.sona.sora.klib.Slot
 import gg.sona.sora.lower.manual.ManualFunctions
 import gg.sona.sora.lower.manual.ManualStorage
 import gg.sona.sora.lower.manual.PassedBoxes
+import gg.sona.sora.lower.ownership.ir.ClosingPlan
 import gg.sona.sora.lower.ownership.ir.OwnershipCheck
 import gg.sona.sora.lower.survey.AllocationSurvey
 import gg.sona.sora.mir.FunctionFlag
@@ -77,7 +78,8 @@ class ProgramLowering(
     fun lower(entry: String, tested: List<Library> = emptyList(), exporting: List<Library> = emptyList()): MirModule {
         classes.string
         val ownership = OwnershipCheck(libraries, resolver, checksAll = !collects)
-        if (!collects) manual = ManualStorage(resolver, ownership.run())
+        closings = ownership.run()
+        if (!collects) manual = ManualStorage(resolver, ownership.emptying)
         val entries = EntryPoint(libraries, types)
         val main = if (exporting.isEmpty()) entries.find(entry) else null
         if (main == null) exports = LibraryExports(this, exporting).declare()
@@ -93,7 +95,6 @@ class ProgramLowering(
         boxes.fill(fill)
         dispatch.complete()
         associations.complete()
-        if (collects) ownership.run()
         classes.number(typeTests.numbered())
         typeTests.complete()
         if (!checksCasts && usesFieldFacts) StaticInitialization(this, lazyInitializers.filterNot { it.isRevocable }).run()
@@ -117,6 +118,9 @@ class ProgramLowering(
     }
 
     internal var manual: ManualStorage? = null
+        private set
+
+    internal var closings = ClosingPlan.NONE
         private set
 
     var exports = emptyList<ExportedFunction>()

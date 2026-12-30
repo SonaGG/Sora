@@ -1,13 +1,17 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.lower.ownership.Spot
+
 internal class Regions(private val flow: Flow) {
-    private val regions = ArrayList<FinallyRegion>()
+    private val regions = ArrayList<Region>()
 
     val depth: Int get() = regions.size
 
-    fun enter(region: FinallyRegion) = regions.add(region)
+    fun enter(region: Region) = regions.add(region)
 
     fun leave() = regions.removeLast()
+
+    fun closing(owner: Spot): ClosingRegion? = regions.lastOrNull { it is ClosingRegion && it.owner == owner } as ClosingRegion?
 
     fun unwindTo(depth: Int) {
         if (regions.size <= depth) return
@@ -16,7 +20,7 @@ internal class Regions(private val flow: Flow) {
         while (regions.size > depth) {
             val region = regions.removeLast()
             flow.handler = region.outerHandler
-            region.function.lowerStatement(region.node)
+            region.finish()
         }
         regions.clear()
         regions.addAll(saved)

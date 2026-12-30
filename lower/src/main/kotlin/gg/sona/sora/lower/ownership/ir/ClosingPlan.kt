@@ -1,0 +1,25 @@
+package gg.sona.sora.lower.ownership.ir
+
+import gg.sona.sora.klib.IrTree
+import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.SourceFile
+import gg.sona.sora.lower.ownership.Decisions
+import gg.sona.sora.lower.ownership.Spot
+
+internal class ClosingPlan(private val closers: Map<Spot, Closer>, private val decisions: Decisions) {
+    val isEmpty: Boolean get() = closers.isEmpty()
+
+    fun closer(source: SourceFile, symbol: Int): Closer? = if (isEmpty) null else closers[Spot(source, symbol)]
+
+    fun movedBy(source: SourceFile, tree: IrTree, node: Int): Spot? = if (isEmpty) null else decisions.moves[spot(source, tree, node)]
+
+    fun isFilled(source: SourceFile, symbol: Int): Boolean = Spot(source, symbol) in decisions.filled
+
+    fun isFilled(source: SourceFile, tree: IrTree, node: Int): Boolean = spot(source, tree, node) in decisions.filled
+
+    companion object {
+        val NONE = ClosingPlan(emptyMap(), Decisions(emptySet(), emptyMap(), emptySet()))
+
+        fun spot(source: SourceFile, tree: IrTree, node: Int) = Spot(source, tree[node, Slot.SYMBOL], tree[node, Slot.START_OFFSET])
+    }
+}

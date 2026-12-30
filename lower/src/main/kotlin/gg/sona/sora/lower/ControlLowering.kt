@@ -38,6 +38,10 @@ internal class ControlLowering(private val context: LoweringContext, private val
 
     fun block(node: Int, representation: Representation = function.representation(node)): Int {
         if (tree.kind(node) == NodeKind.BLOCK && iterations.lower(node)) return Flow.NONE
+        return function.closings.scoped(representation) { statements(node, representation) }
+    }
+
+    private fun statements(node: Int, representation: Representation): Int {
         var value = Flow.NONE
         tree.forEachChild(node, Slot.STATEMENTS) { statement ->
             if (tree.next(statement) == IrTree.NONE && representation.isValue && isExpression(statement)) {

@@ -24,13 +24,16 @@ internal class FunctionTranslator(private val translation: Translation) {
         types.threads.declare(function)
         generateSequence(function.owner, Declaration::owner).forEach(types.threads::declare)
         val contract = contracts.of(function)
+        val wasRepeated = translation.isRepeated
+        translation.isRepeated = function.kind == NodeKind.FUNCTION && function.function.isTailrec
         val self = self(function, contract)
         val parameters = ArrayList<Pair<Variable, Mode>>()
         val defaults = ArrayList<Step>()
         function.parameters.forEachIndexed { index, parameter ->
             if (parameter == function[Slot.DISPATCH_RECEIVER] && (self != null || function.kind != NodeKind.CONSTRUCTOR)) return@forEachIndexed
-            val variable = translation.declare(function.tree, parameter, if (parameter == function[Slot.EXTENSION_RECEIVER]) "this" else translation.name(function.tree, parameter))
             val demand = contract.demands[index]
+            val name = if (parameter == function[Slot.EXTENSION_RECEIVER]) "this" else translation.name(function.tree, parameter)
+            val variable = translation.declare(function.tree, parameter, name, isOwner = demand.mode == Mode.OWNED)
             parameters += variable to demand.mode
             if (demand.lambda != null) variable.received = demand.received
             val initializer = function.tree[parameter, Slot.INITIALIZER]
@@ -42,6 +45,7 @@ internal class FunctionTranslator(private val translation: Translation) {
         val site = translation.site(function.tree, function.node)
         val end = translation.end(function.tree, function.node)
         val body = Step.Block(site, optional(defaults) + translation.statements(function))
+        translation.isRepeated = wasRepeated
         CheckedFunction(TraceName.of(function), site, self, parameters, contract.result, types.of(translation.scope, function[Slot.TYPE]), translation.label(function[Slot.SYMBOL]), body, end)
     }
 

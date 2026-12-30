@@ -18,11 +18,6 @@ fun change(@Exclusive handle: Handle, @Borrowed action: (Handle) -> Unit) = acti
 
 fun changeAll(@Exclusive handle: Handle, @Exclusive action: (Handle) -> Unit) = action(handle)
 
-fun forgetsBuffer() {
-    val buffer = NativeBuffer(3) { it }
-    println(buffer.size)
-}
-
 fun usesSliceAfterClose() {
     val buffer = NativeBuffer(3) { it }
     val slice = buffer.slice()

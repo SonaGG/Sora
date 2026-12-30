@@ -6,6 +6,7 @@ internal data class Content(
     val isNull: Boolean = false,
     val broken: Broken? = null,
     val variable: Variable? = null,
+    val read: Step.Read? = null,
 ) {
     val isTracked: Boolean get() = loans.isNotEmpty()
 

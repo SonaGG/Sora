@@ -66,8 +66,3 @@ private fun dropsRemoved() {
     list.removeLast()
     list.close()
 }
-
-private fun neverCloses() {
-    val list = OwnedList<Handle>()
-    list.add(Handle("open"))
-}

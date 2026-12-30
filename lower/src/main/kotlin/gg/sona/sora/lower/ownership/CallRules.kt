@@ -56,12 +56,20 @@ internal class CallRules(private val walk: OwnershipWalk) {
         val cell = walk.cell(step.slots[index], null, step.type, argument.site)
         val sink = Sink(walk, cell, if (isClosing) Departure.CLOSED else Departure.MOVED, step.site.takeIf { isClosing })
         walk.evaluate(argument, sink)
+        val isExposed = argument is Step.Read && step.arguments.drop(index + 1).any { canThrow(it) }
+        if (isExposed) sink.owner?.let { walk.closings.require(it) }
         if (walk.state == null || sink.ownsContent) return cell.also { if (!isClosing) sink.variable?.let { forsake(it, argument.site) } }
         val loan = sink.loans.first()
         val notes = listOf(loan.cell.origin)
         if (isClosing) violations.report(step.site, "closes ${loan.describe()}, which it only borrows", notes, "Leave closing to the owner, or take ownership of it.")
         else violations.report(argument.site, "passes a borrow of ${loan.describe()} to ${step.contract.name}, which takes ownership of `${demand.name}`", notes, "Pass a value that this function owns, or annotate `${demand.name}` with @Borrowed.")
         return cell
+    }
+
+    private fun canThrow(step: Step?): Boolean = when (step) {
+        null, is Step.Read, is Step.Null, is Step.Truth, is Step.Lambda -> false
+        is Step.Plain -> step.canThrow || step.parts.any(::canThrow)
+        else -> true
     }
 
     private fun forsake(variable: Variable, site: Site) {

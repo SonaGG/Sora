@@ -11,11 +11,12 @@ import gg.sona.sora.lower.TraceName
 import gg.sona.sora.lower.ownership.Capture
 import gg.sona.sora.lower.ownership.Label
 import gg.sona.sora.lower.ownership.Site
+import gg.sona.sora.lower.ownership.Spot
 import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.ValueType
 import gg.sona.sora.lower.ownership.Variable
 
-internal class Translation(val types: TypeFacts, val contracts: Contracts, val scope: Scope, function: Declaration, private val caller: Site? = null) {
+internal class Translation(val types: TypeFacts, val contracts: Contracts, val scope: Scope, function: Declaration, private val caller: Site? = null, private val closers: MutableMap<Spot, Closer>? = null) {
     val tree = IrTree()
     val source = scope.source
     private val isForeign = source.library !== scope.root.source.library
@@ -28,6 +29,7 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
     private var written = Place(source.lines, TraceName.of(function), caller, isForeign)
     private val places = arrayListOf(written)
     private val place: Place get() = places.last()
+    var isRepeated = false
     val expressions = ExpressionTranslator(this)
     val calls = CallTranslator(this)
     val functions = FunctionTranslator(this)
@@ -67,12 +69,21 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
         return types.resolve(scope, symbol)
     }
 
-    fun declare(tree: IrTree, node: Int, name: String?, isMutable: Boolean = false): Variable {
-        val variable = Variable(name, types.of(scope, tree[node, Slot.TYPE]), site(tree, node), isMutable)
+    fun declare(tree: IrTree, node: Int, name: String?, isMutable: Boolean = false, isOwner: Boolean = false): Variable {
+        val type = types.of(scope, tree[node, Slot.TYPE])
+        val variable = Variable(name, type, site(tree, node), isMutable, if (isOwner && !isRepeated) owner(tree, node, type) else null)
         variables[tree[node, Slot.SYMBOL]] = variable
         lambdas.lastOrNull()?.declare(variable)
         return variable
     }
+
+    private fun owner(tree: IrTree, node: Int, type: ValueType): Spot? {
+        if (closers == null) return null
+        val closing = types.classOf(scope, tree[node, Slot.TYPE])?.let(contracts::closing) ?: return null
+        return Spot(source, tree[node, Slot.SYMBOL]).also { closers[it] = Closer(closing, type.isNullable) }
+    }
+
+    fun spot(node: Int): Spot? = if (closers == null) null else ClosingPlan.spot(source, tree, node)
 
     fun alias(symbol: Int, variable: Variable) {
         variables[symbol] = variable

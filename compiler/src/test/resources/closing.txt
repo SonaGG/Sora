@@ -1,0 +1,142 @@
+11
+close second
+close first
+close outer
+5
+close inner
+close outer
+10
+loop 0
+close loop 0
+close loop 1
+loop 2
+close loop 2
+close loop 3
+7
+close while 0
+7
+close while 1
+in a
+close a
+in b
+close b
+takes maybe true
+close maybe true
+moved true
+moved false
+close maybe false
+old
+close old
+new
+close new
+close again 0
+again 1
+close again 1
+filled true filled
+close filled
+filled false null
+null
+7
+close present
+close thrown
+caught call
+takes one
+close one
+close two
+caught later
+close moving
+caught argument
+close parameter
+caught body
+kept
+close kept
+caught replacing
+close direct
+caught directly
+close inside
+handles try
+done
+finally
+finishes 7
+close finally
+takes argument
+close argument
+using used
+close used
+after use
+takes given
+close given
+lets kept
+left
+close left
+close right
+close kept
+runnest
+close run
+close each 1
+each 2
+close each 2
+after
+close nest
+7
+shared
+close shared
+close ticket 7
+close circle 3
+lends lent
+lent
+close lent
+close value
+close branch
+5 branch
+absent
+has elvis
+close elvis
+close kind 0
+takes kind 1
+close kind 1
+2
+close kind 2
+close else given
+close else null
+14
+chose first
+close first
+close second
+chose second
+close second
+close first
+close safe
+close result 0
+8
+close result 1
+1
+close result 2
+2
+12
+close 12
+close outer
+close text
+close outer
+ignored
+close row 0
+close row 1
+close condition
+long
+close long
+13
+close temporary
+close held
+4
+lambda
+close lambda
+sees captured
+sees captured
+close sequence
+[8, 9]
+started
+resumed 9
+again
+close suspended
+completes false
+close captured

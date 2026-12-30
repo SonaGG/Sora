@@ -93,57 +93,55 @@ Mixed.kt:12:16: rejected.borrows.Mixed.write changes `this.handle`, which it onl
 Mixed.kt:15:31: rejected.borrows.Mixed.writeShared changes `this.other`, which it only borrows for reading
     borrowed at Mixed.kt:15:5
     Annotate the function with @Exclusive.
-Buffers.kt:22:5: rejected.buffers.forgetsBuffer never closes or moves `buffer`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Buffers.kt:30:19: rejected.buffers.usesSliceAfterClose uses a borrow of `buffer` after it was closed
-    closed at Buffers.kt:29:12
+Buffers.kt:25:19: rejected.buffers.usesSliceAfterClose uses a borrow of `buffer` after it was closed
+    closed at Buffers.kt:24:12
     Read what is needed again, or finish with the borrow first.
-Buffers.kt:37:5: rejected.buffers.returnsSlice returns a borrow of `buffer`
+Buffers.kt:32:5: rejected.buffers.returnsSlice returns a borrow of `buffer`
     Annotate the function with @Borrowed, so that callers know that the result ends with its owner.
-Buffers.kt:41:5: rejected.buffers.writesSharedSlice changes `slice`, which it only borrows for reading
-    borrowed at Buffers.kt:40:23
+Buffers.kt:36:5: rejected.buffers.writesSharedSlice changes `slice`, which it only borrows for reading
+    borrowed at Buffers.kt:35:23
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:45:5: rejected.buffers.writesSharedBuffer changes `buffer`, which it only borrows for reading
-    borrowed at Buffers.kt:44:24
+Buffers.kt:40:5: rejected.buffers.writesSharedBuffer changes `buffer`, which it only borrows for reading
+    borrowed at Buffers.kt:39:24
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:48:83: rejected.buffers.writesInParallel changes `buffer` from several threads at once
-    borrowed at Buffers.kt:48:22
+Buffers.kt:43:83: rejected.buffers.writesInParallel changes `buffer` from several threads at once
+    borrowed at Buffers.kt:43:22
     Give every job its own part of it, or keep it in a Mutex.
-Buffers.kt:50:92: rejected.buffers.keepsSlice changes the global kept in another thread
+Buffers.kt:45:92: rejected.buffers.keepsSlice changes the global kept in another thread
     Keep it in a Mutex or an atomic value.
-Buffers.kt:50:99: rejected.buffers.keepsSlice stores a borrow of `slice` in the global variable `kept`
-    borrowed at Buffers.kt:50:83
+Buffers.kt:45:99: rejected.buffers.keepsSlice stores a borrow of `slice` in the global variable `kept`
+    borrowed at Buffers.kt:45:83
     A borrow ends with the function that received it. Pass the owner on, or copy what is needed.
-Buffers.kt:54:33: rejected.buffers.keepsSliceInVariable stores a borrow of `it` in the field `element` of kotlin.internal.SharedVariableBox
-    borrowed at Buffers.kt:54:24
+Buffers.kt:49:33: rejected.buffers.keepsSliceInVariable stores a borrow of `it` in the field `element` of kotlin.internal.SharedVariableBox
+    borrowed at Buffers.kt:49:24
     A borrow ends with the function that received it. Pass the owner on, or copy what is needed.
-Buffers.kt:60:68: rejected.buffers.changesReceived changes `it`, which it only borrows for reading
-    borrowed at Buffers.kt:60:63
+Buffers.kt:55:68: rejected.buffers.changesReceived changes `it`, which it only borrows for reading
+    borrowed at Buffers.kt:55:63
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:62:67: rejected.buffers.closesReceived closes `it`, which it only borrows
-    borrowed at Buffers.kt:62:62
+Buffers.kt:57:67: rejected.buffers.closesReceived closes `it`, which it only borrows
+    borrowed at Buffers.kt:57:62
     Leave closing to the owner, or take ownership of it.
-Buffers.kt:66:51: rejected.buffers.usesBothInLambda passes `handle` to rejected.buffers.changeAll twice, although one of the uses is exclusive
+Buffers.kt:61:51: rejected.buffers.usesBothInLambda passes `handle` to rejected.buffers.changeAll twice, although one of the uses is exclusive
     Pass two different values, or copy one of them first.
-Buffers.kt:68:65: rejected.buffers.closesByReference closes `p0`, which it only borrows
+Buffers.kt:63:65: rejected.buffers.closesByReference closes `p0`, which it only borrows
     Leave closing to the owner, or take ownership of it.
-Buffers.kt:70:66: rejected.buffers.changesByReference changes `p0`, which it only borrows for reading
+Buffers.kt:65:66: rejected.buffers.changesByReference changes `p0`, which it only borrows for reading
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:72:107: rejected.buffers.passesChangingLambdaOn passes `action`, which may change what it receives, to rejected.buffers.visit, which only lends for reading
+Buffers.kt:67:107: rejected.buffers.passesChangingLambdaOn passes `action`, which may change what it receives, to rejected.buffers.visit, which only lends for reading
     Annotate the parameter of rejected.buffers.visit with @Exclusive, or `action` with @Borrowed.
-Buffers.kt:75:43: rejected.buffers.changesThroughVariable changes `value`, which it only borrows for reading
-    borrowed at Buffers.kt:75:20
+Buffers.kt:70:43: rejected.buffers.changesThroughVariable changes `value`, which it only borrows for reading
+    borrowed at Buffers.kt:70:20
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:79:93: rejected.buffers.invokesWithSharedValue changes `handle`, which it only borrows for reading
-    borrowed at Buffers.kt:79:28
+Buffers.kt:74:93: rejected.buffers.invokesWithSharedValue changes `handle`, which it only borrows for reading
+    borrowed at Buffers.kt:74:28
     Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
-Buffers.kt:81:74: rejected.buffers.consumesReceived passes a borrow of `it` to rejected.buffers.consume, which takes ownership of `handle`
-    borrowed at Buffers.kt:81:64
+Buffers.kt:76:74: rejected.buffers.consumesReceived passes a borrow of `it` to rejected.buffers.consume, which takes ownership of `handle`
+    borrowed at Buffers.kt:76:64
     Pass a value that this function owns, or annotate `handle` with @Borrowed.
-Buffers.kt:85:92: rejected.buffers.invokesTwice passes `handle` to a function value twice, although one of the uses is exclusive
+Buffers.kt:80:92: rejected.buffers.invokesTwice passes `handle` to a function value twice, although one of the uses is exclusive
     Pass two different values, or copy one of them first.
-Buffers.kt:89:5: rejected.buffers.closesAfterInvoking uses `handle` after it was closed
-    closed at Buffers.kt:88:12
+Buffers.kt:84:5: rejected.buffers.closesAfterInvoking uses `handle` after it was closed
+    closed at Buffers.kt:83:12
     Use it before, or give the variable a new value.
 Classes.kt:9:55: rejected.classes.movesField closes `holder.handle`, which it only borrows
     borrowed at Classes.kt:9:16
@@ -230,16 +228,19 @@ Lists.kt:60:23: rejected.lists.closesLentElement closes `list`, which it only bo
     Leave closing to the owner, or take ownership of it.
 Lists.kt:66:10: rejected.lists.dropsRemoved never closes or moves the Handle created here
     Keep it in a variable and close it, or call use { } on it.
-Lists.kt:71:5: rejected.lists.neverCloses never closes or moves `list`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Interrupted.kt:8:13: rejected.moves.swallows closes or moves `lost` only on some paths
-    closed at Interrupted.kt:10:18
-    lost when an exception leaves the block at Interrupted.kt:6:5
+Automatic.kt:19:18: rejected.moves.usesAfterBlock uses `inner` after the end of its block, where it was closed
+    created at Automatic.kt:16:9
+    Move the variable out of the block, or copy what is needed.
+Automatic.kt:20:17: rejected.moves.usesAfterBlock uses `inner` after the end of its block, where it was closed
+    created at Automatic.kt:16:9
+    Move the variable out of the block, or copy what is needed.
+Automatic.kt:30:5: rejected.moves.movesInBorrowedLambda closes or moves `handle` only on some paths
+    closed at Automatic.kt:31:23
     Close or move it on the other paths too.
-Interrupted.kt:18:5: rejected.moves.throwsInside closes or moves `lost` only on some paths
-    closed at Interrupted.kt:20:10
-    left by an exception at Interrupted.kt:19:25
-    Close or move it on the other paths too.
+Automatic.kt:31:23: rejected.moves.movesInBorrowedLambda closes `handle` twice, because some paths already closed it
+    Close it once on every path.
+Automatic.kt:43:5: rejected.moves.returnsPart returns a borrow of `handle` as an owned value
+    Annotate the function with @Borrowed, or return a value that it owns.
 Leaking.kt:8:32: rejected.moves.Leaking.close does not close or move the field `handle`
     Every owned part must be closed exactly once.
 Moves.kt:11:20: rejected.moves.useAfterMove uses `handle` after it was moved
@@ -251,79 +252,38 @@ Moves.kt:17:20: rejected.moves.useAfterAssignment uses `handle` after it was mov
 Moves.kt:24:12: rejected.moves.doubleClose closes `handle` twice
     closed at Moves.kt:23:12
     Close it once on every path.
-Moves.kt:28:5: rejected.moves.conditionalMove closes or moves `handle` only on some paths
-    moved at Moves.kt:29:23
-    Close or move it on the other paths too.
-Moves.kt:35:20: rejected.moves.conditionalUse uses `handle` after it was closed on some paths
-    closed at Moves.kt:34:22
+Moves.kt:30:20: rejected.moves.conditionalUse uses `handle` after it was closed on some paths
+    closed at Moves.kt:29:22
     Do the same on every path, or use it before.
-Moves.kt:36:12: rejected.moves.conditionalUse closes `handle` twice, because some paths already closed it
-    closed at Moves.kt:34:22
+Moves.kt:31:12: rejected.moves.conditionalUse closes `handle` twice, because some paths already closed it
+    closed at Moves.kt:29:22
     Close it once on every path.
-Moves.kt:40:5: rejected.moves.leaks never closes or moves `handle`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:45:5: rejected.moves.leaksResult never closes or moves the Handle created here
+Moves.kt:35:5: rejected.moves.leaksResult never closes or moves the Handle created here
     Keep it in a variable and close it, or call use { } on it.
-Moves.kt:49:5: rejected.moves.leaksEarly never closes or moves `handle`
-    left at Moves.kt:50:15
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:56:5: rejected.moves.leaksWhenThrowing never closes or moves `handle`
-    left by an exception at Moves.kt:57:15
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:62:5: rejected.moves.leaksWhenFailing never closes or moves `handle`
-    left by an exception at Moves.kt:63:15
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:69:9: rejected.moves.leaksWhenCaught closes or moves `handle` only on some paths
-    closed at Moves.kt:71:16
-    lost when an exception leaves the block at Moves.kt:68:5
-    Close or move it on the other paths too.
-Moves.kt:78:5: rejected.moves.movesInLoop closes or moves `handle` only on some paths
-    moved at Moves.kt:79:34
-    Close or move it on the other paths too.
-Moves.kt:79:34: rejected.moves.movesInLoop uses `handle` after it was moved on some paths
+Moves.kt:40:34: rejected.moves.movesInLoop uses `handle` after it was moved on some paths
     Do the same on every path, or use it before.
-Moves.kt:83:5: rejected.moves.movesInWhen closes or moves `handle` only on some paths
-    closed at Moves.kt:85:21
-    Close or move it on the other paths too.
-Moves.kt:96:16: rejected.moves.movesInFinally uses `handle` after it was moved
-    moved at Moves.kt:94:17
+Moves.kt:48:16: rejected.moves.movesInFinally uses `handle` after it was moved
+    moved at Moves.kt:46:17
     Use it before, or give the variable a new value.
-Moves.kt:101:5: rejected.moves.movesInInlineLambda closes or moves `handle` only on some paths
-    moved at Moves.kt:102:36
-    Close or move it on the other paths too.
-Moves.kt:102:36: rejected.moves.movesInInlineLambda uses `handle` after it was moved on some paths
+Moves.kt:54:36: rejected.moves.movesInInlineLambda uses `handle` after it was moved on some paths
     Do the same on every path, or use it before.
-Moves.kt:106:5: rejected.moves.movesInElvis closes or moves `handle` only on some paths
-    moved at Moves.kt:107:25
-    Close or move it on the other paths too.
-Moves.kt:113:5: rejected.moves.overwrites assigns a new value to `handle`, which still owns its old one
-    created at Moves.kt:112:5
-    Close or move the old value first.
-Moves.kt:119:26: rejected.moves.overwritesInLoop assigns a new value to `handle`, which still owns its old one
-    created at Moves.kt:118:5
-    Close or move the old value first.
-Moves.kt:125:12: rejected.moves.closesInsideUse closes `handle` twice
-    closed at Moves.kt:125:21
+Moves.kt:59:12: rejected.moves.closesInsideUse closes `handle` twice
+    closed at Moves.kt:59:21
     in kotlin.use (AutoCloseable.kt)
     Close it once on every path.
-Moves.kt:131:12: rejected.moves.closesAfterUse closes `handle` twice
+Moves.kt:65:12: rejected.moves.closesAfterUse closes `handle` twice
     closed at AutoCloseable.kt
     Close it once on every path.
-Moves.kt:135:5: rejected.moves.forgetsNullable never closes or moves `handle`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:140:26: rejected.moves.keepsInList passes the Handle created here to kotlin.collections.listOf as `element`, which could keep it
+Moves.kt:69:26: rejected.moves.keepsInList passes the Handle created here to kotlin.collections.listOf as `element`, which could keep it
     Annotate the parameter with @Borrowed when the function only uses it, or with @Consumes when it becomes the owner.
-Moves.kt:144:40: rejected.moves.keepsInGeneric returns the Handle created here, but its result type kotlin.Any is not @Owned
+Moves.kt:73:40: rejected.moves.keepsInGeneric returns the Handle created here, but its result type kotlin.Any is not @Owned
     Declare the owned class as the result, or annotate the function with @Owned.
-Moves.kt:146:61: rejected.moves.returnsBorrow returns a borrow of `handle` as an owned value
+Moves.kt:75:61: rejected.moves.returnsBorrow returns a borrow of `handle` as an owned value
     Annotate the function with @Borrowed, or return a value that it owns.
-Moves.kt:148:53: rejected.moves.closesBorrow closes `handle`, which it only borrows
-    borrowed at Moves.kt:148:18
+Moves.kt:77:53: rejected.moves.closesBorrow closes `handle`, which it only borrows
+    borrowed at Moves.kt:77:18
     Leave closing to the owner, or take ownership of it.
-Moves.kt:150:15: rejected.moves.neverUses never closes or moves `handle`
-    left at Moves.kt:150:37
-    Call close(), wrap the code in use { }, or move it to another owner.
-Moves.kt:152:22: rejected.moves.global stores an owned value in the global variable `global`, which nothing closes
+Moves.kt:79:22: rejected.moves.global stores an owned value in the global variable `global`, which nothing closes
     Make it a val, or keep it in a Mutex.
 Ordinary.kt:5:16: rejected.moves.Ordinary.<init> stores an owned value in `handle`, but rejected.moves.Ordinary is not @Owned, so nothing closes it
     Annotate rejected.moves.Ordinary with @Owned and close the field in its close().
@@ -499,73 +459,50 @@ Tricky.kt:15:26: rejected.tricky.closesInLambdaTwice closes `handle` twice
 Tricky.kt:25:24: rejected.tricky.usesInFinallyAfterReturn uses `handle` after it was moved
     moved at Tricky.kt:23:16
     Use it before, or give the variable a new value.
-Tricky.kt:31:9: rejected.tricky.leaksInBreak never closes or moves `handle`
-    left at Tricky.kt:32:36
-    Call close(), wrap the code in use { }, or move it to another owner.
-Tricky.kt:39:9: rejected.tricky.leaksInLabeledContinue never closes or moves `handle`
-    left at Tricky.kt:40:54
-    Call close(), wrap the code in use { }, or move it to another owner.
-Tricky.kt:49:27: rejected.tricky.usesOnSecondIteration uses `borrowed` after it was closed
-    closed at Tricky.kt:51:16
+Tricky.kt:33:27: rejected.tricky.usesOnSecondIteration uses `borrowed` after it was closed
+    closed at Tricky.kt:35:16
     Read what is needed again, or finish with the borrow first.
-Tricky.kt:58:53: rejected.tricky.returnsLambdaResult returns the Handle created here, but its result type kotlin.Any is not @Owned
+Tricky.kt:42:53: rejected.tricky.returnsLambdaResult returns the Handle created here, but its result type kotlin.Any is not @Owned
     Declare the owned class as the result, or annotate the function with @Owned.
-Tricky.kt:62:5: rejected.tricky.borrowEscapesThroughVariable returns a borrow of `handle`
+Tricky.kt:46:5: rejected.tricky.borrowEscapesThroughVariable returns a borrow of `handle`
     Annotate the function with @Borrowed, so that callers know that the result ends with its owner.
-Tricky.kt:66:5: rejected.tricky.assignsToOuter never closes or moves `kept`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Tricky.kt:67:17: rejected.tricky.assignsToOuter uses the Handle created here after it was moved
-    moved at Tricky.kt:67:30
+Tricky.kt:51:17: rejected.tricky.assignsToOuter uses the Handle created here after it was moved
+    moved at Tricky.kt:51:30
     in kotlin.use (AutoCloseable.kt)
     Use it before, or give the variable a new value.
-Tricky.kt:72:5: rejected.tricky.ambiguous closes or moves `first` only on some paths
-    moved at Tricky.kt:74:28
-    Close or move it on the other paths too.
-Tricky.kt:73:5: rejected.tricky.ambiguous closes or moves `second` only on some paths
-    moved at Tricky.kt:74:39
-    Close or move it on the other paths too.
-Tricky.kt:79:5: rejected.tricky.ambiguousBorrow keeps `chosen`, which it owns on one path and only borrows on another
+Tricky.kt:56:5: rejected.tricky.ambiguousBorrow keeps `chosen`, which it owns on one path and only borrows on another
     Handle the two cases in separate branches.
-Tricky.kt:84:5: rejected.tricky.nullableWithoutTest closes or moves `handle` only on some paths
-    closed at Tricky.kt:85:23
-    Close or move it on the other paths too.
-Tricky.kt:89:5: rejected.tricky.closesOnlyWhenNotNull never closes or moves `handle`
-    Call close(), wrap the code in use { }, or move it to another owner.
-Tricky.kt:95:5: rejected.tricky.whenWithoutElse closes or moves `handle` only on some paths
-    moved at Tricky.kt:97:14
-    left at Tricky.kt:96:5
-    Close or move it on the other paths too.
-Tricky.kt:105:24: rejected.tricky.argumentAfterMove uses `handle` after it was moved
-    moved at Tricky.kt:105:16
+Tricky.kt:62:24: rejected.tricky.argumentAfterMove uses `handle` after it was moved
+    moved at Tricky.kt:62:16
     Use it before, or give the variable a new value.
-Tricky.kt:113:55: rejected.tricky.changedWhileArgument uses a borrow of `handle` after it was changed
-    changed at Tricky.kt:113:89
+Tricky.kt:70:55: rejected.tricky.changedWhileArgument uses a borrow of `handle` after it was changed
+    changed at Tricky.kt:70:89
     Read what is needed again, or finish with the borrow first.
-Tricky.kt:121:5: rejected.tricky.throughGeneric gets rejected.Handle from rejected.tricky.identity, which does not say who owns it
+Tricky.kt:78:5: rejected.tricky.throughGeneric gets rejected.Handle from rejected.tricky.identity, which does not say who owns it
     Annotate the function with @Owned when the caller becomes the owner, or with @Borrowed.
-Tricky.kt:121:14: rejected.tricky.throughGeneric passes `handle` to rejected.tricky.identity as `value`, which could keep it
-    created at Tricky.kt:120:5
+Tricky.kt:78:14: rejected.tricky.throughGeneric passes `handle` to rejected.tricky.identity as `value`, which could keep it
+    created at Tricky.kt:77:5
     Annotate the parameter with @Borrowed when the function only uses it, or with @Consumes when it becomes the owner.
-Tricky.kt:125:16: rejected.tricky.inPair passes the Handle created here to kotlin.to as its receiver, which could keep it
+Tricky.kt:82:16: rejected.tricky.inPair passes the Handle created here to kotlin.to as its receiver, which could keep it
     Annotate the parameter with @Borrowed when the function only uses it, or with @Consumes when it becomes the owner.
-Tricky.kt:130:27: rejected.tricky.inVararg stores the Handle created here in an array
+Tricky.kt:87:27: rejected.tricky.inVararg stores the Handle created here in an array
     Keep it in a variable or in a field of a class with @Owned.
-Tricky.kt:130:40: rejected.tricky.inVararg stores the Handle created here in an array
+Tricky.kt:87:40: rejected.tricky.inVararg stores the Handle created here in an array
     Keep it in a variable or in a field of a class with @Owned.
-Tricky.kt:134:31: rejected.tricky.inTemplate never closes or moves the Handle created here
-    left at Tricky.kt:134:44
+Tricky.kt:91:31: rejected.tricky.inTemplate never closes or moves the Handle created here
+    left at Tricky.kt:91:44
     Keep it in a variable and close it, or call use { } on it.
-Tricky.kt:137:19: rejected.tricky.lazily.<get-handle> gets rejected.Handle from kotlin.getValue, which does not say who owns it
+Tricky.kt:94:19: rejected.tricky.lazily.<get-handle> gets rejected.Handle from kotlin.getValue, which does not say who owns it
     Annotate the function with @Owned when the caller becomes the owner, or with @Borrowed.
-Tricky.kt:137:24: rejected.tricky.lazily creates a function value that returns rejected.Handle, and nothing says whether that function keeps it
+Tricky.kt:94:24: rejected.tricky.lazily creates a function value that returns rejected.Handle, and nothing says whether that function keeps it
     Annotate the lambda parameter with @Borrowed, make the function that takes it inline, or use a class with @Owned or an interface with annotated parameters.
-Tricky.kt:138:13: rejected.tricky.lazily never closes or moves the Handle created here
+Tricky.kt:95:13: rejected.tricky.lazily never closes or moves the Handle created here
     Keep it in a variable and close it, or call use { } on it.
-Tricky.kt:146:28: rejected.tricky.nestedJob uses `handle` after it was moved into a job
-    moved into a job at Tricky.kt:145:28
+Tricky.kt:103:28: rejected.tricky.nestedJob uses `handle` after it was moved into a job
+    moved into a job at Tricky.kt:102:28
     Use it before, or give the variable a new value.
-Tricky.kt:156:16: rejected.tricky.closesInCatch closes `handle` twice
-    closed at Tricky.kt:154:16
+Tricky.kt:113:16: rejected.tricky.closesInCatch closes `handle` twice
+    closed at Tricky.kt:111:16
     Close it once on every path.
-Tricky.kt:162:47: rejected.tricky.<get-computedHandle> returns a borrow of the Handle created here, which ends with this function
+Tricky.kt:119:47: rejected.tricky.<get-computedHandle> returns a borrow of the Handle created here, which ends with this function
     Return the owner instead.

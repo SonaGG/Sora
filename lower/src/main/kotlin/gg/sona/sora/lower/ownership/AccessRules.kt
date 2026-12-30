@@ -32,6 +32,10 @@ internal class AccessRules(private val walk: OwnershipWalk) {
             violations.report(site, "uses ${loan.describe()} after it $ending", listOf("borrowed" to loan.cell.site), "Finish with it inside of the lambda, or copy what is needed.")
             isPresent = false
         }
+        if (loan.cell.isClosed && loan.cell !in state.cells) {
+            violations.report(site, "uses ${loan.describe()} after the end of its block, where it was closed", listOf("created" to loan.cell.site), "Move the variable out of the block, or copy what is needed.")
+            isPresent = false
+        }
         for (cell in listOfNotNull(loan.cell, loan.cell.parent)) {
             val status = state.cells[cell] ?: continue
             val gone = status.gone ?: continue

@@ -21,11 +21,11 @@ internal sealed interface Step {
 
     class Uncertain(override val site: Site, val value: Step) : Step
 
-    class Read(override val site: Site, val variable: Variable) : Step
+    class Read(override val site: Site, val variable: Variable, val spot: Spot? = null) : Step
 
     class Declare(override val site: Site, val variable: Variable, val value: Step?, val moves: Boolean) : Step
 
-    class Assign(override val site: Site, val variable: Variable, val value: Step) : Step
+    class Assign(override val site: Site, val variable: Variable, val value: Step, val spot: Spot? = null) : Step
 
     class ReadField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType) : Step
 

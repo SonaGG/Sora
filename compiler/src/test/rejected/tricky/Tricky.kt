@@ -26,22 +26,6 @@ fun usesInFinallyAfterReturn(): Handle {
     }
 }
 
-fun leaksInBreak() {
-    while (true) {
-        val handle = Handle("a")
-        if (handle.name.isEmpty()) break
-        handle.close()
-    }
-}
-
-fun leaksInLabeledContinue(count: Int) {
-    outer@ for (row in 0..<count) {
-        val handle = Handle("a")
-        for (column in 0..<count) if (column == row) continue@outer
-        handle.close()
-    }
-}
-
 fun usesOnSecondIteration(count: Int) {
     var borrowed: Handle? = null
     for (index in 0..<count) {
@@ -68,36 +52,9 @@ fun assignsToOuter() {
     println(kept?.name)
 }
 
-fun ambiguous(flag: Boolean) {
-    val first = Handle("a")
-    val second = Handle("b")
-    val chosen = if (flag) first else second
-    chosen.close()
-}
-
 fun ambiguousBorrow(flag: Boolean, @Borrowed borrowed: Handle) {
     val chosen = if (flag) borrowed else Handle("b")
     println(chosen.name)
-}
-
-fun nullableWithoutTest(flag: Boolean) {
-    val handle = if (flag) Handle("a") else null
-    if (flag) handle?.close()
-}
-
-fun closesOnlyWhenNotNull(flag: Boolean) {
-    val handle = if (flag) Handle("a") else null
-    if (handle == null) return
-    println(handle.name)
-}
-
-fun whenWithoutElse(kind: Int): Int {
-    val handle = Handle("a")
-    return when (kind) {
-        0 -> handle.finish().length
-        1 -> 1
-        else -> 2.also { handle.close() }
-    }
 }
 
 fun argumentAfterMove() {

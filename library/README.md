@@ -80,8 +80,9 @@ positions[3] = positions[3].copy(y = 1f)
 ## Ownership and borrows
 
 These annotations are optional. Sora checks code that uses them and refuses to build programs that break the rules, in debug
-and in release builds. The check changes nothing in the program: every `close()` is written in the source. Other compilers
-ignore the annotations, so the same source runs there without the check.
+and in release builds. It also closes owned values where their variable ends, so `close()` is only needed to do it earlier. Other
+compilers ignore the annotations: the same source runs there, but nothing is checked and only a written `close()` or `use { }`
+closes a value.
 
 ```kotlin
 @Owned
@@ -103,9 +104,11 @@ fun main() {
     texture.use()
     val other = texture
     draw(texture)
-    other.close()
+    println(other.uses)
 }
 ```
+
+Sora calls `other.close()` at the end of `main`.
 
 The second `draw` is refused:
 
@@ -135,8 +138,12 @@ functions that the program never calls.
 
 - **Moving**: assigning an owned value to another variable, returning it, storing it in a field of an owned class and passing
   it to a parameter move it. A parameter with an owned type takes ownership unless it says `@Borrowed` or `@Exclusive`.
-- **Closing**: every path must close or move the value exactly once, also paths with `return`, `break` and `throw`. `use { }`
-  counts as closing. When only one branch moves a value, the code after it can not use it.
+- **Closing** is automatic. A variable or parameter that still owns its value closes it at the end of its block, also when the
+  block ends with `return`, `break`, `continue` or an exception. The variable that was declared last closes first. A new value
+  for a `var` closes the old one. Calling `close()` or `use { }` earlier is allowed, but nothing can close a value twice. When
+  only one branch moves a value, the code after it can not use it.
+- **Close it yourself** when a value has no variable, as in `Texture(1).id`, when a lambda that is not inlined moves it, and in
+  `tailrec` functions. The build fails when such a value stays open.
 - **Owned fields**: only owned classes can have them, and their `close()` must close each one. To take a value out of a `var`,
   store a new one before other code runs.
 - **Methods** borrow `this`. They need `@Exclusive` to change it and `@Consumes` to close it. Setters count as `@Exclusive`.
@@ -153,8 +160,6 @@ functions that the program never calls.
 val shared = Arc(Texture(1))
 val second = shared.clone()
 draw(second.value)
-second.close()
-shared.close()
 ```
 
 `Arc<T>` shares one value. `clone()` counts one more owner and allocates nothing, `close()` counts one less, and the last one
@@ -167,7 +172,6 @@ memory of the content until the collector frees both.
 ```kotlin
 val names = Mutex(ArrayList<String>())
 names.withLock { it.add("a") }
-names.close()
 ```
 
 A thread that locks a `Mutex` twice waits forever, and waiting threads continue in no fixed order.
@@ -226,13 +230,12 @@ OwnedList<Enemy>().use { enemies ->
     enemies.updateEach { it.move() }
     enemies.removeAll { it.life == 0 }
     val strongest = enemies.removeAt(0)
-    strongest.close()
+    println(strongest.life)
 }
 ```
 
 `OwnedList<T>` is a list that grows and owns its elements. `add` moves a value into it. `close()`, `clear()`, `removeAll { }` and
-`list[i] = x` close what they remove. `removeAt`, `swapRemove`, `removeLast` and `replace` give the element to the caller, who
-closes it. `list[i]` and `forEach { }` lend elements for reading, `exclusive(i)` and `updateEach { }` for changing them. The build
+`list[i] = x` close what they remove. `removeAt`, `swapRemove`, `removeLast` and `replace` give the element to the caller. `list[i]` and `forEach { }` lend elements for reading, `exclusive(i)` and `updateEach { }` for changing them. The build
 fails when the source changes or closes the list while an element is lent. The list also works in programs without a collector.
 
 ### From Rust
@@ -240,7 +243,7 @@ fails when the source changes or closes the list while an element is lent. The l
 | Rust | Here |
 | --- | --- |
 | `struct` that is not `Copy` | `@Owned class` |
-| `Drop` | `close()`, which the source calls itself or through `use { }` |
+| `Drop` | `close()`, which runs where the variable ends |
 | `fn f(x: T)` | `fun f(x: T)` or `@Consumes x: T` |
 | `fn f(x: &T)` | `fun f(@Borrowed x: T)` |
 | `fn f(x: &mut T)` | `fun f(@Exclusive x: T)` |
@@ -258,8 +261,8 @@ fails when the source changes or closes the list while an element is lent. The l
 
 ### What is not checked
 
-- **Exceptions from calls**: a value that is open when a called function throws stays open, and Sora does not report it. Use
-  `use { }` when that matters. Only a `throw` in the checked code itself counts as a path.
+- **Exceptions** close the variables they pass, but not a value without a variable, such as the first argument in
+  `join(Texture(1), load())` when `load` throws. Values that a constructor already stored when it throws also stay open.
 - **Ordinary classes**: a method or extension function of a class without annotations could keep a borrowed `this`. An
   ordinary object that was moved into an `Arc` or `Mutex` can still be reached through other references to it.
 - **Files without annotations**: they can keep and close owned values that reach them as `Any` or through a type parameter.
@@ -303,8 +306,7 @@ in all files of the program.
 - **Not possible** at any other time: arrays, collections, joined strings, `Weak`, coroutines, lambdas that are kept, and numbers
   that are stored as `Any`. Create collections of a fixed size once in a top-level property. Use `OwnedList` for owned
   objects and `NativeBuffer` for plain values.
-- **Exceptions** are for errors. A program that throws in every frame slowly uses more memory. An owned value that is open when an
-  exception passes is not freed either, unless `use { }` closes it.
+- **Exceptions** are for errors. A program that throws in every frame slowly uses more memory.
 - **Constructors** that throw do not free the object that they were creating.
 - **Two `Arc` that own each other** are never freed.
 - **Text**: `println` prints constants. `TextBuffer` builds everything else, and one buffer can be used again for every frame:

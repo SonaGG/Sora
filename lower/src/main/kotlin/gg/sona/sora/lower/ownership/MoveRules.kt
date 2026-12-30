@@ -9,10 +9,10 @@ internal class MoveRules(private val walk: OwnershipWalk) {
             val notes = content.loans.map { "${it.describe()} was created" to it.cell.site }
             violations.report(site, "moves a value that can be ${content.loans.joinToString(" or ") { it.describe() }}", notes, "Move each of them in its own branch.")
         }
-        return content.loans.map { consume(it, departure, site, receiver) }.reduce(Status::or)
+        return content.loans.map { consume(it, content, departure, site, receiver) }.reduce(Status::or)
     }
 
-    private fun consume(loan: Loan, departure: Departure, site: Site, receiver: Cell?): Status {
+    private fun consume(loan: Loan, content: Content, departure: Departure, site: Site, receiver: Cell?): Status {
         val state = checkNotNull(walk.state)
         val cell = loan.cell
         val status = state.cells[cell] ?: return Status(isLive = true)
@@ -26,6 +26,7 @@ internal class MoveRules(private val walk: OwnershipWalk) {
         walk.access.requireComplete(loan, site)
         walk.access.requireFree(loan, Mode.OWNED, site)
         for (recorder in walk.recorders) recorder.move(cell, site)
+        cell.owner?.let { if (walk.isShut(cell)) walk.closings.refuse(it) else walk.closings.move(content, it) }
         leave(cell, Gone(departure, site, receiver))
         return Status(isLive = status.isLive || !status.isEmpty, isEmpty = status.isEmpty)
     }
@@ -58,12 +59,19 @@ internal class MoveRules(private val walk: OwnershipWalk) {
 
     fun endScope(depth: Int, site: Site, exit: String? = null) {
         val state = walk.state ?: return
-        for (cell in state.cells.keys.filter { it.depth > depth && it.parent == null }) {
+        for (cell in state.cells.keys.filter { it.depth > depth && it.parent == null }.reversed()) {
             requireGone(state, cell, site, exit)
+            if (cell.owner != null && state.cells[cell]?.isLive == true) close(cell, site)
             state.cells.remove(cell)
             cell.ending?.let { end(Loan.whole(cell), Broken(it, site)) }
             state.holds.removeAll { it.holder === cell }
         }
+    }
+
+    private fun close(cell: Cell, site: Site) {
+        walk.access.requireFree(Loan.whole(cell), Mode.OWNED, site)
+        end(Loan.whole(cell), Broken("was closed", site))
+        cell.isClosed = true
     }
 
     fun requireGone(state: State, cell: Cell, site: Site, exit: String?) {
@@ -79,6 +87,7 @@ internal class MoveRules(private val walk: OwnershipWalk) {
         val subject = if (isHidden) "the ${cell.type.name.substringAfterLast('.')} created here" else cell.describe()
         val notes = listOfNotNull(cell.origin.takeUnless { isHidden }, gone?.let { it.departure.past to it.site }, exit?.let { it to site })
         val problem = if (gone == null) "never closes or moves $subject" else "closes or moves $subject only on some paths"
-        violations.report(if (isHidden) cell.site.visible else cell.site, problem, notes, advice)
+        val report = { violations.report(if (isHidden) cell.site.visible else cell.site, problem, notes, advice) }
+        cell.owner?.let { walk.closings.require(it, isPartial = gone != null, report) } ?: report()
     }
 }

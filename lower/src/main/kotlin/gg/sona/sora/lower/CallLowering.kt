@@ -120,6 +120,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         captured.forEachIndexed { index, capture -> values[index] = function.captured(capture) }
         var count = captured.size
         val lent = ArrayList<Int>()
+        val given = ArrayList<ClosingRegion>(0)
         for (index in isMissing.indices) {
             if (isMissing[index]) continue
             val vararg = omitted[index]
@@ -127,12 +128,14 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             context.isOwning = isLent || manual != null && manual.gives(callee, callee.parameters[index])
             if (isLent) context.lent = lent
             values[count++] = if (vararg != null) builder.objectAddress(program.arrays.empty(vararg))
-            else function.lower(nodes[index], full.parameters[index + skipped])
+            else function.closings.lend(nodes[index]) { function.lower(nodes[index], full.parameters[index + skipped]) }
+            function.closings.takeLent()?.let(given::add)
             context.isOwning = false
             context.lent = null
             if (!flow.isReachable) return null
             if (isLent) lent += values[count - 1]
         }
+        given.forEach(function.closings::give)
         if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values, lent)
         val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || isMissing.getOrNull(index - skipped) != true }, full.result)
         return CallArguments(target, signature, program.defaults(target, isMissing, signature), values, lent)
@@ -223,6 +226,13 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun omittedVararg(callee: Declaration, parameter: Int): ArrayType? {
         val isPlainVararg = callee.tree[parameter, Slot.VARARG_ELEMENT_TYPE] != IrTree.NONE && callee.tree[parameter, Slot.INITIALIZER] == IrTree.NONE
         return if (isPlainVararg) ArrayType.ofVararg(program.types.className(callee.scope, callee.tree[parameter, Slot.TYPE])) else null
+    }
+
+    fun close(callee: Declaration, value: Int, representation: Representation) {
+        val signature = program.signature(callee)
+        val receiver = function.coerce(value, representation, signature.parameters.first())
+        if (!flow.isReachable) return
+        if (callee.isVirtual) invoke(program.dispatch.selector(callee).index, signature, intArrayOf(receiver)) else direct(callee, signature, intArrayOf(receiver))
     }
 
     private fun callSuper(qualifier: SymbolReference, arguments: CallArguments): Int {

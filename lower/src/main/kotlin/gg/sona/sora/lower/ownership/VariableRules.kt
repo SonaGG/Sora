@@ -9,8 +9,9 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         val state = checkNotNull(walk.state)
         val variable = step.variable
         val content = state.contents[variable] ?: outer(variable, step.site)
+        walk.closings.read(step)
         if (!step.site.isTrusted) reservations.firstOrNull { it.covers(root(variable), content) }?.let { violations.reportTwice(it.site, content, root(variable), it.name) }
-        return if (content.variable === variable) content else content.copy(variable = variable)
+        return content.copy(variable = variable, read = if (step.spot == null) content.read else step)
     }
 
     private fun root(variable: Variable): Variable = aliases[variable] ?: variable
@@ -44,7 +45,9 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         val sink = Sink(walk, cell, Departure.MOVED)
         if (value == null) walk.state?.cells?.put(cell, Status.EMPTY) else walk.evaluate(value, sink)
         val state = walk.state ?: return Content.PLAIN
-        state.contents[variable] = sink.content(step.site)
+        val content = sink.content(step.site)
+        state.contents[variable] = content
+        variable.owner?.let { walk.closings.give(it, it, isOwned = value != null && content.loans.singleOrNull()?.cell === cell) }
         return Content.PLAIN
     }
 
@@ -61,7 +64,9 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         val owner = current?.loans?.singleOrNull { it.isWhole && it.access == Mode.OWNED }?.cell
         if (owner != null) replace(owner, step.site)
         if (content.isTracked && walk.outerContent(variable) != null) walk.refuseKeeping(content, step.site, "the captured variable `${variable.name}`")
-        if (content.loans.singleOrNull()?.cell !== temporary) {
+        val isOwned = content.loans.singleOrNull()?.cell === temporary
+        give(step, owner, isOwned)
+        if (!isOwned) {
             if (owner != null) state.cells[owner] = Status.EMPTY
             state.contents[variable] = if (content.isTracked || owner == null) content else Content.of(Loan.whole(owner))
             return Content.PLAIN
@@ -72,12 +77,20 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         return Content.PLAIN
     }
 
+    private fun give(step: Step.Assign, cell: Cell?, isOwned: Boolean) {
+        val owner = step.variable.owner ?: return
+        val isOutside = walk.barriers.isNotEmpty() && (cell == null || walk.isShut(cell))
+        if (step.spot == null || isOutside) walk.closings.refuse(owner) else walk.closings.give(step.spot, owner, isOwned)
+    }
+
     private fun replace(owner: Cell, site: Site) {
         val state = checkNotNull(walk.state)
         val status = state.cells[owner] ?: return
         if (status.isLive) {
             val notes = listOfNotNull(owner.origin, status.gone?.let { "${it.departure.past} on another path" to it.site })
-            violations.report(site, "assigns a new value to ${owner.describe()}, which still owns its old one", notes, "Close or move the old value first.")
+            val report = { violations.report(site, "assigns a new value to ${owner.describe()}, which still owns its old one", notes, "Close or move the old value first.") }
+            owner.owner?.let { walk.closings.require(it, isPartial = status.gone != null, report) } ?: report()
+            walk.access.requireFree(Loan.whole(owner), Mode.OWNED, site)
         }
         walk.moves.end(Loan.whole(owner), Broken("was replaced", site))
         for (recorder in walk.recorders) recorder.note(Loan.whole(owner), Mode.EXCLUSIVE, site)

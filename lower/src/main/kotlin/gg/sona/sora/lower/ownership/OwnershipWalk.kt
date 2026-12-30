@@ -9,6 +9,8 @@ internal class OwnershipWalk(val function: CheckedFunction, val violations: Viol
     var self: Cell? = null
     val frames = ArrayList<Frame>()
     val recorders = ArrayList<Recorder>()
+    val barriers = ArrayList<Set<Cell>>()
+    val closings: Closings get() = violations.closings
     val access = AccessRules(this)
     val moves = MoveRules(this)
     val lambdas = LambdaRules(this)
@@ -21,7 +23,18 @@ internal class OwnershipWalk(val function: CheckedFunction, val violations: Viol
     private val statics = HashMap<String, Cell>()
 
     fun cell(key: Any, name: String?, type: ValueType, site: Site, access: Mode = Mode.OWNED): Cell =
-        cells.getOrPut(key) { Cell(name, type, site, access) }.also { it.depth = depth }
+        cells.getOrPut(key) { Cell(name, type, site, access) }.also {
+            it.depth = depth
+            it.isClosed = false
+            if (key is Variable && access == Mode.OWNED && !site.isTrusted) it.owner = key.owner
+        }
+
+    fun isShut(cell: Cell): Boolean = barriers.any { cell in it }
+
+    inline fun <T> shut(cells: Collection<Cell>, action: () -> T): T {
+        barriers.add(cells.toSet())
+        return action().also { barriers.removeLast() }
+    }
 
     fun static(name: String, type: ValueType, site: Site): Loan =
         Loan(statics.getOrPut(name) { Cell(name, type, site, Mode.SHARED) }, emptyList(), Mode.SHARED, isWhole = false, type)

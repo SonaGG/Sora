@@ -1,5 +1,6 @@
 package gg.sona.sora.lower.ownership.ir
 
+import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.lower.Annotations
@@ -31,6 +32,10 @@ internal class Contracts(private val types: TypeFacts) {
         if (function.kind != NodeKind.FUNCTION || function.simpleName != "close" || function.regularParameterCount != 0) return false
         val owner = function.owner ?: return false
         return types.ownership(owner) == Ownership.OWNED || isCloseable(owner)
+    }
+
+    fun closing(type: Declaration): Declaration? = if (type.isSynthetic) null else types.resolver.ancestors(type).firstNotNullOfOrNull { ancestor ->
+        ancestor.functions.firstOrNull { isClosing(it) && !it.isSuspend && (it.isAbstract || it[Slot.BODY] != IrTree.NONE) }
     }
 
     fun isCloseable(type: Declaration): Boolean = !type.isSynthetic && types.resolver.ancestors(type).any { it.name == CLOSEABLE }

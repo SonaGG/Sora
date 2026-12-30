@@ -7,6 +7,8 @@ internal class Sink(private val walk: OwnershipWalk, val cell: Cell, private val
 
     var variable: Variable? = null
         private set
+    var owner: Spot? = null
+        private set
 
     fun accept(content: Content, site: Site) {
         variable = content.variable
@@ -19,6 +21,7 @@ internal class Sink(private val walk: OwnershipWalk, val cell: Cell, private val
             }
             content.loans.all { it.isWhole && it.access == Mode.OWNED } -> {
                 isMoved = true
+                owner = content.loans.first().cell.owner
                 state.cells[cell] = walk.moves.consume(content, departure, departed ?: site, cell)
             }
             else -> {

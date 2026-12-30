@@ -112,9 +112,12 @@ internal class ForLoopLowering(
         val loop = flow.openLoop()
         val value = flow.read(counter)
         var statement = enter(value)
-        while (statement != IrTree.NONE) {
-            function.lowerStatement(statement)
-            statement = tree.next(statement)
+        function.closings.scoped(Representation.UNIT) {
+            while (statement != IrTree.NONE) {
+                function.lowerStatement(statement)
+                statement = tree.next(statement)
+            }
+            Flow.NONE
         }
         flow.jump(targets.onContinue)
         flow.place(targets.onContinue)

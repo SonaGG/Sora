@@ -13,6 +13,7 @@ import gg.sona.sora.lower.ownership.ForbiddenOwnershipException
 import gg.sona.sora.lower.ownership.FunctionRules
 import gg.sona.sora.lower.ownership.Label
 import gg.sona.sora.lower.ownership.Mode
+import gg.sona.sora.lower.ownership.Spot
 import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.Violations
 
@@ -20,14 +21,16 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
     private val types = TypeFacts(resolver)
     private val contracts = Contracts(types)
     private val violations = Violations()
-    private val emptying = HashSet<Declaration>()
+    private val closers = HashMap<Spot, Closer>()
+    val emptying = HashSet<Declaration>()
     private val classes = ClassRules(types, contracts, violations)
 
-    fun run(): Set<Declaration> {
-        if (!isAvailable()) return emptySet()
+    fun run(): ClosingPlan {
+        if (!isAvailable()) return ClosingPlan.NONE
         MarkedFiles(libraries, types, contracts, checksAll).declarations.forEach(::check)
+        val decisions = violations.closings.resolve()
         if (!violations.isEmpty) throw ForbiddenOwnershipException(violations.messages)
-        return emptying
+        return ClosingPlan(decisions.owners.associateWith(closers::getValue), decisions)
     }
 
     private fun isAvailable(): Boolean = try {
@@ -53,7 +56,7 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
 
     private fun checkFunction(function: Declaration) {
         classes.checkOverride(function)
-        val translation = Translation(types, contracts, Scope(function.source), function)
+        val translation = Translation(types, contracts, Scope(function.source), function, closers = closers)
         if (!translation.functions.isChecked(function)) return
         val rules = FunctionRules(translation.functions.translate(function), violations)
         rules.check()
@@ -61,7 +64,7 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
     }
 
     private fun checkInitializer(field: Declaration) {
-        val translation = Translation(types, contracts, Scope(field.source), field.parent ?: field)
+        val translation = Translation(types, contracts, Scope(field.source), field.parent ?: field, closers = closers)
         val value = translation.initializer(field[Slot.INITIALIZER], field[Slot.START_OFFSET])
         val type = types.of(field.scope, field[Slot.TYPE])
         val step = Step.WriteField(value.site, null, translation.calls.describe(field), type, value)

@@ -15,8 +15,12 @@ abstract class LibraryProgramTest(host: ProgramHost) : ProgramTest(host) {
     @Test
     fun closing() {
         checkRecorded("closing")
-        val (code, output) = host.run(compile("closing/main", OptimizationLevel.RELEASE, collects = false))
-        assertEquals(0 to lines(recorded("closing")), code to output)
+        for (level in listOf(OptimizationLevel.RELEASE, OptimizationLevel.SIZE)) {
+            for (collects in listOf(true, false)) {
+                val (code, output) = host.run(compile("closing.manual/main", level, collects = collects))
+                assertEquals(0 to lines(recorded("closing-manual")), code to output)
+            }
+        }
     }
 
     @Test

@@ -29,7 +29,9 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
             walk.state?.contents?.put(parameter, content.copy(variable = null))
         }
         if (walk.state == null) return Content.PLAIN
-        return walk.labeled(lambda.label, lambda.body, step.site, sink)
+        val isStored = step.function is Step.Read && step.function.spot != null
+        if (!isStored) return walk.labeled(lambda.label, lambda.body, step.site, sink)
+        return walk.shut(walk.state?.cells?.keys.orEmpty()) { walk.labeled(lambda.label, lambda.body, step.site, sink) }
     }
 
     private fun refuseValue(site: Site, text: String) =
@@ -70,10 +72,12 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
         val recorder = Recorder(before)
         if (use != LambdaUse.DURING_CALL) walk.threads++
         walk.recorders.add(recorder)
-        execute(lambda, demand.received)
-        if (use != LambdaUse.SENT) {
-            walk.state = State.join(before.copy(), walk.state)
+        walk.shut(before.cells.keys) {
             execute(lambda, demand.received)
+            if (use != LambdaUse.SENT) {
+                walk.state = State.join(before.copy(), walk.state)
+                execute(lambda, demand.received)
+            }
         }
         walk.recorders.removeLast()
         if (use != LambdaUse.DURING_CALL) walk.threads--

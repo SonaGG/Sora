@@ -25,7 +25,7 @@ internal class Purity(private val program: ProgramLowering) {
         NodeKind.BLOCK, NodeKind.COMPOSITE, NodeKind.BLOCK_BODY -> all(source, tree, node, Slot.STATEMENTS)
         NodeKind.WHEN -> all(source, tree, node, Slot.BRANCHES)
         NodeKind.BRANCH -> isPure(source, tree, tree[node, Slot.CONDITION]) && isPure(source, tree, tree[node, Slot.VALUE])
-        NodeKind.VARIABLE -> tree[node, Slot.INITIAL_VALUE].let { it == IrTree.NONE || isPure(source, tree, it) }
+        NodeKind.VARIABLE -> tree[node, Slot.INITIAL_VALUE].let { (it == IrTree.NONE || isPure(source, tree, it)) && !isClosed(source, tree, node) }
         NodeKind.RETURN -> isPure(source, tree, tree[node, Slot.VALUE])
         NodeKind.TYPE_OPERATOR -> TypeOperator.entries[tree[node, Slot.OPERATOR]] in CONVERSIONS && isPure(source, tree, tree[node, Slot.VALUE])
         NodeKind.GET_FIELD -> isPureRead(source, tree, node)
@@ -68,9 +68,11 @@ internal class Purity(private val program: ProgramLowering) {
         if (name in ARRAY_FACTORIES) return true
         if (name.startsWith(BUILTIN)) return name.removePrefix(BUILTIN).substringBefore('.') in NUMBERS && name.substringAfterLast('.') in OPERATORS
         val callee = declared(source, tree, node) ?: return false
-        if (callee.kind != NodeKind.FUNCTION || callee.isVirtual || callee.isSuspend || callee.owner != null) return false
+        if (callee.kind != NodeKind.FUNCTION || callee.isVirtual || callee.isSuspend || callee.owner != null || callee.parameters.any { isClosed(callee.source, callee.tree, it) }) return false
         return known(callee) { callee.source === source && IrTree().let { inner -> body(callee, inner)?.let { isPure(callee.source, inner, it) } == true } }
     }
+
+    private fun isClosed(source: SourceFile, tree: IrTree, variable: Int): Boolean = program.closings.closer(source, tree[variable, Slot.SYMBOL]) != null
 
     private fun body(function: Declaration, tree: IrTree): Int? =
         function[Slot.BODY].takeIf { it != IrTree.NONE }?.let { function.source.file.statementBody(it, function[Slot.START_OFFSET], IrDecoder(tree)) }
