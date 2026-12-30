@@ -122,7 +122,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
         graph.watch(site.subject, sites.lastIndex)
     }
 
-    fun call(callee: Int, arguments: IntArray, result: Int, fallback: () -> Int) {
+    fun call(callee: Int, arguments: IntArray, result: Int, whenHollow: () -> Int, fallback: () -> Int) {
         val selector = dispatches[callee]
         val scope = if (fields.isActive) scopes[callee] ?: scopeOf(callee).also { scopes[callee] = it } else FunctionScope.PROGRAM
         val takesReceiver = functions[callee].parameterTypes.firstOrNull() == MirType.REF
@@ -130,7 +130,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
             selector != null -> watch(CallSite(selector, arguments, result))
             scope == FunctionScope.PROGRAM || scope == FunctionScope.RECEIVER && !takesReceiver -> enter(instance(callee), arguments, result, 0)
             !takesReceiver -> enter(instance(callee, fallback()), arguments, result, 0)
-            else -> watch(ContextSite(callee, arguments, result, if (scope == FunctionScope.CALL) fallback else SHARED))
+            else -> watch(if (scope == FunctionScope.CALL) ContextSite(callee, arguments, result, fallback, fallback) else ContextSite(callee, arguments, result, SHARED, whenHollow))
         }
     }
 
@@ -193,7 +193,12 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
     private fun enter(site: ContextSite) {
         val types = graph.types(site.subject)
         for (type in types.toList()) if (site.accept(type)) {
-            if (contexts.isContext(type) && !fields.isHollow(type)) enter(site, instance(site.callee, type), graph.nodeOf(type)) else enterShared(site, graph.nodeOf(type))
+            val context = when {
+                fields.isHollow(type) -> site.whenHollow()
+                contexts.isContext(type) -> type
+                else -> site.fallback()
+            }
+            enter(site, instance(site.callee, context), graph.nodeOf(type))
         }
         if (types.isUnknown && !site.isOpen) {
             site.isOpen = true

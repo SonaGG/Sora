@@ -136,8 +136,14 @@ internal class FunctionReader(
                 if (result != NONE) graph.connect(graph.unknown, result)
                 effects.apply(functions[callee].name, arguments)
             }
-            else -> flow.call(callee, arguments, result) { contexts.of(instance.function, instruction, instance.context) }
+            else -> flow.call(callee, arguments, result, { filled(instance, instruction) }) { contexts.of(instance.function, instruction, instance.context) }
         }
+    }
+
+    private fun filled(instance: FunctionInstance, call: Int): Int {
+        val type = array ?: return NONE
+        if (instance.context != NONE && contexts.typeOf(instance.context) == type) return instance.context
+        return contexts.of(instance.function, call, instance.context, type).takeIf(contexts::isContext) ?: NONE
     }
 
     private fun known(nodes: IntArray, value: Int): Int = if (value == MirFunction.NO_VALUE || nodes[value] == NONE) graph.unknown else nodes[value]
