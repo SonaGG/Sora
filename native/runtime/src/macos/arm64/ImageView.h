@@ -13,8 +13,7 @@ public:
     uintptr_t place();
 
 private:
-    void reserveImage();
-    void mapSegment(const segment_command_64& segment);
+    void mapCopy();
     void movePointers();
     void movePointer(uintptr_t address);
     void setProtection(int protection);

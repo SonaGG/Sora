@@ -44,10 +44,8 @@ ImageView::ImageView(const mach_header_64& header) : header_(header), base_(rein
         if (startsWith(segment.segname, SEG_TEXT)) slide_ = base_ - segment.vmaddr;
         if (startsWith(segment.segname, SEG_LINKEDIT)) contents_ = &segment;
     });
-    for (uint32_t index = 0; index < segmentCount_; ++index) {
-        auto end = segments_[index]->vmaddr + slide_ + segments_[index]->vmsize;
-        if (segments_[index]->initprot && end - base_ > size_) size_ = end - base_;
-    }
+    if (!information_ || !contents_) fail(kFailure);
+    size_ = contents_->vmaddr + slide_ - base_;
 }
 
 template <typename Visit>
@@ -59,25 +57,18 @@ void ImageView::visitCommands(Visit visit) const {
     }
 }
 
-void ImageView::reserveImage() {
+void ImageView::mapCopy() {
     auto choices = static_cast<uint32_t>(((uintptr_t{1} << 32) - size_) / kPageSize);
     for (unsigned attempt = 0; attempt < kAttempts; ++attempt) {
         mach_vm_address_t address = kImageBase + arc4random_uniform(choices) * kPageSize;
-        if (mach_vm_allocate(mach_task_self(), &address, size_, VM_FLAGS_FIXED) != KERN_SUCCESS) continue;
+        vm_prot_t current;
+        vm_prot_t maximum;
+        auto result = mach_vm_remap(mach_task_self(), &address, size_, 0, VM_FLAGS_FIXED, mach_task_self(), base_, false, &current, &maximum, VM_INHERIT_COPY);
+        if (result != KERN_SUCCESS) continue;
         distance_ = address - base_;
         return;
     }
     fail(kFailure);
-}
-
-void ImageView::mapSegment(const segment_command_64& segment) {
-    auto source = segment.vmaddr + slide_;
-    mach_vm_address_t address = source + distance_;
-    vm_prot_t current;
-    vm_prot_t maximum;
-    auto result = mach_vm_remap(mach_task_self(), &address, segment.vmsize, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), source, false,
-                                &current, &maximum, VM_INHERIT_COPY);
-    if (result != KERN_SUCCESS) fail(kFailure);
 }
 
 void ImageView::setProtection(int protection) {
@@ -115,11 +106,7 @@ bool ImageView::isFixed(uintptr_t address) {
 }
 
 uintptr_t ImageView::place() {
-    if (!information_ || !contents_) fail(kFailure);
-    reserveImage();
-    for (uint32_t index = 0; index < segmentCount_; ++index) {
-        if (segments_[index]->initprot) mapSegment(*segments_[index]);
-    }
+    mapCopy();
     setProtection(PROT_READ | PROT_WRITE);
     movePointers();
     setProtection(PROT_READ);
