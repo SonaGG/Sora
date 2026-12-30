@@ -25,7 +25,7 @@ enum class ProgramHost(val target: Target) {
 
     private val emulator: List<String>? = System.getProperty("sora.emulator.${target.klibName}")?.split(' ')
 
-    private val timeoutSeconds: Long = if (emulator == null) TIMEOUT_SECONDS else EMULATED_TIMEOUT_SECONDS
+    private val timeoutSeconds: Long get() = if (emulator == null) TIMEOUT_SECONDS else EMULATED_TIMEOUT_SECONDS
 
     fun executable(directory: Path, name: String): Path = directory.resolve(if (target.isWindows) "$name.exe" else name)
 
