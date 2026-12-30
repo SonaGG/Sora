@@ -9,7 +9,8 @@ namespace sora {
 
 namespace {
 
-constexpr uint64_t kImageBase = uint64_t{1} << 32;
+constexpr uint64_t kLowBase = uint64_t{1} << 32;
+constexpr uint64_t kHighBase = uint64_t{1} << 40;
 constexpr char kProgramHeader[] = "_mh_execute_header";
 constexpr char kLibraryHeader[] = "_mh_dylib_header";
 constexpr char kAddresses[] = "image_addresses";
@@ -152,9 +153,12 @@ private:
 
 llvm::Value* pointerInImage(llvm::IRBuilderBase& builder, llvm::Value* address, llvm::Type* type) {
     auto* wide = builder.CreateZExt(address, builder.getInt64Ty());
-    bool isShort = address->getType()->isIntegerTy(32) && isRelocated(*builder.GetInsertBlock()->getModule());
-    return builder.CreateIntToPtr(isShort ? builder.CreateOr(wide, kImageBase) : wide, type);
+    auto& module = *builder.GetInsertBlock()->getModule();
+    if (!address->getType()->isIntegerTy(32) || !isRelocated(module)) return builder.CreateIntToPtr(wide, type);
+    return builder.CreateIntToPtr(builder.CreateOr(wide, usesHeader(module) ? kHighBase : kLowBase), type);
 }
+
+uint64_t referenceBase(const llvm::Module& module) { return usesHeader(module) ? kHighBase : 0; }
 
 llvm::Value* typeWord(llvm::IRBuilderBase& builder, llvm::Value* type) {
     auto* address = builder.CreatePtrToInt(type, builder.getInt64Ty());

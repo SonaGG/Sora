@@ -1,5 +1,6 @@
 #include "Conversions.h"
 #include "Format.h"
+#include "ImageAddresses.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/Module.h"
 
@@ -23,9 +24,14 @@ void replaceCalls(llvm::Module& module, const char* name, Lower lower) {
 }
 
 llvm::PreservedAnalyses ConversionLoweringPass::run(llvm::Module& module, llvm::ModuleAnalysisManager&) {
-    replaceCalls(module, kDecodeName, [this](llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
+    auto base = referenceBase(module);
+    replaceCalls(module, kDecodeName, [this, base](llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) -> llvm::Value* {
         auto* wide = builder.CreateZExt(builder.CreatePtrToInt(value, builder.getInt32Ty()), builder.getInt64Ty());
-        return builder.CreateIntToPtr(builder.CreateShl(wide, shift_, "", true, true), type);
+        auto* address = builder.CreateShl(wide, shift_, "", true, true);
+        if (!base) return builder.CreateIntToPtr(address, type);
+        auto* reference = builder.CreateIntToPtr(builder.CreateOr(address, base), type);
+        auto* empty = llvm::ConstantPointerNull::get(llvm::cast<llvm::PointerType>(type));
+        return builder.CreateSelect(builder.CreateIsNull(value), empty, reference);
     });
     replaceCalls(module, kEncodeName, [this](llvm::IRBuilder<>& builder, llvm::Value* value, llvm::Type* type) {
         auto* address = builder.CreatePtrToInt(value, builder.getInt64Ty());

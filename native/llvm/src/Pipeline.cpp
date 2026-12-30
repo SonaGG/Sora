@@ -11,11 +11,13 @@
 #include "GlobalChecks.h"
 #include "GrowthOutlining.h"
 #include "Holds.h"
+#include "ImageAddresses.h"
 #include "IndexRanges.h"
 #include "InitializationChecks.h"
 #include "InlineBudget.h"
 #include "InlineCredits.h"
 #include "JumpSplitting.h"
+#include "KnownReferences.h"
 #include "LengthHoisting.h"
 #include "ObjectiveReferences.h"
 #include "PollPlacement.h"
@@ -203,6 +205,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     lowering.addPass(ConversionLoweringPass(compressedShift));
     if (level != 0) {
         llvm::FunctionPassManager cleanup;
+        if (referenceBase(module)) cleanup.addPass(KnownReferencesPass());
         cleanup.addPass(llvm::EarlyCSEPass(true));
         cleanup.addPass(llvm::InstCombinePass());
         lowering.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));

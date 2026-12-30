@@ -1,5 +1,6 @@
 #include <mach-o/loader.h>
 
+#include "ImagePlacement.h"
 #include "Platform.h"
 #include "ProgramArguments.h"
 #include "ProgramUnwinding.h"
@@ -46,11 +47,21 @@ void relocateAddresses() {
 
 }
 
-int main(int count, char** arguments) {
-    sora::programArguments = {count, arguments};
+namespace {
+
+[[noreturn]] void begin() {
     relocateAddresses();
     sora::prepareUnwinding();
     sora_run_first([](void*) { sora_start(); }, nullptr);
+    __builtin_unreachable();
+}
+
+}
+
+int main(int count, char** arguments) {
+    sora::programArguments = {count, arguments};
+    auto address = reinterpret_cast<uintptr_t>(&begin) + sora::placeImage();
+    reinterpret_cast<void (*)()>(address)();
 }
 
 namespace sora {

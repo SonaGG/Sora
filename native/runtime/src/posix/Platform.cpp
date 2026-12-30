@@ -5,11 +5,13 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include "ImageAddress.h"
+
 namespace sora {
 
 namespace {
 
-constexpr uintptr_t kFirstCandidate = uintptr_t{1} << 32;
+constexpr uintptr_t kFirstCandidate = kReferenceBase + (uintptr_t{1} << 32);
 constexpr uintptr_t kCandidateStep = uintptr_t{1} << 26;
 
 #ifdef __linux__

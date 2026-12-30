@@ -8,7 +8,7 @@
 namespace sora {
 
 constexpr unsigned kReferenceShift = 3;
-constexpr uintptr_t kAddressLimit = uintptr_t{1} << (32 + kReferenceShift);
+constexpr uintptr_t kAddressLimit = kReferenceBase + (uintptr_t{1} << (32 + kReferenceShift));
 constexpr size_t kObjectAlignment = 8;
 
 struct TypeInfo {
@@ -42,7 +42,9 @@ using CompressedReference = uint32_t;
 
 template <typename T>
 T* decompress(CompressedReference reference) {
-    return reinterpret_cast<T*>(static_cast<uintptr_t>(reference) << kReferenceShift);
+    auto address = static_cast<uintptr_t>(reference) << kReferenceShift;
+    if constexpr (kReferenceBase != 0) address = reference ? kReferenceBase | address : 0;
+    return reinterpret_cast<T*>(address);
 }
 
 inline CompressedReference compress(const void* address) {

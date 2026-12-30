@@ -76,7 +76,7 @@ enum class RuntimePlatform(
         toolchain = null,
         sources = listOf("posix", "posix/arm64", "macos", "macos/objc", "macos/arm64"),
         flags = MAC_FLAGS,
-        linkerArguments = listOf("-arch", "arm64") + MAC_LINKER_ARGUMENTS,
+        linkerArguments = listOf("-arch", "arm64", "-no_fixup_chains") + MAC_LINKER_ARGUMENTS,
         libraryDirectories = emptyList(),
         libraries = listOf("-lSystem"),
     ),

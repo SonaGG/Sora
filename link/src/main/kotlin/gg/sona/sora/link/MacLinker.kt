@@ -28,11 +28,12 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
     override fun exportList(names: List<String>): String = names.joinToString("\n") { "_$it" }
 
     override fun sharedArguments(request: LinkRequest, definitions: Path): List<String> =
-        arguments(request, listOf("-dylib", "-install_name", "@rpath/${request.output.fileName}", "-exported_symbols_list", definitions.toString()))
+        arguments(request, listOf("-dylib", "-u", "_sora_load", "-install_name", "@rpath/${request.output.fileName}", "-exported_symbols_list", definitions.toString()))
 
     private fun arguments(request: LinkRequest, kind: List<String>): List<String> = buildList {
         addAll(listOf("/usr/bin/ld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
         addAll(kind)
+        if (architecture == "arm64") add("-no_fixup_chains")
         addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs"))
         (OptionalSymbols.names + ObjectiveSymbols.names).forEach { addAll(listOf("-U", "_$it")) }
         addAll(if (request.keepsSymbols) listOf("-oso_prefix", "${request.directory}") else listOf("-S", "-x"))
