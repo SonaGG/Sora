@@ -11,7 +11,7 @@ namespace {
 constexpr char kVectorization[] = "llvm.loop.vectorize.enable";
 
 bool needsDivision(const llvm::SCEV* count) {
-    return llvm::SCEVExprContains(count, [](const llvm::SCEV* part) {
+    return !llvm::isa<llvm::SCEVCouldNotCompute>(count) && llvm::SCEVExprContains(count, [](const llvm::SCEV* part) {
         auto* division = llvm::dyn_cast<llvm::SCEVUDivExpr>(part);
         return division && !llvm::isa<llvm::SCEVConstant>(division->getRHS());
     });
