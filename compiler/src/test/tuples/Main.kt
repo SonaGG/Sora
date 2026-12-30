@@ -150,6 +150,7 @@ fun main() {
     coroutines()
     survive()
     flatArrays()
+    buffers()
     flatLists()
     flatSurvivors()
 }

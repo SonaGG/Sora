@@ -67,6 +67,24 @@ IllegalArgumentException
 ClassCastException
 ArrayIndexOutOfBoundsException
 Vector(x=32.0, y=32.0, z=32.0)
+[Vector(x=0.0, y=0.0, z=0.0), Vector(x=1.0, y=1.0, z=1.0), Vector(x=7.0, y=7.0, z=7.0), Vector(x=3.0, y=3.0, z=3.0), Vector(x=2.0, y=2.0, z=2.0), Vector(x=5.0, y=5.0, z=5.0)]
+18.0
+8.0
+[Vector(x=20.0, y=20.0, z=20.0), Vector(x=50.0, y=50.0, z=50.0)]
+5 Vector(x=1.0, y=1.0, z=1.0)
+IndexOutOfBoundsException
+IndexOutOfBoundsException
+IndexOutOfBoundsException
+IndexOutOfBoundsException
+[true, false, true]
+[a, b, c]
+[-1, 0, 1]
+[0/1, 1/2, 2/3]
+[18446744073709551615, 0, 1]
+[]
+IllegalStateException
+true
+100000
 20
 k7t619
 t0

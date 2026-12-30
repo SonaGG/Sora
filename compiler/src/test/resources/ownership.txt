@@ -1,0 +1,114 @@
+handle first:1
+handle first:7
+closes first:7
+closes yes:0
+handle no:0
+closes no:0
+closes zero:0
+closes one:0
+closes many:2
+closes some:0
+handle some:0
+closes some:0
+closes some:0
+closes early:3
+3
+closes early:10
+10
+closes guarded:0
+failed guarded
+closes guarded:0
+handle guarded:0
+closes loop0:0
+closes loop1:1
+closes loop2:2
+2
+closes a:0
+closes a0:0
+closes a01:0
+closes a012:0
+a012
+handle applied:3
+closes applied:3
+handle let:0
+closes let:0
+0
+closes each1:1
+closes each2:2
+closes each3:3
+handle p:1
+closes p:1
+closes s:0
+rqt
+closes r:0
+closes q:2
+closes t:0
+closes v:0
+closes u:0
+5
+3
+THREE
+handle three:0
+one:2
+onethree
+one:2three
+16
+1
+onenone
+one
+one:7
+one:8 three:0
+false
+closes three:0
+closes one:8
+5
+10
+stage counting
+counting stops at 10
+extra
+closes extra:0
+closes log:0
+6
+5
+2
+input:7
+closes input:7
+closes side:0
+closes slot:7
+handle registry:0
+handle global:0
+closes left:0
+closes right:0
+leftright
+closes s2:0
+closes s1:0
+s2s1
+15
+closes some:0
+-1
+closes late:0
+closes late:0
+failslate
+closes row0:0
+closes row1:1
+closes row2:0
+1
+12
+closes lambda:0
+texts [texts, texts] 10 [textstexts, textstexts]
+closes texts:0
+closes caught:0
+
+closes many:2
+many
+closes again:1
+1
+closes default:0
+closes given:0
+0
+handle lent:0
+handle lent:0
+22 4
+closes lent:4
+closes open:4
+4
