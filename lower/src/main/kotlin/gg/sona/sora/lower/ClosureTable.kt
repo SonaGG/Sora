@@ -44,6 +44,7 @@ internal class ClosureTable(private val program: ProgramLowering) {
         val index = program.lowered("closure:$name", signature, function.scope, isSuspend = function.isSuspend) {
             lowerClosure(function, signature, shape, boundCount)
         }
+        if (program.manual?.isPermanent(function) == true) program.manualFunctions.keepApart(index)
         val plain = if (method.isSuspend && method.isSynthetic) program.resolver.functionNamed("kotlin/Function${method.regularParameterCount + 1}") else null
         val methods = listOf(method) + plain?.functions.orEmpty()
         val callable = if (reflection == null) null else program.resolver.classNamed("kotlin.reflect", "KFunction")

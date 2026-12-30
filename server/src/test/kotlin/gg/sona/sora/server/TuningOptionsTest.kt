@@ -42,6 +42,14 @@ class TuningOptionsTest {
     }
 
     @Test
+    fun leavesOutTheCollector() {
+        val options = parse("-Xbinary=gc=noop")
+        assertFalse(options.collects)
+        assertEquals(emptyList(), options.warnings)
+        assertTrue(parse("-Xbinary=gc=pmcs").collects)
+    }
+
+    @Test
     fun reportsUnknownNamesAndValues() {
         val options = parse("-Xbinary=gcc=cms", "-Xbinary=gc=fast,smallBinary=maybe", "-Xbinary=auxGCThreads=-1")
         val expected = listOf(

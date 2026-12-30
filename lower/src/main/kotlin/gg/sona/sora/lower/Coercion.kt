@@ -40,9 +40,13 @@ internal class Coercion(context: LoweringContext) {
             val address = builder.binary(MirOp.ADD, builder.addressBits(builder.globalAddress(program.boxes.booleans)), offset)
             return builder.toReference(address, program.classes.box(representation).typeInfo)
         }
-        program.boxes.function(representation)?.let { return builder.call(it, MirType.REF, value) }
+        val function = if (program.collects) program.boxes.function(representation) else program.passedBoxes.function(representation)
+        return if (function == null) create(value, representation) else builder.call(function, MirType.REF, value)
+    }
+
+    fun create(value: Int, representation: Representation, isOwned: Boolean = false): Int {
         val type = program.classes.box(representation)
-        val box = heap.allocate(type.typeInfo, type.layout)
+        val box = heap.allocate(type.typeInfo, type.layout, isOwned)
         if (representation.isTuple) {
             val parts = tuples.parts(value)
             slots(representation).flatMap { it.parts }.forEachIndexed { index, slot -> heap.initialize(box, slot, parts[index]) }

@@ -29,8 +29,9 @@ internal class ForLoopLowering(
         val arrayType = if (name.endsWith(ITERATOR)) ArrayType.of(name.removeSuffix(ITERATOR)) else null
         return when {
             arrayType != null -> true.also { overArray(iterated, arrayType, loop, variable) }
-            name in RANGE_ITERATORS && tree.kind(iterated) == NodeKind.CALL -> overRange(iterated, loop, variable)
-            else -> false
+            name !in RANGE_ITERATORS -> false
+            tree.kind(iterated) == NodeKind.CALL && overRange(iterated, loop, variable) -> true
+            else -> !context.program.collects && overProgression(iterated, checkNotNull(RANGE_ITERATORS[name]), loop, variable)
         }
     }
 
@@ -73,15 +74,40 @@ internal class ForLoopLowering(
         return true
     }
 
+    private fun overProgression(node: Int, element: String, loop: Int, variable: Int): Boolean {
+        val representation = function.representation(variable)
+        if (representation !in COUNTERS) return false
+        val progression = function.lower(node, Representation.REFERENCE)
+        if (!flow.isReachable) return true
+        val slots = context.program.shapes.of(context.program.resolver.classNamed("kotlin.ranges", "${element}Progression")).all
+        val (first, last, step) = listOf("first", "last", "step").map { name -> heap.load(progression, slots.first { it.declaration?.parent?.simpleName == name }) }
+        val zero = builder.const(if (element == "Long") MirType.I64 else MirType.I32, 0)
+        val isUnsigned = representation == Representation.CHAR
+        val rises = builder.binary(MirOp.AND, builder.compare(IntPredicate.SGT, step, zero), builder.compare(CountingOrder.THROUGH.entry(isUnsigned), first, last))
+        val falls = builder.binary(MirOp.AND, builder.compare(IntPredicate.SLT, step, zero), builder.compare(CountingOrder.DOWN_TO.entry(isUnsigned), first, last))
+        val change = if (isUnsigned) builder.convert(MirOp.TRUNC, step, representation.type) else step
+        count(first, last, CountingOrder.THROUGH, representation, loop, builder.binary(MirOp.OR, rises, falls), change) { bindCounter(variable, it, representation) }
+        return true
+    }
+
     private fun bindCounter(variable: Int, value: Int, representation: Representation): Int {
         function.bind(tree[variable, Slot.SYMBOL], value, representation)
         return tree.next(variable)
     }
 
-    private inline fun count(first: Int, last: Int, order: CountingOrder, representation: Representation, node: Int, enter: (Int) -> Int) {
+    private inline fun count(
+        first: Int,
+        last: Int,
+        order: CountingOrder,
+        representation: Representation,
+        node: Int,
+        entry: Int = Flow.NONE,
+        step: Int = Flow.NONE,
+        enter: (Int) -> Int,
+    ) {
         val isUnsigned = representation == Representation.CHAR
         val targets = control.targets(node)
-        val guard = flow.split(builder.compare(order.entry(isUnsigned), first, last))
+        val guard = flow.split(if (entry == Flow.NONE) builder.compare(order.entry(isUnsigned), first, last) else entry)
         val counter = flow.declare(first, representation)
         val loop = flow.openLoop()
         val value = flow.read(counter)
@@ -92,7 +118,7 @@ internal class ForLoopLowering(
         }
         flow.jump(targets.onContinue)
         flow.place(targets.onContinue)
-        if (flow.isReachable) advance(counter, value, last, order, representation, isUnsigned, loop, targets) else flow.closeLoop(loop)
+        if (flow.isReachable) advance(counter, value, last, order, representation, isUnsigned, step, loop, targets) else flow.closeLoop(loop)
         flow.enterFalse(guard)
         flow.jump(targets.onBreak)
         flow.place(targets.onBreak)
@@ -105,10 +131,11 @@ internal class ForLoopLowering(
         order: CountingOrder,
         representation: Representation,
         isUnsigned: Boolean,
+        step: Int,
         loop: Loop,
         targets: LoopTargets,
     ) {
-        val next = builder.binary(if (order == CountingOrder.DOWN_TO) MirOp.SUB else MirOp.ADD, value, builder.const(representation.type, 1))
+        val next = builder.binary(if (order == CountingOrder.DOWN_TO) MirOp.SUB else MirOp.ADD, value, if (step == Flow.NONE) builder.const(representation.type, 1) else step)
         val continues = when (order) {
             CountingOrder.UNTIL -> builder.compare(order.entry(isUnsigned), next, last)
             else -> builder.compare(IntPredicate.NE, value, last)
@@ -123,7 +150,7 @@ internal class ForLoopLowering(
     private companion object {
         const val ITERATOR = ".iterator"
         const val INDICES = "kotlin.collections/indices.<get-indices>"
-        val RANGE_ITERATORS = listOf("Int", "Long", "Char").flatMap { listOf("Range", "Progression").map { kind -> "kotlin.ranges/$it$kind.iterator" } }.toSet()
+        val RANGE_ITERATORS = listOf("Int", "Long", "Char").flatMap { listOf("Range", "Progression").map { kind -> "kotlin.ranges/$it$kind.iterator" to it } }.toMap()
         val COUNTERS = setOf(Representation.INT, Representation.LONG, Representation.CHAR)
         val ORDERS = mapOf(
             "rangeTo" to CountingOrder.THROUGH,

@@ -5,6 +5,8 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.SyntheticBodyKind
+import gg.sona.sora.lower.manual.ManualLowering
+import gg.sona.sora.lower.manual.ManualStorage
 import gg.sona.sora.mir.IntPredicate
 import gg.sona.sora.mir.MirType
 
@@ -26,6 +28,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val ranges = RangeLowering(context, function)
     private val flat = FlatLowering(context, function)
     private val arcs = ArcLowering(context, function)
+    private val manual = ManualLowering(context, function)
     private val nativeElements = NativeElementLowering(context, function)
 
     fun lower(node: Int, expected: Representation): Int {
@@ -35,7 +38,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         special(node, callee)?.let { return function.coerce(it, own, expected) }
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee, expected)
-        val arguments = arguments(node, callee) ?: return Flow.NONE
+        val arguments = arguments(node, callee, program.manual) ?: return Flow.NONE
         if (callee.isSuspend) arguments.values[arguments.values.lastIndex] = suspending.suspend()
         val value = when {
             arguments.defaults != null -> invoke(arguments.defaults, arguments.signature, arguments.values)
@@ -43,11 +46,14 @@ internal class CallLowering(private val context: LoweringContext, private val fu
             callee.isVirtual -> invoke(program.dispatch.selector(callee).index, arguments.signature, arguments.values)
             else -> direct(callee, arguments.signature, arguments.values)
         }
+        if (flow.isReachable) for (lambda in arguments.lent) builder.call(program.runtime.reclaim, MirType.VOID, lambda)
         if (callee.isSuspend) return if (flow.isReachable) function.coerce(suspending.resume(value, node), own, expected) else Flow.NONE
         val result = arguments.signature.result
         val isIntrinsic = Annotations.argument(callee, ProgramLowering.INTRINSIC_ANNOTATION) != null
         if (isIntrinsic) return function.coerce(function.coerce(value, result, own), own, expected)
-        return function.casts.refine(value, result, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
+        val refined = function.casts.refine(value, result, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
+        if (flow.isReachable && expected != REFERENCE) function.thunks.free(value, result, own)
+        return refined
     }
 
     fun isBuiltin(node: Int): Boolean = context.source.name(context.symbol(node)).let {
@@ -77,6 +83,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (intrinsic == BlobLowering.INTRINSIC) return BlobLowering(context).lower(node, callee)
         flat.lower(node, callee)?.let { return it }
         arcs.lower(node, callee)?.let { return it }
+        manual.lower(node, callee)?.let { return it }
         nativeElements.lower(node, callee)?.let { return it }
         folding.lower(node, callee)?.let { return it }
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
@@ -99,7 +106,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     fun constructValue(arguments: CallArguments): Int =
         invoke(arguments.defaults ?: program.function(arguments.callee), arguments.signature, arguments.values)
 
-    fun arguments(node: Int, callee: Declaration): CallArguments? {
+    fun arguments(node: Int, callee: Declaration, manual: ManualStorage? = null): CallArguments? {
         val nodes = context.children(node, Slot.ARGUMENTS)
         val isMissing = BooleanArray(callee.parameters.size) { it >= nodes.size || tree.kind(nodes[it]) == NodeKind.MISSING }
         val omitted = Array(isMissing.size) { if (isMissing[it]) omittedVararg(callee, callee.parameters[it]) else null }
@@ -112,16 +119,21 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val values = IntArray(captured.size + isMissing.count { !it } + trailing)
         captured.forEachIndexed { index, capture -> values[index] = function.captured(capture) }
         var count = captured.size
+        val lent = ArrayList<Int>()
         for (index in isMissing.indices) {
             if (isMissing[index]) continue
             val vararg = omitted[index]
+            val isLent = manual != null && vararg == null && tree.kind(nodes[index]) == NodeKind.RICH_FUNCTION_REFERENCE && manual.lends(callee, callee.parameters[index])
+            context.isOwning = isLent || manual != null && manual.gives(callee, callee.parameters[index])
             values[count++] = if (vararg != null) builder.objectAddress(program.arrays.empty(vararg))
             else function.lower(nodes[index], full.parameters[index + skipped])
+            context.isOwning = false
             if (!flow.isReachable) return null
+            if (isLent) lent += values[count - 1]
         }
-        if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values)
+        if (count == captured.size + isMissing.size) return CallArguments(target, full, null, values, lent)
         val signature = Signature(full.parameters.filterIndexed { index, _ -> index < skipped || isMissing.getOrNull(index - skipped) != true }, full.result)
-        return CallArguments(target, signature, program.defaults(target, isMissing, signature), values)
+        return CallArguments(target, signature, program.defaults(target, isMissing, signature), values, lent)
     }
 
     fun target(callee: Declaration): Int = if (callee.isVirtual) program.dispatch.selector(callee).index else program.function(callee)
@@ -214,6 +226,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private fun callSuper(qualifier: SymbolReference, arguments: CallArguments): Int {
         val superclass = program.resolver.resolve(context.scope, qualifier)
         val target = program.resolver.implementation(superclass, arguments.callee) ?: arguments.callee
+        program.manualFunctions.bodyOf(target)?.let { return invoke(program.adapt(it, program.signature(target), arguments.signature, target, emptyList()), arguments.signature, arguments.values) }
         if (target === arguments.callee) return direct(target, arguments.signature, arguments.values)
         return invoke(program.bridge(target, arguments.signature), arguments.signature, arguments.values)
     }

@@ -18,6 +18,7 @@ internal class ConstructionLowering(
     private val generation = ArrayGeneration(context, function)
 
     fun create(node: Int): Int {
+        val isOwning = context.takeOwning()
         val constructor = context.resolve(node)
         val type = checkNotNull(constructor.owner)
         if (program.objective.isExternal(type)) return function.messages.construct(node, constructor)
@@ -29,7 +30,7 @@ internal class ConstructionLowering(
             return function.coerce(calls.constructValue(arguments), arguments.signature.result, function.representation(node))
         }
         val info = program.classes.of(type)
-        val instance = if (info.layout.isForeign) function.objectives.instantiate(type) else heap.allocate(info.typeInfo, info.layout)
+        val instance = if (info.layout.isForeign) function.objectives.instantiate(type) else heap.allocate(info.typeInfo, info.layout, isOwning || program.manual?.isOwned(type) == true)
         calls.construct(arguments, instance)
         return instance
     }

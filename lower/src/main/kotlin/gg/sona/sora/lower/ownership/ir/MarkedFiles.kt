@@ -9,12 +9,16 @@ import gg.sona.sora.lower.SourceFile
 import gg.sona.sora.lower.ownership.Mode
 import gg.sona.sora.lower.ownership.Ownership
 
-internal class MarkedFiles(libraries: List<Library>, private val types: TypeFacts, private val contracts: Contracts) {
+internal class MarkedFiles(libraries: List<Library>, private val types: TypeFacts, private val contracts: Contracts, includesAll: Boolean = false) {
     private val marked = HashSet<IrFile>()
     val sources = ArrayList<SourceFile>()
     private val candidates = libraries.filterNot { it.isPlatform || it.name == STANDARD_LIBRARY }
 
     init {
+        if (includesAll) candidates.forEach { library -> filesOf(library).mapTo(sources, library::source) } else findMarked()
+    }
+
+    private fun findMarked() {
         var names = OwnershipNames.ALL.mapTo(HashSet()) { "$it.<init>" }
         val known = HashSet(names)
         while (names.isNotEmpty()) {

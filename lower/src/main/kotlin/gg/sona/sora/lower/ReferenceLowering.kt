@@ -18,8 +18,9 @@ internal class ReferenceLowering(
     private val reflection = CallableReflection(context)
 
     fun functionReference(node: Int): Int {
+        val isOwning = context.takeOwning()
         val bound = bound(node) ?: return Flow.NONE
-        return functionReference(node, bound)
+        return functionReference(node, bound, isOwning)
     }
 
     fun propertyReference(node: Int): Int {
@@ -34,11 +35,11 @@ internal class ReferenceLowering(
 
     fun bound(node: Int): IntArray? = bound(node, InlineLambda.invoked(tree, node))
 
-    private fun functionReference(node: Int, bound: IntArray): Int {
+    private fun functionReference(node: Int, bound: IntArray, isOwning: Boolean = false): Int {
         val type = checkNotNull(program.types.erased(context.scope, tree[node, Slot.TYPE]).declaration)
         val invoke = tree[node, Slot.INVOKE_FUNCTION]
         val closure = program.closures.of(context.scope, tree, invoke, method(node, type), type, bound.size, reflection.ofFunction(node, bound.size))
-        return instantiate(closure, bound)
+        return instantiate(closure, bound, isOwning)
     }
 
     private fun propertyReference(node: Int, bound: IntArray): Int {
@@ -116,11 +117,11 @@ internal class ReferenceLowering(
         }
     }
 
-    private fun instantiate(type: ClassInfo, bound: IntArray): Int {
+    private fun instantiate(type: ClassInfo, bound: IntArray, isOwning: Boolean = false): Int {
         val closure = checkNotNull(type.closure)
         if (closure.isEmpty) return builder.objectAddress(program.closures.instance(type))
         val values = bound + closure.captures.map(function::captured)
-        val instance = heap.allocate(type.typeInfo, type.layout)
+        val instance = heap.allocate(type.typeInfo, type.layout, isOwning)
         closure.keys.forEachIndexed { index, key ->
             val slot = closure.shape.slot(key)
             heap.initialize(instance, slot, values[index])

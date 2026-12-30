@@ -9,6 +9,7 @@ import gg.sona.sora.klib.SymbolReference
 internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission, name: String = emission.target.name) {
     val tree = IrTree()
     var container: Declaration? = null
+    var isOwning = false
     private val declarations = LocalDeclarations(scope, tree)
     val builder = emission.builder
     val heap = emission.heap
@@ -53,6 +54,8 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
         if (!source.library.sharesVariables || owner.tree.kind(node) == NodeKind.VALUE_PARAMETER) program.sharedVariables.find(source, tree, body)
         return declarations.add(body)
     }
+
+    fun takeOwning(): Boolean = isOwning.also { isOwning = false }
 
     fun children(node: Int, slot: Int): List<Int> = buildList { tree.forEachChild(node, slot, ::add) }
 }

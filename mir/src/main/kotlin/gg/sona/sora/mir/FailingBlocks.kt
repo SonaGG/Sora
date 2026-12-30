@@ -1,6 +1,6 @@
 package gg.sona.sora.mir
 
-class FailingBlocks(private val flow: ControlFlow) {
+class FailingBlocks(private val flow: ControlFlow, private val countsCaught: Boolean = false) {
     private val isFailing = BooleanArray(flow.blockCount)
 
     init {
@@ -10,8 +10,14 @@ class FailingBlocks(private val flow: ControlFlow) {
             val block = pending.removeLast()
             if (isFailing[block]) continue
             isFailing[block] = true
-            flow.predecessors(block).filterTo(pending) { previous -> flow.successors(previous).all { isFailing[it] } }
+            flow.predecessors(block).filterTo(pending) { previous -> ends(previous) }
         }
+    }
+
+    private fun ends(block: Int): Boolean {
+        val successors = flow.successors(block)
+        val isCaught = countsCaught && flow.function.op(flow.terminator(block)).isInvoke
+        return if (isCaught) isFailing[successors.first()] else successors.all { isFailing[it] }
     }
 
     operator fun contains(instruction: Int): Boolean = isFailing[flow.block(instruction)]

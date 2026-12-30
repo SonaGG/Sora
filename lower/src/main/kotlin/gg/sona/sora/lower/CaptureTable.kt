@@ -16,6 +16,13 @@ internal class CaptureTable(private val types: TypeMapper, private val shared: S
         result.filterKeys { it !in declared }.map { (symbol, representation) -> Capture(symbol, representation) }
     }
 
+    fun ofCallable(function: Declaration): List<Capture> = when {
+        !function.isLocal -> emptyList()
+        function.kind == NodeKind.CONSTRUCTOR -> of(checkNotNull(function.owner))
+        function.owner == null -> of(function)
+        else -> emptyList()
+    }
+
     private fun reachable(declaration: Declaration): Set<Declaration> {
         val reachable = LinkedHashSet<Declaration>()
         val pending = ArrayDeque(listOf(declaration))

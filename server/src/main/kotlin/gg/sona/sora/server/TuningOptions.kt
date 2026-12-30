@@ -13,6 +13,7 @@ class TuningOptions(flags: List<String>, target: Target) {
     val isSmall: Boolean
     val collectsAlways: Boolean
     val checksCasts: Boolean?
+    val collects: Boolean
 
     init {
         for ((name, value) in settings(flags, BINARY, ',')) {
@@ -27,11 +28,16 @@ class TuningOptions(flags: List<String>, target: Target) {
         features = used[FEATURES].orEmpty()
         isSmall = used[SMALL].toBoolean()
         collectsAlways = used[SCHEDULER] != null
+        collects = used[COLLECTOR] == null
         checksCasts = used[CASTS]?.toBoolean() ?: if (CASTS_FLAG in flags) true else null
     }
 
     private fun accept(name: String, value: String) {
-        val isUsed = if (name == SCHEDULER) value.equals("aggressive", ignoreCase = true) else name in HONOURED
+        val isUsed = when (name) {
+            SCHEDULER -> value.equals("aggressive", ignoreCase = true)
+            COLLECTOR -> value.equals("noop", ignoreCase = true)
+            else -> name in HONOURED
+        }
         if (isUsed) used[name] = value else notes.add("$name=$value has no effect in Sora")
     }
 
@@ -49,6 +55,7 @@ class TuningOptions(flags: List<String>, target: Target) {
         const val FEATURES = "targetCpuFeatures"
         const val SMALL = "smallBinary"
         const val CASTS = "genericSafeCasts"
+        const val COLLECTOR = "gc"
         const val SCHEDULER = "gcSchedulerType"
         val HONOURED = setOf(CPU, FEATURES, SMALL, CASTS)
     }

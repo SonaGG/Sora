@@ -61,9 +61,9 @@ abstract class ProgramTest(protected val host: ProgramHost) {
         assertEquals(lines(lines.asList()), output, "split")
     }
 
-    protected fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false, compiler: Compiler = this.compiler): Path {
+    protected fun compile(entry: String, level: OptimizationLevel, collectsAlways: Boolean = false, compiler: Compiler = this.compiler, collects: Boolean = true): Path {
         val executable = host.executable(directory, "${entry.replace('/', '-')}-$level")
-        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG)
+        compiler.compile(klibs, entry, executable, host.target, level, collectsAlways, debuggable = level == OptimizationLevel.DEBUG, collects = collects)
         return executable
     }
 

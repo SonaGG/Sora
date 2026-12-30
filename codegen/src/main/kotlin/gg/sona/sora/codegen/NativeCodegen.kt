@@ -89,6 +89,7 @@ class NativeCodegen(directory: Path) {
         segment.set(ValueLayout.JAVA_INT, 36, if (options.debuggable) 1 else 0)
         segment.set(ValueLayout.JAVA_INT, 40, options.vectors.ordinal)
         segment.set(ValueLayout.JAVA_INT, 44, if (options.shared) 1 else 0)
+        segment.set(ValueLayout.JAVA_INT, 48, if (options.collects) 1 else 0)
         return segment
     }
 
@@ -97,7 +98,7 @@ class NativeCodegen(directory: Path) {
 
     private companion object {
         const val BITCODE_SIZE = 16L
-        const val OPTIONS_SIZE = 48L
+        const val OPTIONS_SIZE = 56L
         const val ARTIFACT_SIZE = 24L
         const val ARTIFACT_LENGTH = 8L
         const val ARTIFACT_FAILED = 16L

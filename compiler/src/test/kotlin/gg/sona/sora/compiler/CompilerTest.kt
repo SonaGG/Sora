@@ -188,6 +188,14 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun sharing() = checkRecorded("sharing")
 
     @Test
+    fun manual() {
+        checkRecorded("manual")
+        for (level in listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE)) {
+            assertEquals(0 to lines(recorded("manual")), host.run(compile("manual/main", level, collects = false)).let { (code, output) -> code to output })
+        }
+    }
+
+    @Test
     fun traces() = checkRecorded("traces")
 
     @Test

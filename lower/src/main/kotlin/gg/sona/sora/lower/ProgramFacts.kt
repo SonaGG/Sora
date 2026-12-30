@@ -17,17 +17,17 @@ internal class ProgramFacts(private val program: ProgramLowering, private val us
     private val constructions = if (usesFields) Constructions(module, program.fields, program.runtime, program.initialized, selectors) else null
     private val values = ValueFlow(program, constructions?.let { it::isMissing })
 
-    fun apply(): AllocationReport? {
+    fun apply(main: Int?): AllocationReport? {
         constructions?.analyze()
         val known = module.functions.size
         program.survey?.measure("flow", values::run) ?: values.run()
         if (constructions != null) program.survey?.run(program, constructions, targets)
         for ((index, function) in module.functions.take(known).withIndex()) {
             if (function.isDeclaration || index in targets) continue
-            if (usesFields && !values.isReached(index)) module.replace(index, function.emptied()) else rewrite(index, function)
+            if (usesFields && !values.isReached(index) && !program.passedBoxes.isOwned(index)) module.replace(index, function.emptied()) else rewrite(index, function)
         }
         program.survey?.finish()
-        val allocations = AllocationCheck(program, values, targets).run()
+        val allocations = AllocationCheck(program, values, targets).run(main)
         if (constructions != null) ArgumentPromotion(module, ArgumentFacts(values, constructions, program.fields, program.runtime, selectors)).run()
         return allocations
     }

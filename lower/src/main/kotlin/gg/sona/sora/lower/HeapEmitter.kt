@@ -28,10 +28,10 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         return action().also { isCold = outer }
     }
 
-    fun allocate(typeInfo: Int, layout: ObjectLayout): Int {
-        if (isCold) return builder.call(runtime.allocate, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I32, 0))
+    fun allocate(typeInfo: Int, layout: ObjectLayout, isOwned: Boolean = false): Int {
+        if (isCold && !isOwned) return builder.call(runtime.allocate, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I32, 0))
         val size = layout.instanceSize + ObjectLayout.ALIGNMENT - 1 and -ObjectLayout.ALIGNMENT
-        return builder.call(runtime.create, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I64, size.toLong()))
+        return builder.call(runtime.create, MirType.REF, builder.globalAddress(typeInfo), builder.const(MirType.I64, if (isOwned) size.toLong() or OWNED else size.toLong()))
     }
 
     fun allocateArray(typeInfo: Int, layout: ObjectLayout, count: Int, failure: Int) {
@@ -131,6 +131,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
     fun remember(holder: Int) = remember(holder) { builder.call(runtime.remember, MirType.VOID, holder) }
 
     private inline fun remember(holder: Int, log: () -> Unit) {
+        if (!runtime.collects) return
         val unlogged = builder.binary(MirOp.AND, state(holder), builder.const(MirType.I32, UNLOGGED))
         val logging = builder.nextBlock
         builder.branch(builder.compare(IntPredicate.EQ, unlogged, builder.const(MirType.I32, 0)), logging + 1, logging)
@@ -167,6 +168,7 @@ class HeapEmitter(private val builder: MirBuilder, private val runtime: RuntimeS
         const val LOCALS_OFFSET = 56
         const val STATE_OFFSET = 4
         const val UNLOGGED = 2L
+        const val OWNED = Long.MIN_VALUE
         const val MAXIMUM_INLINE_BYTES = 65536L
     }
 }

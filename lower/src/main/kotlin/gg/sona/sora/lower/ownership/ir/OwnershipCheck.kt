@@ -16,16 +16,18 @@ import gg.sona.sora.lower.ownership.Mode
 import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.Violations
 
-internal class OwnershipCheck(private val libraries: List<Library>, private val resolver: Resolver) {
+internal class OwnershipCheck(private val libraries: List<Library>, private val resolver: Resolver, private val checksAll: Boolean = false) {
     private val types = TypeFacts(resolver)
     private val contracts = Contracts(types)
     private val violations = Violations()
+    private val emptying = HashSet<Declaration>()
     private val classes = ClassRules(types, contracts, violations)
 
-    fun run() {
-        if (!isAvailable()) return
-        MarkedFiles(libraries, types, contracts).declarations.forEach(::check)
+    fun run(): Set<Declaration> {
+        if (!isAvailable()) return emptySet()
+        MarkedFiles(libraries, types, contracts, checksAll).declarations.forEach(::check)
         if (!violations.isEmpty) throw ForbiddenOwnershipException(violations.messages)
+        return emptying
     }
 
     private fun isAvailable(): Boolean = try {
@@ -52,7 +54,10 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
     private fun checkFunction(function: Declaration) {
         classes.checkOverride(function)
         val translation = Translation(types, contracts, Scope(function.source), function)
-        if (translation.functions.isChecked(function)) FunctionRules(translation.functions.translate(function), violations).check()
+        if (!translation.functions.isChecked(function)) return
+        val rules = FunctionRules(translation.functions.translate(function), violations)
+        rules.check()
+        if (rules.emptiesSelf) emptying += function
     }
 
     private fun checkInitializer(field: Declaration) {

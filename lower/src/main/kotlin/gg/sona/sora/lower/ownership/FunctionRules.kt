@@ -3,6 +3,11 @@ package gg.sona.sora.lower.ownership
 internal class FunctionRules(private val function: CheckedFunction, private val violations: Violations, outer: State? = null) {
     private val walk = OwnershipWalk(function, violations, outer)
 
+    private var isLeftEmpty = false
+    private var isPassedOn = false
+
+    val emptiesSelf: Boolean get() = isLeftEmpty && !isPassedOn
+
     fun check() {
         function.self?.let(::bindSelf)
         for ((variable, mode) in function.parameters) bind(variable, mode)
@@ -85,8 +90,8 @@ internal class FunctionRules(private val function: CheckedFunction, private val 
             SelfRole.CLOSER -> requireFieldsGone(state, cell, site)
             SelfRole.CONSUMER -> {
                 val status = state.cells.getValue(cell)
-                if (status.gone != null && !status.isLive) return
-                if (cell.fields.isNotEmpty() && status.gone == null) return requireFieldsGone(state, cell, site)
+                if (status.gone != null && !status.isLive) return run { isPassedOn = true }
+                if (cell.fields.isNotEmpty() && status.gone == null) return requireFieldsGone(state, cell, site).also { isLeftEmpty = true }
                 violations.report(site, "takes ownership of `this`, but does not close it on every path", advice = "Call close(), or pass `this` to a function that takes ownership.")
             }
         }

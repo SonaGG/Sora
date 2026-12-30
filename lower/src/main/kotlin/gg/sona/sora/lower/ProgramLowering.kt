@@ -3,6 +3,9 @@ package gg.sona.sora.lower
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.manual.ManualFunctions
+import gg.sona.sora.lower.manual.ManualStorage
+import gg.sona.sora.lower.manual.PassedBoxes
 import gg.sona.sora.lower.ownership.ir.OwnershipCheck
 import gg.sona.sora.lower.survey.AllocationSurvey
 import gg.sona.sora.mir.FunctionFlag
@@ -19,13 +22,16 @@ class ProgramLowering(
     private val usesFieldFacts: Boolean = true,
     internal val delaysFrames: Boolean = false,
     internal val survey: AllocationSurvey? = null,
+    internal val collects: Boolean = true,
 ) {
     internal val module = MirModule("program")
-    internal val runtime = RuntimeSymbols(module)
+    internal val runtime = RuntimeSymbols(module, collects)
     internal val fields = FieldTable()
     internal val scopes = HashMap<Int, FunctionScope>()
     internal val initialized = HashMap<Int, Set<Int>>()
     private val lazyInitializers = ArrayList<LazyInitializer>()
+    internal val manualFunctions = ManualFunctions(this)
+    internal val passedBoxes = PassedBoxes(this)
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
@@ -58,7 +64,7 @@ class ProgramLowering(
     internal val known by lazy { KnownFunctions(resolver) }
     private val functions = HashMap<Declaration, Int>()
     private val emissions = Emissions(module, runtime)
-    private val externals = HashMap<String, Int>()
+    private val externals = ExternalTable(this)
     private val bridges = HashMap<Triple<Int, Signature, List<Guard>>, Int>()
     private val defaults = HashMap<Pair<Declaration, List<Boolean>>, Int>()
     private val strings = HashMap<String, Int>()
@@ -68,6 +74,8 @@ class ProgramLowering(
 
     fun lower(entry: String, tested: List<Library> = emptyList(), exporting: List<Library> = emptyList()): MirModule {
         classes.string
+        val ownership = OwnershipCheck(libraries, resolver, checksAll = !collects)
+        if (!collects) manual = ManualStorage(resolver, ownership.run())
         val entries = EntryPoint(libraries, types)
         val main = if (exporting.isEmpty()) entries.find(entry) else null
         if (main == null) exports = LibraryExports(this, exporting).declare()
@@ -83,7 +91,7 @@ class ProgramLowering(
         boxes.fill(fill)
         dispatch.complete()
         associations.complete()
-        OwnershipCheck(libraries, resolver).run()
+        if (collects) ownership.run()
         classes.number(typeTests.numbered())
         typeTests.complete()
         if (!checksCasts && usesFieldFacts) StaticInitialization(this, lazyInitializers.filterNot { it.isRevocable }).run()
@@ -93,7 +101,7 @@ class ProgramLowering(
         inlining.refuseRecursion(dispatch.all)
         if (!checksCasts && usesFieldFacts) specialize()
         survey?.separate(this)
-        if (!checksCasts) allocations = ProgramFacts(this, usesFieldFacts).apply()
+        if (!checksCasts) allocations = ProgramFacts(this, usesFieldFacts).apply(main?.let(::function))
         return module
     }
 
@@ -101,9 +109,12 @@ class ProgramLowering(
         val constructions = Constructions(module, fields, runtime, initialized, dispatch.all)
         constructions.analyze()
         Specialization(this, constructions).run()
-        AbandonedFunctions(module, dispatch.all).empty()
+        AbandonedFunctions(module, dispatch.all, passedBoxes::isOwned).empty()
         ProgramConstants(this, constructions).run()
     }
+
+    internal var manual: ManualStorage? = null
+        private set
 
     var exports = emptyList<ExportedFunction>()
         private set
@@ -126,12 +137,7 @@ class ProgramLowering(
     internal fun suspending(function: Declaration, signature: Signature): Signature =
         if (function.isSuspend) Signature(signature.parameters + Representation.REFERENCE, Representation.REFERENCE) else signature
 
-    internal fun capturesOf(function: Declaration): List<Capture> = when {
-        !function.isLocal -> emptyList()
-        function.kind == NodeKind.CONSTRUCTOR -> captures.of(checkNotNull(function.owner))
-        function.owner == null -> captures.of(function)
-        else -> emptyList()
-    }
+    internal fun capturesOf(function: Declaration): List<Capture> = captures.ofCallable(function)
 
     internal fun isLowered(name: String): Boolean = functions.keys.any { it.name == name }
 
@@ -152,7 +158,7 @@ class ProgramLowering(
                 inlining.add(it)
                 module.functions[it].identity = declaration.identity
                 define(declaration, signature, it, external)
-            }
+            }.let { manualFunctions.complete(declaration, signature, it) }
         }
         functions[declaration] = index
         if (declaration.isContainer) scopes[index] = if (declaration.owner?.kind == NodeKind.CLASS) FunctionScope.RECEIVER else FunctionScope.CALL
@@ -168,6 +174,7 @@ class ProgramLowering(
             val index = declare("bridge:${module.functions[function].name}", expected, MANAGED)
             identify(index, module.functions[function].identity, module.functions[function].origin, guards.size)
             scopes[function]?.let { scopes[index] = it }
+            passedBoxes.addBridge(index, expected, actual, isGuarded = guards.isNotEmpty())
             lowering(origin.scope, index, expected.result).thunks.bridge(function, expected, actual, guards)
             index
         }
@@ -184,7 +191,7 @@ class ProgramLowering(
         val flags = MANAGED or FunctionFlag.COLD.mask or FunctionFlag.NO_INLINE.mask
         val index = lowered("initialize:$name", Signature(emptyList(), Representation.UNIT), scope, flags) { body(flag) }
         if (!isRevocable) initialized[index] = globals
-        return LazyInitializer(flag, index, isRevocable).also(lazyInitializers::add)
+        return LazyInitializer(flag, index, isRevocable).also(lazyInitializers::add).also { if (!collects) manualFunctions.keepApart(index) }
     }
 
     internal fun lowered(
@@ -241,20 +248,9 @@ class ProgramLowering(
         } while (associations.discover())
     }
 
-    internal fun external(name: String, signature: Signature): Int = externals.getOrPut(name) {
-        require(name)
-        declare(name, signature, RuntimeFunctions.flags(name))
-    }
+    internal fun external(name: String, signature: Signature): Int = externals.of(name, signature)
 
-    internal fun require(name: String) {
-        objective.use(name, isDeclared = false)
-        for (symbol in RuntimeRequirements.of(name)) {
-            val type = ArrayType.entries.firstOrNull { it.symbol == symbol }
-            if (type != null) classes.array(type).symbol = symbol
-            else if (symbol == WEAK_REFERENCE_TYPE) classes.of(resolver.classNamed("kotlin.native.ref", "RegularWeakReferenceImpl")).symbol = symbol
-            else if (!runtimeCalls.export(symbol) && symbol != STRING_TYPE) throwers.export(symbol)
-        }
-    }
+    internal fun require(name: String) = externals.require(name)
 
     private fun define(declaration: Declaration, signature: Signature, index: Int, external: String?) {
         place(index, declaration.scope)
@@ -287,8 +283,6 @@ class ProgramLowering(
         private const val COLLECTION_RECORD = "Kotlin_Internal_GC_GCInfoBuilder_Fill"
         private const val TYPE_TEST = "Kotlin_TypeInfo_isInstance"
         private val NEED_NAMES = setOf(NativeBodies.DEFAULT_TO_STRING, "Kotlin_TypeInfo_getPackageName", "Kotlin_TypeInfo_getRelativeName")
-        private const val STRING_TYPE = "sora_string_type"
-        private const val WEAK_REFERENCE_TYPE = "sora_weak_reference_type"
         const val EXTERNAL_ANNOTATION = "kotlin.native.internal/GCUnsafeCall"
         const val INTRINSIC_ANNOTATION = "kotlin.native.internal/TypedIntrinsic"
         private val MANAGED = FunctionFlag.MANAGED.mask

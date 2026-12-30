@@ -12,6 +12,12 @@ class MirBuilder(private val function: MirFunction) {
     fun const(type: MirType, value: Long): Int =
         function.append(MirOp.CONST, type, 0, value.toInt(), (value ushr 32).toInt(), 0)
 
+    fun constant(value: Int): Long? = when (function.op(value)) {
+        MirOp.CONST -> function.first[value].toLong() and 0xFFFFFFFFL or (function.second[value].toLong() shl 32)
+        MirOp.XOR -> constant(function.first[value])?.let { left -> constant(function.second[value])?.let { left xor it } }
+        else -> null
+    }
+
     fun nullRef(type: MirType = MirType.REF): Int = function.append(MirOp.NULL, type, 0, 0, 0, 0)
 
     fun globalAddress(global: Int): Int = function.append(MirOp.GLOBAL_ADDRESS, MirType.PTR, 0, global, 0, 0)

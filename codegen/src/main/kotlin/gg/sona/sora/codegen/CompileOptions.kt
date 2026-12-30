@@ -10,4 +10,5 @@ data class CompileOptions(
     val debuggable: Boolean = false,
     val vectors: VectorLevel = VectorLevel.AVX2,
     val shared: Boolean = false,
+    val collects: Boolean = true,
 )

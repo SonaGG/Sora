@@ -69,6 +69,11 @@ internal class ControlLowering(private val context: LoweringContext, private val
             }
             val value = function.lower(condition, Representation.BOOLEAN)
             if (!flow.isReachable) return@forEachChild
+            when (if (program.collects) null else context.builder.constant(value)) {
+                0L -> return@forEachChild
+                null -> Unit
+                else -> return@forEachChild flow.jump(join, function.lower(tree[branch, Slot.VALUE], representation))
+            }
             val otherwise = flow.split(value)
             flow.jump(join, function.lower(tree[branch, Slot.VALUE], representation))
             flow.enterFalse(otherwise)

@@ -111,3 +111,9 @@ sora_remember
 sora_remember_element
 sora_unpin
 sora_weak_target
+sora_wait
+sora_wake
+sora_print_text
+sora_encode_text
+sora_format_double
+sora_format_float

@@ -5,7 +5,7 @@ import gg.sona.sora.mir.MirModule
 import gg.sona.sora.mir.MirOp
 import gg.sona.sora.mir.RelocationKind
 
-internal class AbandonedFunctions(private val module: MirModule, private val selectors: Collection<Selector>) {
+internal class AbandonedFunctions(private val module: MirModule, private val selectors: Collection<Selector>, private val isKept: (Int) -> Boolean) {
     private val used = BooleanArray(module.functions.size)
     private val pending = ArrayDeque<Int>()
 
@@ -17,7 +17,7 @@ internal class AbandonedFunctions(private val module: MirModule, private val sel
         }
         for (global in module.globals) for (relocation in global.relocations) if (relocation.kind == RelocationKind.FUNCTION_32) use(relocation.target)
         while (pending.isNotEmpty()) follow(pending.removeFirst())
-        module.functions.toList().forEachIndexed { index, function -> if (!used[index] && !function.isDeclaration) module.replace(index, function.emptied()) }
+        module.functions.toList().forEachIndexed { index, function -> if (!used[index] && !isKept(index) && !function.isDeclaration) module.replace(index, function.emptied()) }
     }
 
     private fun follow(index: Int) {

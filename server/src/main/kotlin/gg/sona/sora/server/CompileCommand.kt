@@ -37,6 +37,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
             cpu = tuning.cpu,
             features = tuning.features,
             exporting = options.exporting,
+            collects = tuning.collects,
         ).warnings.forEach { report("warning: $it") }
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {

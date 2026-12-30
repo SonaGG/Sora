@@ -16,8 +16,29 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
         val arguments = IntArray(signature.parameters.size) {
             function.coerce(context.parameter(it), signature.parameters[it], actual.parameters[it])
         }
+        if (guards.isEmpty()) for (index in arguments.indices) free(context.parameter(index), signature.parameters[index], actual.parameters[index])
         val value = calls.invoke(callee, actual, arguments)
-        if (flow.isReachable) function.returnValue(function.coerce(value, actual.result, signature.result))
+        if (!flow.isReachable) return
+        val result = function.coerce(value, actual.result, signature.result)
+        free(value, actual.result, signature.result)
+        function.returnValue(result)
+    }
+
+    fun free(box: Int, from: Representation, to: Representation) {
+        if (program.passedBoxes.isUnboxing(from, to)) builder.call(program.runtime.reclaim, MirType.VOID, box)
+    }
+
+    fun box(representation: Representation, isOwned: Boolean) {
+        flow.start()
+        function.returnValue(function.coercion.create(context.parameter(0), representation, isOwned))
+    }
+
+    fun release(body: Int, signature: Signature, reclaim: Int) {
+        flow.start()
+        val value = calls.invoke(body, signature, IntArray(signature.parameters.size, context::parameter))
+        if (!flow.isReachable) return
+        builder.call(reclaim, MirType.VOID, context.parameter(0))
+        function.returnValue(value)
     }
 
     private fun check(guard: Guard, result: Representation) {
@@ -47,7 +68,9 @@ internal class ThunkLowering(private val context: LoweringContext, private val f
             function.coerce(context.parameter(index + 1), representation, Representation.REFERENCE)
         }
         val value = calls.invoke(invoke.index, invoke.signature, intArrayOf(target, *arguments.toIntArray()))
-        function.returnValue(function.coerce(value, Representation.REFERENCE, signature.result))
+        val result = function.coerce(value, Representation.REFERENCE, signature.result)
+        free(value, Representation.REFERENCE, signature.result)
+        function.returnValue(result)
     }
 
     fun box(representation: Representation, first: Int, table: Int) {

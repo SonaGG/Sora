@@ -14,7 +14,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     private val builder = context.builder
     private val flow = context.flow
     private val tuples = context.heap.tuples
-    private val coercion = Coercion(context)
+    val coercion = Coercion(context)
     val inlining = InlineLowering(context, this)
     private val calls = CallLowering(context, this)
     val casts = CastLowering(context, this)
