@@ -75,6 +75,179 @@ positions[3] = positions[3].copy(y = 1f)
   Mark a `var` with `@Volatile` to always store it whole.
 - **Other compilers** store boxed objects, so the same source runs there as well.
 
+## Ownership and borrows
+
+These annotations are optional. Sora checks code that uses them and refuses to build programs that break the rules, in debug
+and in release builds. The check changes nothing in the program: every `close()` is written in the source. Other compilers
+ignore the annotations, so the same source runs there without the check.
+
+```kotlin
+@Owned
+class Texture(val id: Int) : AutoCloseable {
+    var uses = 0
+        private set
+
+    @Exclusive
+    fun use() { uses++ }
+
+    override fun close() = release(id)
+}
+
+fun draw(@Borrowed texture: Texture) = println(texture.id)
+
+fun main() {
+    val texture = Texture(1)
+    draw(texture)
+    texture.use()
+    val other = texture
+    draw(texture)
+    other.close()
+}
+```
+
+The second `draw` is refused:
+
+```
+Main.kt:19:5: main uses `texture` after it was moved
+    moved at Main.kt:18:17
+    Use it before, or give the variable a new value.
+```
+
+One build lists all problems. The check covers every function in files that use these annotations or a class with them, also
+functions that the program never calls.
+
+| Annotation | On | Meaning |
+| --- | --- | --- |
+| `@Owned` | class | Has one owner, which closes it exactly once or passes it on. The class needs a `close()` |
+| `@Owned` | function | The caller owns the result. This is the default when the result type is such a class |
+| `@Borrowed` | parameter | The function only uses the value while it runs and does not keep or close it |
+| `@Borrowed` | function, getter | The result belongs to one of the arguments and ends with it |
+| `@Borrowed` | class | The class holds borrows, such as a cursor. It can not be stored or outlive what it borrows |
+| `@Exclusive` | parameter, function | A borrow that may change the value. On a function it applies to `this` |
+| `@Consumes` | parameter, function | The function becomes the owner. On a function it applies to `this` |
+| `@Send` | class, type or lambda parameter | The value can move to another thread |
+| `@Sync` | class, type or lambda parameter | Several threads can use the value at once |
+| `@Trusted` | class, function | The body is not checked, and callers rely on its annotations |
+
+### Rules
+
+- **Moving**: assigning an owned value to another variable, returning it, storing it in a field of an owned class and passing
+  it to a parameter move it. A parameter with an owned type takes ownership unless it says `@Borrowed` or `@Exclusive`.
+- **Closing**: every path must close or move the value exactly once, also paths with `return`, `break` and `throw`. `use { }`
+  counts as closing. When only one branch moves a value, the code after it can not use it.
+- **Owned fields**: only owned classes can have them, and their `close()` must close each one. To take a value out of a `var`,
+  store a new one before other code runs.
+- **Methods** borrow `this`. They need `@Exclusive` to change it and `@Consumes` to close it. Setters count as `@Exclusive`.
+- **Borrows** can be read and passed on as borrows. They can not be stored, returned from a function without `@Borrowed`,
+  captured by a lambda that can run later, or used after a suspension point.
+- **Exclusive borrows** can not overlap another use of the same value in one call.
+- **Lambdas** of inline functions are checked as part of the function around them. For other functions, `@Borrowed` on the
+  parameter promises that the lambda does not run after the call. Owned values that such a lambda receives are borrows, and
+  `@Exclusive` lets it change them.
+
+### `Arc`, `Weak` and `Mutex`
+
+```kotlin
+val shared = Arc(Texture(1))
+val second = shared.clone()
+draw(second.value)
+second.close()
+shared.close()
+```
+
+`Arc<T>` shares one value. `clone()` counts one more owner and allocates nothing, `close()` counts one less, and the last one
+closes the content. `value` is a borrow for reading. `unwrap()` closes the `Arc` and returns the content when no other owner
+is left. `downgrade()` creates a `Weak<T>`, and its `upgrade()` returns `null` after the content was closed. A `Weak` keeps the
+memory of the content until the collector frees both.
+
+`Mutex<T>` holds a value that only one thread uses at a time. The value can not leave the lambda:
+
+```kotlin
+val names = Mutex(ArrayList<String>())
+names.withLock { it.add("a") }
+names.close()
+```
+
+A thread that locks a `Mutex` twice waits forever, and waiting threads continue in no fixed order.
+
+### Jobs
+
+```kotlin
+parallel {
+    job { draw(first) }
+    job { draw(second) }
+}
+parallelFor(0..<1000) { index -> update(index) }
+val roots = FloatArray(1000).also { values -> values.parallelFill { sqrt(it.toFloat()) } }
+```
+
+All jobs have ended when these functions return, also when one fails. The first exception is then thrown again and holds the
+others as suppressed exceptions. `parallel` runs different jobs, `parallelFor` runs one action for every index, and
+`parallelFill` sets every element of an array. The threads start with the first job and are used again. The thread that waits
+also runs jobs, so jobs can start further jobs. `parallelism` is the number of threads that can work at once.
+
+A job can use what its surroundings own when the type is `Sync`, and take over values that are `Send`. Several jobs can not
+change the same value: use a `Mutex`, an atomic value or a slice for each job.
+
+- **Both** are numbers, strings, enums, atomic values with such content, and final classes whose properties are all `val` and
+  have such types.
+- **Owned classes** with `var` properties are both as well, because changing them needs an exclusive borrow.
+- **Neither** are arrays, collections, interfaces, open classes and function values. When such a class is safe, mark it with
+  `@Send` or `@Sync`. The mark is trusted.
+
+### `NativeBuffer` and `Slice`
+
+```kotlin
+NativeBuffer(1000) { Vec3(0f, 0f, 0f) }.use { positions ->
+    positions[3] = Vec3(1f, 2f, 3f)
+    positions.parallelSlices { start, slice ->
+        for (index in slice.indices) slice[index] = Vec3((start + index).toFloat(), 0f, 0f)
+    }
+}
+```
+
+`NativeBuffer<T>` stores elements like `FlatArray`, but outside the heap, so the collector neither scans nor counts it, and
+`close()` frees the memory at once. The elements must be numbers, `Boolean`, `Char` or value classes of them. Types with
+references are refused when the program is built. `slice(from, to)` is a view for reading, `exclusiveSlice(from, to)` one for
+writing. Every access checks its index. Other compilers store boxed objects in an array.
+
+`buffer[i] += x` does not compile with Kotlin 2.4, also for `FlatArray`. Write `buffer[i] = buffer[i] + x` or use `update`.
+
+### From Rust
+
+| Rust | Here |
+| --- | --- |
+| `struct` that is not `Copy` | `@Owned class` |
+| `Drop` | `close()`, which the source calls itself or through `use { }` |
+| `fn f(x: T)` | `fun f(x: T)` or `@Consumes x: T` |
+| `fn f(x: &T)` | `fun f(@Borrowed x: T)` |
+| `fn f(x: &mut T)` | `fun f(@Exclusive x: T)` |
+| `&self`, `&mut self`, `self` | nothing, `@Exclusive`, `@Consumes` on the function |
+| `fn f(x: &T) -> &U` | `@Borrowed fun f(@Borrowed x: T): U` |
+| `struct Cursor<'a>` | `@Borrowed class Cursor` |
+| `Option::take` | Read the field into a variable, then set it to `null` |
+| `Arc<T>`, `Weak<T>` | `Arc<T>`, `Weak<T>` |
+| `Mutex<T>` | `Mutex<T>` with `withLock { }` |
+| `Send`, `Sync` | `@Send`, `@Sync` |
+| `thread::scope`, `rayon` | `parallel { job { } }`, `parallelFor` |
+| `Vec<T>` of plain values, `&[T]`, `&mut [T]` | `NativeBuffer<T>`, `slice()`, `exclusiveSlice()` |
+| `unsafe` | `@Trusted` |
+
+### What is not checked
+
+- **Exceptions from calls**: a value that is open when a called function throws stays open, and Sora does not report it. Use
+  `use { }` when that matters. Only a `throw` in the checked code itself counts as a path.
+- **Ordinary classes**: a method or extension function of a class without annotations could keep a borrowed `this`. An
+  ordinary object that was moved into an `Arc` or `Mutex` can still be reached through other references to it.
+- **Files without annotations**: they can keep and close owned values that reach them as `Any` or through a type parameter.
+  Passing one there from checked code is refused, but a cast back to the owned type is not followed.
+- **`@Trusted`, `@Send` and `@Sync`** are believed.
+- **Inline functions of the same module** are checked as if their body was written at the call. Passing one value twice is then
+  only reported when the body uses it in a wrong way.
+- **Deadlocks** between several `Mutex`.
+- **Wrong casts** of a `NativeBuffer` or `Slice` to other elements can read memory outside of the buffer.
+- **Lifetimes** have no names. A function with several borrowed arguments and a borrowed result keeps all of them borrowed.
+
 ## `@ForceInline` and `@NeverInline`
 
 They make the optimizer inline a function at every call or at none.
