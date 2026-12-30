@@ -9,6 +9,7 @@ internal object AliasGroup {
     const val LENGTH = 4
     const val BOX = 5
     const val INITIALIZATION = 6
+    const val NATIVE = 7
     private const val FIRST_ELEMENT = 8
     private const val FIRST_FIELD = 32
 
