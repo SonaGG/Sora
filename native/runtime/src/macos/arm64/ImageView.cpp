@@ -15,6 +15,7 @@ namespace sora {
 namespace {
 
 constexpr uintptr_t kPageSize = 1 << 14;
+constexpr const char* kFailure = "cannot move the program to high memory";
 constexpr unsigned kAttempts = 1000;
 constexpr const char* kFixedSections[] = {"__objc_", "__cfstring", "__thread_vars", "__mod_init_func"};
 
@@ -25,7 +26,7 @@ ImageView::ImageView(const mach_header_64& header) : header_(header), base_(rein
         if (command.cmd == LC_DYLD_INFO_ONLY) information_ = reinterpret_cast<const dyld_info_command*>(&command);
         if (command.cmd != LC_SEGMENT_64) return;
         auto& segment = reinterpret_cast<const segment_command_64&>(command);
-        if (segmentCount_ == sizeof(segments_) / sizeof(*segments_)) fail("the program has too many segments");
+        if (segmentCount_ == sizeof(segments_) / sizeof(*segments_)) fail(kFailure);
         segments_[segmentCount_++] = &segment;
         if (!strcmp(segment.segname, SEG_TEXT)) slide_ = base_ - segment.vmaddr;
         if (!strcmp(segment.segname, SEG_LINKEDIT)) contents_ = &segment;
@@ -46,7 +47,7 @@ void ImageView::visitCommands(Visit visit) const {
 }
 
 uintptr_t ImageView::place() {
-    if (!information_ || !contents_) fail("the program has no list of its pointers");
+    if (!information_ || !contents_) fail(kFailure);
     reserveImage();
     for (uint32_t index = 0; index < segmentCount_; ++index) {
         if (segments_[index]->initprot) mapSegment(*segments_[index]);
@@ -65,7 +66,7 @@ void ImageView::reserveImage() {
         distance_ = address - base_;
         return;
     }
-    fail("no memory is free for the program");
+    fail(kFailure);
 }
 
 void ImageView::mapSegment(const segment_command_64& segment) {
@@ -75,14 +76,14 @@ void ImageView::mapSegment(const segment_command_64& segment) {
     vm_prot_t maximum;
     auto result = mach_vm_remap(mach_task_self(), &address, segment.vmsize, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, mach_task_self(), source, false,
                                 &current, &maximum, VM_INHERIT_COPY);
-    if (result != KERN_SUCCESS) fail("cannot map the program");
+    if (result != KERN_SUCCESS) fail(kFailure);
 }
 
 void ImageView::setProtection(int protection) {
     for (uint32_t index = 0; index < segmentCount_; ++index) {
         auto& segment = *segments_[index];
         if (!(segment.flags & SG_READ_ONLY)) continue;
-        if (mprotect(reinterpret_cast<void*>(segment.vmaddr + slide_), segment.vmsize, protection)) fail("cannot prepare the constants of the program");
+        if (mprotect(reinterpret_cast<void*>(segment.vmaddr + slide_), segment.vmsize, protection)) fail(kFailure);
     }
 }
 

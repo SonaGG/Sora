@@ -14,31 +14,33 @@ public:
     template <typename SegmentAddress, typename Visit>
     void visit(SegmentAddress segmentAddress, Visit visit) {
         uintptr_t address = 0;
-        auto repeat = [&](uint64_t count, uint64_t skipped) {
-            for (; count; --count, address += sizeof(uintptr_t) + skipped) visit(address);
-        };
         while (cursor_ < end_) {
             auto immediate = static_cast<uint8_t>(*cursor_ & REBASE_IMMEDIATE_MASK);
+            uint64_t count = 0;
+            uint64_t skipped = 0;
             switch (*cursor_++ & REBASE_OPCODE_MASK) {
                 case REBASE_OPCODE_DONE: return;
                 case REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB: address = segmentAddress(immediate) + next(); break;
                 case REBASE_OPCODE_ADD_ADDR_ULEB: address += next(); break;
                 case REBASE_OPCODE_ADD_ADDR_IMM_SCALED: address += immediate * sizeof(uintptr_t); break;
-                case REBASE_OPCODE_DO_REBASE_IMM_TIMES: repeat(immediate, 0); break;
-                case REBASE_OPCODE_DO_REBASE_ULEB_TIMES: repeat(next(), 0); break;
-                case REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB: repeat(1, next()); break;
-                case REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB: {
-                    auto count = next();
-                    repeat(count, next());
+                case REBASE_OPCODE_DO_REBASE_IMM_TIMES: count = immediate; break;
+                case REBASE_OPCODE_DO_REBASE_ULEB_TIMES: count = next(); break;
+                case REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB:
+                    count = 1;
+                    skipped = next();
                     break;
-                }
+                case REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB:
+                    count = next();
+                    skipped = next();
+                    break;
                 default: break;
             }
+            for (; count; --count, address += sizeof(uintptr_t) + skipped) visit(address);
         }
     }
 
 private:
-    uint64_t next() {
+    [[gnu::noinline]] uint64_t next() {
         uint64_t value = 0;
         unsigned shift = 0;
         uint8_t byte;
