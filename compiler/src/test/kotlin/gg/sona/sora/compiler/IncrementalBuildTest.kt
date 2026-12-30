@@ -169,12 +169,13 @@ class IncrementalBuildTest {
 
     @Test
     fun simultaneousBuildsShareTheCache() {
-        val clean = build(uncached, "original").first.readBytes()
+        val original = build(uncached, "original").first
+        val clean = original.readBytes()
         val compilers = List(2) { Compiler.fromSystemProperties(open(store)) }
         Executors.newFixedThreadPool(6).use { threads ->
             val builds = List(6) { index ->
                 Callable {
-                    val output = directory.resolve("parallel-$index").createDirectories().resolve("program.exe")
+                    val output = directory.resolve("parallel-$index").createDirectories().resolve(original.fileName)
                     compilers[index % 2].compile(klibs("original", Target.host), "edits/main", output, Target.host, OptimizationLevel.DEBUG)
                     output.readBytes()
                 }
