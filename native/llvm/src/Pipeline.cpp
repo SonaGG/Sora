@@ -23,6 +23,7 @@
 #include "PollPlacement.h"
 #include "RangeSplitting.h"
 #include "RecursionInlining.h"
+#include "ReferenceAnchors.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
 #include "WideLoops.h"
@@ -208,6 +209,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
         if (referenceBase(module)) cleanup.addPass(KnownReferencesPass());
         cleanup.addPass(llvm::EarlyCSEPass(true));
         cleanup.addPass(llvm::InstCombinePass());
+        if (referenceBase(module)) cleanup.addPass(ReferenceAnchorsPass());
         lowering.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(cleanup)));
     }
     lowering.run(module, modules);

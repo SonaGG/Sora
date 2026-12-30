@@ -33,7 +33,7 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
     private fun arguments(request: LinkRequest, kind: List<String>): List<String> = buildList {
         addAll(listOf("/usr/bin/ld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
         addAll(kind)
-        if (architecture == "arm64") add("-no_fixup_chains")
+        if (architecture == "arm64") addAll(listOf("-no_fixup_chains", "-bind_at_load"))
         addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs"))
         (OptionalSymbols.names + ObjectiveSymbols.names).forEach { addAll(listOf("-U", "_$it")) }
         addAll(if (request.keepsSymbols) listOf("-oso_prefix", "${request.directory}") else listOf("-S", "-x"))
