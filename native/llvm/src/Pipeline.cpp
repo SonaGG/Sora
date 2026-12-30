@@ -42,6 +42,7 @@ namespace sora {
 
 namespace {
 
+constexpr int kInlineLimit = 350;
 constexpr llvm::StringLiteral kRelativeTables = "RelLookupTableConverterPass";
 
 llvm::OptimizationLevel levelOf(unsigned level) {
@@ -161,6 +162,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     llvm::ModuleAnalysisManager modules;
     llvm::PipelineTuningOptions tuning;
     tuning.MergeFunctions = level != 0;
+    if (level == 2 || level == 3) tuning.InlinerThreshold = kInlineLimit;
     tuning.SLPVectorization = level != 0;
     llvm::PassInstrumentationCallbacks callbacks;
     callbacks.registerShouldRunOptionalPassCallback([](llvm::StringRef pass, llvm::Any) { return pass != kRelativeTables; });
