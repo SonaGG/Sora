@@ -13,6 +13,7 @@ namespace {
 
 constexpr char kPrefix[] = "foreign:";
 constexpr char kProtocolPrefix[] = "kniprot_";
+constexpr char kObjectiveSections[] = "__DATA,__objc_";
 
 llvm::StringRef symbolOf(const llvm::Function& placeholder) { return placeholder.getName().split('#').first; }
 
@@ -142,6 +143,8 @@ void ForeignLinker::internalize() {
         value.setVisibility(llvm::GlobalValue::DefaultVisibility);
         value.setDLLStorageClass(llvm::GlobalValue::DefaultStorageClass);
         if (auto* object = llvm::dyn_cast<llvm::GlobalObject>(&value)) object->setComdat(nullptr);
+        auto* variable = llvm::dyn_cast<llvm::GlobalVariable>(&value);
+        if (variable && variable->getSection().contains(kObjectiveSections)) variable->setExternallyInitialized(true);
         auto* function = llvm::dyn_cast<llvm::Function>(&value);
         if (!function || !callsVariadic(*function)) continue;
         function->removeFnAttr(llvm::Attribute::AlwaysInline);
