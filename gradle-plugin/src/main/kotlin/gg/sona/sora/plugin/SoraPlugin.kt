@@ -9,6 +9,7 @@ class SoraPlugin : Plugin<Settings> {
     private val logger = Logging.getLogger(SoraPlugin::class.java)
 
     override fun apply(settings: Settings) {
+        offerLibrary(settings, Release.bundled)
         val providers = settings.providers
         if (providers.gradleProperty(ENABLED).orNull == "false") return logger.lifecycle("Sora is off, because $ENABLED is false")
         if (providers.gradleProperty(NATIVE_HOME).isPresent) return logger.lifecycle("Sora: using the compiler that $NATIVE_HOME names")
@@ -26,6 +27,12 @@ class SoraPlugin : Plugin<Settings> {
             project.extensions.extraProperties[NATIVE_HOME] = home
             project.tasks.configureEach { if (StockWarning.appliesTo(it)) it.doFirst(StockWarning(home)) }
         }
+    }
+
+    private fun offerLibrary(settings: Settings, release: Release) = settings.dependencyResolutionManagement.repositories.maven { repository ->
+        repository.name = "sora"
+        repository.setUrl(release.repository)
+        repository.content { it.includeGroup("gg.sona") }
     }
 
     private companion object {
