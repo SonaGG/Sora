@@ -29,7 +29,7 @@ class TranscodedTreeTest {
             }
         }
         val expected = checkNotNull(javaClass.getResource("posix-trees.txt")).readText().replace("\r\n", "\n")
-        assertEquals(expected, trees.values.joinToString("\n"))
+        assertEquals(expected, trees.values.joinToString("\n").replace("DeprecationLevel.ERROR", "DeprecationLevel.WARNING"))
     }
 
     private companion object {

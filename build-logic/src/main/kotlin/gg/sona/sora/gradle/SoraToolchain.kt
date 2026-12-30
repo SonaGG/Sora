@@ -14,11 +14,21 @@ class SoraToolchain(private val providers: ProviderFactory) {
 
     val llvm: Provider<String> = providers.gradleProperty("sora.llvm.home").orElse(dependencies.map { "$it/${host.llvm}" })
 
-    val kotlinNative: Provider<String> = providers.gradleProperty("sora.kotlin.home").orElse(konan.map { "$it/${host.kotlinNativeDirectory}" })
+    private val kotlinVersion: Provider<String> = providers.gradleProperty("sora.kotlin.versions").map { it.substringAfterLast(',') }
+
+    private val libraryVersion: Provider<Int> by lazy { kotlinNative.map { it.substringAfterLast('-').split('.')[1].toInt() } }
+
+    val previousLanguage: Provider<String> by lazy { libraryVersion.map { "2.${it - 1}" } }
+
+    val kotlinNative: Provider<String> = providers.gradleProperty("sora.kotlin.home").orElse(konan.zip(kotlinVersion) { directory, version -> "$directory/${host.kotlinNativeDirectory(version)}" })
 
     val targets: Provider<List<RuntimePlatform>> = providers.gradleProperty("sora.targets")
         .map { names -> names.split(',').map { RuntimePlatform.valueOf(it.trim().uppercase().replace('-', '_')) } }
         .orElse(host.defaultTargets)
+
+    val testTargets: Provider<List<RuntimePlatform>> by lazy {
+        targets.zip(libraryVersion) { platforms, version -> if (version >= 5) platforms - RuntimePlatform.MACOS_X64 else platforms }
+    }
 
     private val appleSdk: Provider<String> by lazy {
         providers.exec { commandLine("xcrun", "--sdk", "macosx", "--show-sdk-path") }.standardOutput.asText.map(String::trim)

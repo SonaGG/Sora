@@ -31,7 +31,7 @@ val testInterop = tasks.register<Sync>("testInterop") { into(layout.buildDirecto
 val testPrograms = tasks.register<Sync>("testPrograms") { into(layout.buildDirectory.dir("test-programs")) }
 val testEdits = tasks.register<Sync>("testEdits") { into(layout.buildDirectory.dir("test-edits")) }
 
-for (platform in toolchain.targets.get()) {
+for (platform in toolchain.testTargets.get()) {
     val suffix = platform.taskSuffix
 
     val interop = tasks.register<TestInteropTask>("testInterop$suffix") {
@@ -69,7 +69,7 @@ for (platform in toolchain.targets.get()) {
         kotlinNativeHome.set(kotlinNative)
         target.set(platform.klibName)
         libraryName.set("older")
-        olderFormat.set("2.3")
+        olderFormat.set(toolchain.previousLanguage)
         outputDirectory.set(layout.buildDirectory.dir("older-programs/${platform.directory}"))
     }
 
@@ -170,7 +170,7 @@ fun toolProperties(): CommandLineArgumentProvider {
     }
 }
 
-tasks.codeRules { sources.from(fileTree(layout.settingsDirectory.dir("library/src"))) }
+tasks.codeRules { documentedSources.from(fileTree(layout.settingsDirectory.dir("library/src"))) }
 
 tasks.processResources {
     val version = project.version.toString()

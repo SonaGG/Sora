@@ -15,7 +15,7 @@ enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, 
 
     val stockCompilerArguments: List<String> get() = if (name.endsWith("ARM64") && !name.startsWith("MACOS")) listOf("-Dos.arch=amd64") else emptyList()
 
-    val kotlinNativeDirectory: String get() = "kotlin-native-prebuilt-$kotlinNative-$KOTLIN_VERSION"
+    fun kotlinNativeDirectory(version: String): String = "kotlin-native-prebuilt-$kotlinNative-$version"
 
     val defaultTargets: List<RuntimePlatform>
         get() = if (this == WINDOWS_X64) listOf(RuntimePlatform.WINDOWS_X64, RuntimePlatform.LINUX_X64) else listOf(runtime)
@@ -23,8 +23,6 @@ enum class HostPlatform(val runtime: RuntimePlatform, val kotlinNative: String, 
     fun executable(path: String): String = if (isWindows) "$path.exe" else path
 
     companion object {
-        const val KOTLIN_VERSION = "2.4.21"
-
         val current: HostPlatform by lazy {
             val system = System.getProperty("os.name").lowercase()
             val architecture = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "ARM64" else "X64"

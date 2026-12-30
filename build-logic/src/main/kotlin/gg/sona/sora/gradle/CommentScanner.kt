@@ -1,6 +1,6 @@
 package gg.sona.sora.gradle
 
-internal class CommentScanner(private val text: String) {
+internal class CommentScanner(private val text: String, private val allowsDocumentation: Boolean) {
     private var index = 0
     private var line = 1
 
@@ -16,7 +16,7 @@ internal class CommentScanner(private val text: String) {
                     skipLine()
                 }
                 text.startsWith("/*", index) -> {
-                    lines += line
+                    if (!allowsDocumentation || !text.startsWith("/**", index)) lines += line
                     skipUntil("*/", 2)
                 }
                 else -> advance()

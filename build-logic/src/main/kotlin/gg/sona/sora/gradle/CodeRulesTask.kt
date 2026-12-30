@@ -18,19 +18,24 @@ abstract class CodeRulesTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val documentedSources: ConfigurableFileCollection
+
     @get:OutputFile
     abstract val marker: RegularFileProperty
 
     @TaskAction
     fun check() {
-        val violations = sources.files.sorted().flatMap(::violationsIn)
+        val violations = sources.files.sorted().flatMap { violationsIn(it, allowsDocumentation = false) } +
+            documentedSources.files.sorted().flatMap { violationsIn(it, allowsDocumentation = true) }
         if (violations.isNotEmpty()) throw GradleException(violations.joinToString("\n", "Code rules violated:\n"))
         marker.get().asFile.writeText("ok")
     }
 
-    private fun violationsIn(file: File): List<String> {
+    private fun violationsIn(file: File, allowsDocumentation: Boolean): List<String> {
         val text = file.readText()
-        val violations = CommentScanner(text).commentLines().mapTo(mutableListOf()) { "$file:$it: comment" }
+        val violations = CommentScanner(text, allowsDocumentation).commentLines().mapTo(mutableListOf()) { "$file:$it: comment" }
         val lineCount = text.lineSequence().count()
         if (lineCount > MAX_LINES) violations += "$file: $lineCount lines, limit is $MAX_LINES"
         if (file.extension == "kt") {
