@@ -130,7 +130,7 @@ internal class ValueFlow(private val program: ProgramLowering, isMissing: ((Int)
             selector != null -> watch(CallSite(selector, arguments, result))
             scope == FunctionScope.PROGRAM || scope == FunctionScope.RECEIVER && !takesReceiver -> enter(instance(callee), arguments, result, 0)
             !takesReceiver -> enter(instance(callee, fallback()), arguments, result, 0)
-            else -> watch(if (scope == FunctionScope.CALL) ContextSite(callee, arguments, result, fallback, fallback) else ContextSite(callee, arguments, result, SHARED, whenHollow))
+            else -> watch(ContextSite(callee, arguments, result, if (scope == FunctionScope.CALL) fallback else SHARED, whenHollow))
         }
     }
 

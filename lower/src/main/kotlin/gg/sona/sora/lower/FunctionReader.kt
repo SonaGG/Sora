@@ -143,7 +143,8 @@ internal class FunctionReader(
     private fun filled(instance: FunctionInstance, call: Int): Int {
         val type = array ?: return NONE
         if (instance.context != NONE && contexts.typeOf(instance.context) == type) return instance.context
-        return contexts.of(instance.function, call, instance.context, type).takeIf(contexts::isContext) ?: NONE
+        val site = functions[instance.function].heads.size + call
+        return contexts.of(instance.function, site, instance.context, type).takeIf(contexts::isContext) ?: NONE
     }
 
     private fun known(nodes: IntArray, value: Int): Int = if (value == MirFunction.NO_VALUE || nodes[value] == NONE) graph.unknown else nodes[value]
