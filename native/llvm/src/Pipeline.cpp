@@ -128,12 +128,12 @@ struct ContextInliningPass : llvm::PassInfoMixin<ContextInliningPass> {
     }
 };
 
-void placeAllocations(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, llvm::ThinOrFullLTOPhase) {
+void placeAllocations(llvm::ModulePassManager& passes, llvm::OptimizationLevel level, bool collects) {
     if (level == llvm::OptimizationLevel::O0) return;
     passes.addPass(llvm::createModuleToFunctionPassAdaptor(ScalarReplacementPass()));
     passes.addPass(ContextInliningPass());
     passes.addPass(llvm::AlwaysInlinerPass());
-    passes.addPass(AllocationExpansionPass());
+    passes.addPass(AllocationExpansionPass(collects));
 }
 
 std::string verify(llvm::Module& module) {
@@ -145,7 +145,7 @@ std::string verify(llvm::Module& module) {
 
 }
 
-std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel) {
+std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigned level, unsigned compressedShift, unsigned vectorLevel, bool collects) {
     if (auto message = verify(module); !message.empty()) return message;
     expandRuntimeCalls(module);
     expandHolds(module);
@@ -180,7 +180,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     builder.registerVectorizerEndEPCallback([](llvm::FunctionPassManager& passes, llvm::OptimizationLevel speed) {
         if (speed == llvm::OptimizationLevel::O2 || speed == llvm::OptimizationLevel::O3) groupChecks(passes, true);
     });
-    builder.registerOptimizerEarlyEPCallback(placeAllocations);
+    builder.registerOptimizerEarlyEPCallback([collects](auto& passes, auto level, auto) { placeAllocations(passes, level, collects); });
     builder.registerOptimizerEarlyEPCallback(unrollRecursion);
     builder.registerOptimizerEarlyEPCallback([vectorLevel](llvm::ModulePassManager& passes, llvm::OptimizationLevel speed, llvm::ThinOrFullLTOPhase) {
         llvm::FunctionPassManager checks;
@@ -190,19 +190,21 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     });
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
-    passes.addPass(PollPlacementPass());
+    if (collects) passes.addPass(PollPlacementPass());
     passes.addPass(llvm::createModuleToFunctionPassAdaptor(ConversionPlacementPass()));
     passes.run(module, modules);
     if (level != 0) {
         outlineFailures(module);
         modules.invalidate(module, llvm::PreservedAnalyses::none());
     }
-    if (auto message = verifySafepoints(module); !message.empty()) return message;
+    if (auto message = collects ? verifySafepoints(module) : std::string(); !message.empty()) return message;
 
-    forgetReturnedArguments(module);
-    separateSafepoints(module);
     llvm::ModulePassManager lowering;
-    lowering.addPass(llvm::RewriteStatepointsForGC());
+    if (collects) {
+        forgetReturnedArguments(module);
+        separateSafepoints(module);
+        lowering.addPass(llvm::RewriteStatepointsForGC());
+    }
     lowering.addPass(ConversionLoweringPass(compressedShift));
     if (level != 0) {
         llvm::FunctionPassManager cleanup;

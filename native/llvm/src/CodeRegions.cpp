@@ -27,12 +27,13 @@ Blocks regionFrom(llvm::BasicBlock* start, const llvm::DominatorTree& dominators
     return region;
 }
 
-Blocks failingBlocks(llvm::Function& function) {
+Blocks failingBlocks(llvm::Function& function, bool countsCaught) {
     Blocks failing;
     for (auto* block : llvm::post_order(&function)) {
         auto* end = block->getTerminator();
         bool isBranch = llvm::isa<llvm::BranchInst, llvm::SwitchInst>(end);
         bool fails = isBranch && llvm::all_of(llvm::successors(block), [&](auto* next) { return failing.contains(next); });
+        if (auto* invoke = llvm::dyn_cast<llvm::InvokeInst>(end)) fails = countsCaught && failing.contains(invoke->getNormalDest());
         if (fails || llvm::isa<llvm::UnreachableInst>(end)) failing.insert(block);
     }
     return failing;

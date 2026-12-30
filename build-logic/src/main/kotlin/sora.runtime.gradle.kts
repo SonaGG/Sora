@@ -12,6 +12,8 @@ val toolchain = SoraToolchain(providers)
 val dependencies = toolchain.dependencies
 val compiler = toolchain.llvm
 
+val collectorSources = listOf("CollectionCycle", "Marker", "MarkWorker", "Nursery", "PinTable", "ScheduledCollection", "StackMap", "StackWalker", "TraceQueue", "Tracer", "Tracing").map { "$it.cpp" }
+
 fun sourcesFor(platform: RuntimePlatform, directory: String): FileTree = fileTree(layout.projectDirectory.dir(directory)) {
     include("*")
     platform.sources.forEach { include("$it/*") }
@@ -22,7 +24,7 @@ val libraries = tasks.register<Sync>("runtimeLibraries") {
 }
 
 val codeRules = tasks.register<CodeRulesTask>("codeRules") {
-    sources.from(fileTree(layout.projectDirectory.dir("src")))
+    sources.from(fileTree(layout.projectDirectory.dir("src")), fileTree(layout.projectDirectory.dir("manual")))
     marker.set(layout.buildDirectory.file("code-rules.ok"))
 }
 
@@ -42,6 +44,18 @@ for (platform in toolchain.targets.get()) {
         triple.set(platform.triple)
         flags.set(platformFlags)
         outputDirectory.set(layout.buildDirectory.dir(platform.directory))
+    }
+
+    val manualBuild = tasks.register<RuntimeBuildTask>("runtimeManualBuild$suffix") {
+        val replacements = fileTree(layout.projectDirectory.dir("manual"))
+        val replaced = replacements.files.map { it.name }.toSet() + collectorSources
+        sources.from(sourcesFor(platform, "src").matching { exclude { it.name in replaced } })
+        sources.from(replacements)
+        llvmHome.set(compiler)
+        sysroot.set(platformSysroot)
+        triple.set(platform.triple)
+        flags.set(platformFlags)
+        outputDirectory.set(layout.buildDirectory.dir("${platform.directory}-manual"))
     }
 
     val runtimeTestBuild = tasks.register<RuntimeBuildTask>("runtimeTestBuild$suffix") {
@@ -65,7 +79,12 @@ for (platform in toolchain.targets.get()) {
         executable.set(layout.buildDirectory.file("runtime-test-${platform.directory}${if (platform.isWindows) ".exe" else ""}"))
     }
 
-    libraries.configure { into(platform.directory) { from(runtimeBuild) } }
+    libraries.configure {
+        into(platform.directory) {
+            from(runtimeBuild)
+            into("manual") { from(manualBuild) }
+        }
+    }
     tasks.check { dependsOn(runtimeTest) }
 }
 

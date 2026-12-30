@@ -59,7 +59,7 @@ void compile(const SoraOptions& options, SoraArtifact& result, Load load) {
     if (!module) return publish(result, error.empty() ? "malformed module" : error, true);
     llvm::SmallVector<char, 0> output;
     auto kind = static_cast<OutputKind>(options.outputKind);
-    error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift, options.vectorLevel);
+    error = kind == OutputKind::Bitcode ? std::string() : optimize(*module, *machine, options.optimizationLevel, options.compressedShift, options.vectorLevel, options.collects);
     if (options.optimizationLevel == 0 && needsSharedSlots(*module)) machine = targetMachine(options, true, error);
     if (error.empty() && kind != OutputKind::Bitcode) {
         relocateImageAddresses(*module, options.shared);
@@ -81,7 +81,7 @@ void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libra
         sora::Reader reader(module, size);
         auto program = sora::ModuleBuilder(context, reader, options->debuggable).build(machine.getTargetTriple(), machine.createDataLayout());
         if (program) error = sora::ForeignLinker(*program).link({libraries, libraryCount});
-        if (program && error.empty()) sora::ForeignTransitions(*program).place();
+        if (program && error.empty()) sora::ForeignTransitions(*program, options->collects).place();
         return error.empty() ? std::move(program) : nullptr;
     });
 }

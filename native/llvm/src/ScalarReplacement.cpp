@@ -95,7 +95,8 @@ private:
             comparisons_.insert(comparison);
             return true;
         }
-        if (!(isCallTo(user, kRememberName) || isCallTo(user, kRememberElementName)) || use.getOperandNo() != 0) return false;
+        bool isLog = isCallTo(user, kRememberName) || isCallTo(user, kRememberElementName) || isCallTo(user, kReclaimName);
+        if (!isLog || use.getOperandNo() != 0) return false;
         logs_.push_back(&user);
         return true;
     }

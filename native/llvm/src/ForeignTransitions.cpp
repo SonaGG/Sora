@@ -8,15 +8,15 @@
 
 namespace sora {
 
-ForeignTransitions::ForeignTransitions(llvm::Module& module)
-    : module_(module), state_(module), libraryFunctions_(module.getTargetTriple()), library_(libraryFunctions_) {}
+ForeignTransitions::ForeignTransitions(llvm::Module& module, bool collects)
+    : module_(module), collects_(collects), state_(module), libraryFunctions_(module.getTargetTriple()), library_(libraryFunctions_) {}
 
 void ForeignTransitions::place() {
     std::vector<llvm::CallBase*> calls;
     std::vector<llvm::Function*> callbacks;
     for (auto& function : module_) {
         if (function.hasFnAttribute(kCallbackName) && !function.isDeclaration()) callbacks.push_back(&function);
-        if (!function.hasGC()) continue;
+        if (!collects_ || !function.hasGC()) continue;
         for (auto& instruction : llvm::instructions(function)) {
             auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
             if (call && isForeign(*call)) calls.push_back(call);

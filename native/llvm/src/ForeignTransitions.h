@@ -11,7 +11,7 @@ namespace sora {
 
 class ForeignTransitions {
 public:
-    explicit ForeignTransitions(llvm::Module& module);
+    ForeignTransitions(llvm::Module& module, bool collects);
     void place();
 
 private:
@@ -25,6 +25,7 @@ private:
     void wrapCallback(llvm::Function& function);
 
     llvm::Module& module_;
+    bool collects_;
     ThreadState state_;
     llvm::TargetLibraryInfoImpl libraryFunctions_;
     llvm::TargetLibraryInfo library_;

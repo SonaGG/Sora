@@ -18,6 +18,7 @@ struct SoraOptions {
     uint32_t debuggable;
     uint32_t vectorLevel;
     uint32_t shared;
+    uint32_t collects;
 };
 
 struct SoraBitcode {

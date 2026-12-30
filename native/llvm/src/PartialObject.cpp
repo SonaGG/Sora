@@ -97,7 +97,7 @@ PartialObject::Kind PartialObject::kindOf(llvm::Use& use, int64_t offset) {
         queries_.push_back(llvm::cast<llvm::CallInst>(user));
         return Kind::Query;
     }
-    bool isBarrier = isCallTo(*user, kRememberName) || isCallTo(*user, kRememberElementName);
+    bool isBarrier = isCallTo(*user, kReclaimName) || isCallTo(*user, kRememberName) || isCallTo(*user, kRememberElementName);
     return isBarrier && use.getOperandNo() == 0 ? Kind::Barrier : Kind::Escape;
 }
 

@@ -18,7 +18,9 @@ abstract class ProgramLinker internal constructor(
     runtimeDirectory: Path,
     target: Target,
 ) {
-    val runtime: Path = runtimeDirectory.resolve(target.directory).resolve(RUNTIME)
+    private val runtimes: Path = runtimeDirectory.resolve(target.directory)
+
+    fun runtime(collects: Boolean = true): Path = (if (collects) runtimes else runtimes.resolve(MANUAL)).resolve(RUNTIME)
 
     abstract val toolchain: String
 
@@ -32,12 +34,13 @@ abstract class ProgramLinker internal constructor(
         options: List<String> = emptyList(),
         keepsSymbols: Boolean = false,
         exports: List<String> = emptyList(),
+        collects: Boolean = true,
     ) {
         val directory = Files.createTempDirectory("sora")
         try {
             val program = if (objects.size == 1) directory.write("program.o", ByteBuffer.wrap(objects.single())) else directory.write("program.a", archive.of(objects))
             val libraries = archives.mapIndexed { index, contents -> directory.write("library$index.a", contents.asByteBuffer()) }
-            val request = LinkRequest(output, directory, (listOf(program) + libraries).plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
+            val request = LinkRequest(output, directory, (listOf(program) + libraries).plusElement(runtime(collects)), LinkerOptions.of(options), keepsSymbols, objects.size)
             if (exports.isEmpty()) {
                 run(arguments(request))
                 return finish(request)
@@ -73,6 +76,7 @@ abstract class ProgramLinker internal constructor(
 
     companion object {
         private const val RUNTIME = "libsora.a"
+        private const val MANUAL = "manual"
         private val CREATION = FileTime.fromMillis(0)
 
         fun writingObjects(target: Target, codegen: NativeCodegen, runtimeDirectory: Path): ProgramLinker =
