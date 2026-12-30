@@ -16,7 +16,7 @@ namespace sora {
 namespace {
 
 constexpr uintptr_t kPageSize = 1 << 14;
-constexpr const char* kFailure = "cannot move the program to high memory";
+constexpr const char* kFailure = "cannot place the program in memory";
 constexpr unsigned kAttempts = 1000;
 constexpr char kObjectiveSections[] = "__objc_";
 constexpr char kStringSection[] = "__cfstring";
@@ -59,7 +59,7 @@ void ImageView::visitCommands(Visit visit) const {
     }
 }
 
-[[gnu::always_inline]] void ImageView::reserveImage() {
+void ImageView::reserveImage() {
     auto choices = static_cast<uint32_t>(((uintptr_t{1} << 32) - size_) / kPageSize);
     for (unsigned attempt = 0; attempt < kAttempts; ++attempt) {
         mach_vm_address_t address = kImageBase + arc4random_uniform(choices) * kPageSize;
@@ -70,7 +70,7 @@ void ImageView::visitCommands(Visit visit) const {
     fail(kFailure);
 }
 
-[[gnu::always_inline]] void ImageView::mapSegment(const segment_command_64& segment) {
+void ImageView::mapSegment(const segment_command_64& segment) {
     auto source = segment.vmaddr + slide_;
     mach_vm_address_t address = source + distance_;
     vm_prot_t current;
@@ -88,19 +88,19 @@ void ImageView::setProtection(int protection) {
     }
 }
 
-[[gnu::always_inline]] void ImageView::movePointers() {
+void ImageView::movePointers() {
     auto* positions = reinterpret_cast<const uint8_t*>(contents_->vmaddr + slide_ + information_->rebase_off - contents_->fileoff);
     PointerPositions(positions, information_->rebase_size).visit([this](uint8_t index) { return segments_[index]->vmaddr + slide_; },
                                                                 [this](uintptr_t address) { movePointer(address); });
 }
 
-[[gnu::always_inline]] void ImageView::movePointer(uintptr_t address) {
+void ImageView::movePointer(uintptr_t address) {
     if (isFixed(address)) return;
     auto& pointer = *reinterpret_cast<uintptr_t*>(address);
     if (pointer - base_ < size_) pointer += distance_;
 }
 
-[[gnu::always_inline]] bool ImageView::isFixed(uintptr_t address) {
+bool ImageView::isFixed(uintptr_t address) {
     auto holds = [&](const section_64& section) { return address - slide_ - section.addr < section.size; };
     if (section_ && holds(*section_)) return isFixed_;
     section_ = nullptr;

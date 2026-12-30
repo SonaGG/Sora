@@ -12,7 +12,9 @@ namespace sora {
 Heap heap;
 
 void Heap::initialize() {
-    if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
+    if constexpr (kReferenceBase == 0) {
+        if (imageEnd() > kImageLimit) fail("the executable is loaded above 4 GB");
+    }
     uint8_t* memory = nullptr;
     for (reservation_ = kReservation; reservation_ >= kMinimumReservation; reservation_ /= 2) {
         memory = static_cast<uint8_t*>(reserveLow(reservation_, kAddressLimit));
