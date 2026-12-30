@@ -40,12 +40,19 @@ struct alignas(kThreadAlignment) Thread {
     Thread* next;
     Worker* worker;
     void (*beforeDetach)();
+    uint8_t* counted;
 
     void setState(State value) { __atomic_store_n(&state, value, __ATOMIC_RELEASE); }
     bool isRunning() const { return __atomic_load_n(&state, __ATOMIC_ACQUIRE) == kRunning; }
 
+    size_t takeUncounted() {
+        auto bytes = static_cast<size_t>(top - counted);
+        counted = top;
+        return bytes;
+    }
+
     void resetBuffers() {
-        top = limit = bufferEnd = nullptr;
+        top = limit = bufferEnd = counted = nullptr;
         loggedNext = loggedEnd = nullptr;
     }
 };

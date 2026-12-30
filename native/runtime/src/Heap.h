@@ -12,6 +12,7 @@
 #include "StackMap.h"
 #include "Tracing.h"
 #include "WeakReferences.h"
+#include "YoungLog.h"
 
 namespace sora {
 
@@ -61,6 +62,7 @@ public:
     bool isMarkingPending() const { return __atomic_load_n(&markingRequested_, __ATOMIC_ACQUIRE) || marker_.isActive(); }
     bool canAdvanceMarking() const { return !marker_.isActive() || marker_.isIdle(); }
     CollectionLog& log() { return log_; }
+    YoungLog& youngLog() { return youngLog_; }
     size_t fullThreshold() const { return fullThreshold_; }
     void releaseForeignWith(void (*release)()) { __atomic_store_n(&releaseForeign_, release, __ATOMIC_RELAXED); }
     void releaseForeign() {
@@ -122,6 +124,7 @@ private:
     Tracing tracing_;
     Marker marker_;
     CollectionLog log_;
+    YoungLog youngLog_;
     ObjectList markedWeak_;
     PinTable pins_;
     Nursery nursery_;

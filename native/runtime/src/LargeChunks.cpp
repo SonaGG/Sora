@@ -27,7 +27,8 @@ Chunk* ChunkSpace::reuseLarge(size_t units) {
     return nullptr;
 }
 
-void ChunkSpace::settleLarge() {
+size_t ChunkSpace::settleLarge() {
+    size_t kept = 0;
     releaseSpareLarge();
     for (auto* chunk = youngLarge_; chunk;) {
         auto* next = chunk->next;
@@ -35,6 +36,7 @@ void ChunkSpace::settleLarge() {
         if (object->state & Object::kMarked) {
             object->state &= ~Object::kMarked;
             if (isMarking_) marks_.mark(object);
+            kept += object->size();
             keepLarge(chunk);
         } else {
             setState(chunk, kPooled);
@@ -46,6 +48,7 @@ void ChunkSpace::settleLarge() {
     }
     youngLarge_ = nullptr;
     youngLargeBytes_ = 0;
+    return kept;
 }
 
 void ChunkSpace::keepAllLarge() {

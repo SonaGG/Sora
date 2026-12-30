@@ -1,5 +1,6 @@
 #include "Nursery.h"
 
+#include "Heap.h"
 #include "Thread.h"
 
 namespace sora {
@@ -18,7 +19,8 @@ bool Nursery::refill(size_t size) {
     uint8_t* end;
     if (!extend(size, begin, end)) return false;
     __builtin_memset(begin, 0, static_cast<size_t>(end - begin));
-    if (begin != thread.bufferEnd) thread.top = begin;
+    heap.youngLog().addAllocated(thread.takeUncounted());
+    if (begin != thread.bufferEnd) thread.top = thread.counted = begin;
     thread.bufferEnd = end;
     return true;
 }

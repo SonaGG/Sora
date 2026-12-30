@@ -57,12 +57,14 @@ Object* Heap::allocateOld(size_t size) {
     auto* object = reinterpret_cast<Object*>(old_.allocate(size));
     __builtin_memset(object, 0, size);
     remembered_.add(object);
+    youngLog_.addAllocated(size);
     return object;
 }
 
 Object* Heap::allocateLarge(size_t size) {
     size_t young = old_.youngLargeBytes();
     if ((young && young + ChunkSpace::bytesOfLarge(size) > kYoungLargeLimit) || old_.usedBytes() + size > limit()) collect();
+    youngLog_.addAllocated(size);
     return old_.allocateLarge(size);
 }
 
@@ -126,6 +128,7 @@ void Heap::collect() {
     collectStopped();
     pause.endTime = monotonicNanoseconds();
     log_.add(pause);
+    if (!full_) youngLog_.add(pause);
     world.resume();
 }
 

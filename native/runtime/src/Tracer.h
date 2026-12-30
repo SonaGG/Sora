@@ -19,6 +19,7 @@ public:
     size_t visitedRoots() const { return visitedRoots_; }
     size_t scanned() const { return scanned_; }
     size_t copiedBigBytes() const { return copiedBigBytes_; }
+    size_t copiedBytes() const { return copiedBytes_; }
 
 private:
     static constexpr size_t kBigSize = size_t{8} << 10;
@@ -44,6 +45,7 @@ private:
     size_t visitedRoots_;
     size_t scanned_;
     size_t copiedBigBytes_;
+    size_t copiedBytes_;
     bool sawPinned_;
 };
 

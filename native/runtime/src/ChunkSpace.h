@@ -11,7 +11,7 @@ public:
     void initialize(uint8_t* base, size_t size);
     uint8_t* allocate(size_t size);
     Object* allocateLarge(size_t size);
-    void settleLarge();
+    size_t settleLarge();
     void retain(const void* address);
 
     void beginMarking();

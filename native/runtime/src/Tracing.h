@@ -15,6 +15,7 @@ public:
     void abandonChunks();
     size_t scannedObjects() const;
     size_t copiedBigBytes() const;
+    size_t copiedBytes() const;
     [[gnu::noinline]] void share(const TraceRange& range);
     void shareList(Object** objects, size_t count);
 

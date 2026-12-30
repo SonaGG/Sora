@@ -26,10 +26,12 @@ void Heap::collectStopped() {
     if (!stackMaps_.isLoaded()) stackMaps_.load(stackMapSection());
     auto scannedBefore = countsObjects() ? tracing_.scannedObjects() : 0;
     auto rescanned = remembered_.size();
+    auto copiedBefore = tracing_.copiedBytes();
     tracing_.begin();
     pins_.visit([this](Object* object) { if (!isYoung(object)) tracing_.leader().forward(object); });
     visitRoots();
     tracing_.run();
+    if (!full_) youngLog_.addSurviving(tracing_.copiedBytes() - copiedBefore);
     if (countsObjects() && !full_) countSurvivors(scannedBefore, rescanned);
     examine();
     isCrowded_ = false;
@@ -96,10 +98,12 @@ void Heap::resetThreshold() {
 void Heap::collectNursery() {
     releasePins();
     remembered_.clear();
-    old_.settleLarge();
+    auto kept = old_.settleLarge();
+    if (!full_) youngLog_.addSurviving(kept);
     size_t allocating = 0;
     world.visitThreads([&](Thread& thread) {
         allocating += thread.bufferEnd != nullptr;
+        youngLog_.addAllocated(thread.takeUncounted());
         thread.resetBuffers();
     });
     while (auto* object = retained_.pop()) remembered_.add(object);

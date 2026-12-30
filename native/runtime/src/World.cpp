@@ -1,5 +1,6 @@
 #include "World.h"
 
+#include "Heap.h"
 #include "Outside.h"
 #include "Threading.h"
 
@@ -59,6 +60,7 @@ void World::detach() {
     auto** link = &threads_;
     while (*link != &self) link = &(*link)->next;
     *link = self.next;
+    heap.youngLog().addAllocated(self.takeUncounted());
     self.resetBuffers();
     self.setState(Thread::kDetached);
     registry_.unlock();

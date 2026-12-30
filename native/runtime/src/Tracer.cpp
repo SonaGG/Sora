@@ -63,6 +63,7 @@ Object* Tracer::evacuateBig(Object* object, ObjectHeader header, size_t size) {
     copy->setHeader(header);
     copiedBigBytes_ += size;
     if (!replace(object, header, copy)) return header.forwardee();
+    copiedBytes_ += size;
     heap.tracing().queue().push({begin, begin + size, TraceRange::kObjects});
     return copy;
 }
@@ -143,6 +144,7 @@ void Tracer::share() {
 
 TraceRange Tracer::takeOpen() {
     TraceRange range{open_, top_, TraceRange::kObjects};
+    copiedBytes_ += static_cast<size_t>(top_ - open_);
     open_ = top_;
     return range;
 }
