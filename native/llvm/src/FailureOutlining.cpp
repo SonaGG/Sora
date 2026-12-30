@@ -1,11 +1,8 @@
 #include "FailureOutlining.h"
 
+#include "CodeRegions.h"
 #include "Format.h"
 #include "llvm/ADT/PostOrderIterator.h"
-#include "llvm/ADT/SetVector.h"
-#include "llvm/IR/Dominators.h"
-#include "llvm/IR/Instructions.h"
-#include "llvm/IR/IntrinsicInst.h"
 #include "llvm/Transforms/Utils/CodeExtractor.h"
 
 namespace sora {
@@ -13,15 +10,6 @@ namespace sora {
 namespace {
 
 constexpr unsigned kFewestCalls = 2;
-
-using Blocks = llvm::SmallSetVector<llvm::BasicBlock*, 8>;
-
-bool isRealCall(const llvm::Instruction& instruction) {
-    auto* call = llvm::dyn_cast<llvm::CallInst>(&instruction);
-    if (!call || llvm::isa<llvm::IntrinsicInst>(call)) return false;
-    auto* callee = call->getCalledFunction();
-    return !callee || (callee->getName() != kDecodeName && callee->getName() != kEncodeName);
-}
 
 Blocks failingBlocks(llvm::Function& function) {
     Blocks failing;
@@ -32,35 +20,6 @@ Blocks failingBlocks(llvm::Function& function) {
         if (fails || llvm::isa<llvm::UnreachableInst>(end)) failing.insert(block);
     }
     return failing;
-}
-
-Blocks regionFrom(llvm::BasicBlock* start, const llvm::DominatorTree& dominators) {
-    Blocks region;
-    region.insert(start);
-    for (size_t index = 0; index < region.size(); ++index) {
-        for (auto* next : llvm::successors(region[index])) {
-            if (!dominators.dominates(start, next)) return {};
-            region.insert(next);
-        }
-    }
-    return region;
-}
-
-unsigned callsIn(const Blocks& region) {
-    unsigned calls = 0;
-    for (auto* block : region) calls += llvm::count_if(*block, isRealCall);
-    return calls;
-}
-
-bool takesNarrowReferences(const llvm::CodeExtractor& extractor) {
-    llvm::SetVector<llvm::Value*> inputs;
-    llvm::SetVector<llvm::Value*> outputs;
-    llvm::SetVector<llvm::Value*> allocations;
-    extractor.findInputsOutputs(inputs, outputs, allocations);
-    return llvm::any_of(inputs, [](auto* input) {
-        auto* type = llvm::dyn_cast<llvm::PointerType>(input->getType());
-        return type && type->getAddressSpace() == kNarrowAddressSpace;
-    });
 }
 
 llvm::DebugLoc failurePosition(const Blocks& region) {
@@ -78,6 +37,7 @@ void describe(llvm::Function& outlined, const llvm::Function& origin, llvm::Debu
     outlined.setName("fail:" + origin.getName());
     outlined.setSubprogram(nullptr);
     outlined.setGC(origin.getGC());
+    outlined.removeFnAttr(llvm::Attribute::AlwaysInline);
     outlined.removeFnAttr(kSharedName);
     outlined.removeFnAttr(kBackwardName);
     for (auto attribute : {llvm::Attribute::Cold, llvm::Attribute::NoInline, llvm::Attribute::NoReturn}) outlined.addFnAttr(attribute);

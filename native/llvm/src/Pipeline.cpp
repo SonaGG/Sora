@@ -9,6 +9,7 @@
 #include "Format.h"
 #include "FrameTables.h"
 #include "GlobalChecks.h"
+#include "GrowthOutlining.h"
 #include "Holds.h"
 #include "IndexRanges.h"
 #include "InitializationChecks.h"
@@ -150,6 +151,7 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     } else {
         describeAllocations(module);
         outlineFailures(module);
+        if (level == 2 || level == 3) outlineGrowth(module);
         creditCheapCalls(module);
         limitAbsorption(module);
     }
