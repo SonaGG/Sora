@@ -211,8 +211,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun debugInformationNamesFunctionsAndLines() {
         val executable = host.executable(directory, "inlining")
         compiler.compile(klibs, "inlining/main", executable, host.target, OptimizationLevel.RELEASE, debuggable = true)
-        assertContains(ProgramHost.runTool("llvm-dwarfdump", "--verify", executable.toString()), "No errors.")
-        val function = ProgramHost.runTool("llvm-dwarfdump", "--name=inlining/compare", executable.toString())
+        val file = host.debugFile(executable).toString()
+        assertContains(ProgramHost.runTool("llvm-dwarfdump", "--verify", file), "No errors.")
+        val function = ProgramHost.runTool("llvm-dwarfdump", "--name=inlining/compare", file)
         assertContains(function, Regex("""DW_AT_decl_file\s+\(".*Main\.kt"\)\s+DW_AT_decl_line\s+\(\d+\)"""))
     }
 

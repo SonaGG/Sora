@@ -10,10 +10,16 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
 
     override val toolchain: String get() = "macosx-$SYSTEM_VERSION"
 
+    override val archive: ObjectArchive get() = ObjectArchive.apple
+
     override fun run(arguments: List<String>) {
         val process = ProcessBuilder(arguments).redirectErrorStream(true).start()
         val output = process.inputReader().use { it.readText().trim() }
         if (process.waitFor() != 0) throw CodegenException(output)
+    }
+
+    override fun finish(request: LinkRequest) {
+        if (request.keepsSymbols) run(listOf("/usr/bin/dsymutil", "-o", "${request.output}.dSYM", request.output.toString()))
     }
 
     override fun arguments(request: LinkRequest): List<String> = buildList {

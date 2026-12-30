@@ -27,6 +27,9 @@ enum class ProgramHost(val target: Target) {
 
     fun executable(directory: Path, name: String): Path = directory.resolve(if (target.isWindows) "$name.exe" else name)
 
+    fun debugFile(executable: Path): Path =
+        if (target.isMac) executable.resolveSibling("${executable.fileName}.dSYM/Contents/Resources/DWARF/${executable.fileName}") else executable
+
     fun run(executable: Path, vararg arguments: String): ProgramResult {
         val log = Files.createTempFile("sora", ".txt")
         val command = if (usesSubsystem) LinuxSubsystem.command(executable) else emulator.orEmpty() + executable.toString()

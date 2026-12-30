@@ -11,9 +11,11 @@ enum class Target(val triple: String, val baselineCpu: String, val klibName: Str
 
     val isWindows: Boolean get() = name.startsWith("WINDOWS")
 
+    val isMac: Boolean get() = name.startsWith("MACOS")
+
     val extension: String get() = if (isWindows) ".exe" else ".kexe"
 
-    val sharedExtension: String get() = if (isWindows) ".dll" else if (name.startsWith("MACOS")) ".dylib" else ".so"
+    val sharedExtension: String get() = if (isWindows) ".dll" else if (isMac) ".dylib" else ".so"
 
     val directory: String get() = name.lowercase().replace('_', '-')
 

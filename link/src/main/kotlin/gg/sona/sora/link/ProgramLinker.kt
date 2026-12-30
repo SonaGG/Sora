@@ -19,6 +19,8 @@ abstract class ProgramLinker internal constructor(
 
     abstract val toolchain: String
 
+    internal open val archive: ObjectArchive get() = ObjectArchive.common
+
     fun link(
         objects: List<ByteArray>,
         output: Path,
@@ -29,11 +31,14 @@ abstract class ProgramLinker internal constructor(
     ) {
         val inputs = ArrayList<Path>()
         try {
-            val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", ObjectArchive.of(objects))
+            val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", archive.of(objects))
             inputs.add(program)
             archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
             val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
-            if (exports.isEmpty()) return run(arguments(request))
+            if (exports.isEmpty()) {
+                run(arguments(request))
+                return finish(request)
+            }
             val definitions = temporary(".def", ByteBuffer.wrap(exportList(exports).encodeToByteArray())).also(inputs::add)
             run(sharedArguments(request, definitions))
         } finally {
@@ -42,6 +47,8 @@ abstract class ProgramLinker internal constructor(
     }
 
     internal open fun run(arguments: List<String>) = codegen.link(arguments)
+
+    internal open fun finish(request: LinkRequest) = Unit
 
     internal abstract fun arguments(request: LinkRequest): List<String>
 
