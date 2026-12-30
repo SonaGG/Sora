@@ -76,3 +76,15 @@ The modules follow the way of a program through the compiler:
 | `gradle-plugin` | The plugin |
 | `library` | The Kotlin library, a Gradle build of its own that stays on Kotlin 2.4 |
 | `conformance` | Runs the tests of the Kotlin compiler |
+
+## License
+
+Copyright 2026 Sona Interactive, Inc.
+
+Sora is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). This covers hobby projects,
+research, education and charities.
+
+**Commercial use needs a paid license from Sona Interactive, Inc.** Sora's runtime becomes part of every program that it
+compiles, so this includes building programs that are sold or used to make money.
+
+[NOTICE.md](NOTICE.md) lists the software of others that the downloads contain.
