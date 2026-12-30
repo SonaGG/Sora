@@ -46,6 +46,28 @@ not check it. The function is not inlined into its callers, and a function that 
 - **Suspending functions** count when they need an object for their state.
 - **Foreign functions** are trusted.
 
+## `FlatArray` and `FlatList`
+
+They store their elements one after the other in memory instead of as references to objects. `Array<Vec3>` holds references,
+`FlatArray<Vec3>` holds the numbers themselves.
+
+```kotlin
+value class Vec3(val x: Float, val y: Float, val z: Float)
+
+val positions = FlatArray(1000) { Vec3(it.toFloat(), 0f, 0f) }
+positions[3] = positions[3].copy(y = 1f)
+```
+
+- **Value classes with several properties** need the options `-XXLanguage:+FullValueClasses` and
+  `-XXLanguage:+NameBasedDestructuring` with Kotlin 2.4. They are flat up to 16 values, also in variables, parameters and
+  properties. Larger ones, and nullable ones, are objects.
+- **Layout**: the properties in their order, each aligned to its size. References take 4 bytes.
+- **Reading and writing** needs the exact element type, so functions with a type parameter must be `inline` and `reified`.
+  An array that a cast gave the wrong element type throws a `ClassCastException`.
+- **Several threads**: another thread can see an element, or a `var` with such a class, half written. Memory stays safe.
+  Mark a `var` with `@Volatile` to always store it whole.
+- **Other compilers** store boxed objects, so the same source runs there as well.
+
 ## `@ForceInline` and `@NeverInline`
 
 They make the optimizer inline a function at every call or at none.
