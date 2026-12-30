@@ -13,6 +13,7 @@ kotlin {
             baseName = "interface"
         }
     }
+    macosArm64()
 
     sourceSets {
         commonMain.dependencies {
@@ -24,7 +25,7 @@ kotlin {
             implementation("org.jetbrains.compose.animation:animation:$version")
             implementation(libs.kotlinx.coroutines.core)
         }
-        getByName("mingwX64Main").dependencies {
+        nativeMain.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
@@ -40,4 +41,13 @@ tasks.register("jvmClasspath") {
     val output = layout.buildDirectory.file("jvm.classpath")
     outputs.file(output)
     doLast { output.get().asFile.writeText(files.files.joinToString(File.pathSeparator)) }
+}
+
+tasks.register("klibs") {
+    val compilation = kotlin.targets.getByName("macosArm64").compilations.getByName("main")
+    val klibs = files(compilation.output.classesDirs, compilation.compileDependencyFiles)
+    val list = layout.buildDirectory.file("klibs.txt")
+    inputs.files(klibs)
+    outputs.file(list)
+    doLast { list.get().asFile.writeText(klibs.files.joinToString("\n", postfix = "\n") { it.path }) }
 }
