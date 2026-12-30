@@ -31,4 +31,16 @@ fun main() {
     println(YoungCollections.survivingBytes > surviving)
     println(YoungCollections.survivingBytes <= YoungCollections.allocatedBytes)
     println(kept.sumOf { it.size } / KEPT)
+    YoungCollections.reserve(32L shl 20)
+    YoungCollections.collect()
+    val frames = YoungCollections.count
+    repeat(10) {
+        allocate(200, SIZE)
+        YoungCollections.collect()
+    }
+    val expected = YoungCollections.count - frames == 10L
+    val before = YoungCollections.count
+    allocate(10, 16)
+    val isStressed = YoungCollections.count > before
+    println(expected || isStressed)
 }

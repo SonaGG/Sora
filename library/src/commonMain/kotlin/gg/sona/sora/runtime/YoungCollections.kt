@@ -7,4 +7,9 @@ public object YoungCollections {
     public val longestPauseNanoseconds: Long get() = 0
     public val allocatedBytes: Long get() = 0
     public val survivingBytes: Long get() = 0
+
+    public fun collect() {}
+
+    @Suppress("UNUSED_PARAMETER")
+    public fun reserve(bytes: Long) {}
 }

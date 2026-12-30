@@ -16,6 +16,7 @@ public:
     void poison();
     void clear() { selectRegion(memory_); }
     void resize(size_t threads);
+    void setMinimum(size_t bytes) { __atomic_store_n(&minimum_, bytes, __ATOMIC_RELAXED); }
     void clearHoles() { holes_.clear(); }
     void addHole(uint8_t* begin, uint8_t* end) { holes_.push({begin, end}); }
 
@@ -36,6 +37,7 @@ private:
     ReservedList<Hole> holes_;
     uint8_t* memory_;
     size_t size_;
+    size_t minimum_;
     size_t committed_;
     uint8_t* cursor_;
     uint8_t* region_;

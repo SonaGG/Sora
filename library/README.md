@@ -25,6 +25,13 @@ All values count from the start of the program, and reading them allocates nothi
 | `allocatedBytes` | Bytes that all threads allocated. Other threads can be up to 32 KB ahead of the value |
 | `survivingBytes` | Bytes that young collections kept. Every object counts at most once |
 
+Two functions decide when these collections happen. Neither does anything with other compilers.
+
+| Function | Meaning |
+| --- | --- |
+| `collect()` | Runs a young collection now, for example after a frame is shown, so that none interrupts the next one |
+| `reserve(bytes)` | Lets the program allocate at least this much between two collections, at most 64 MB |
+
 ## `@NoAllocation`
 
 A function with this annotation can not allocate on the managed heap, and neither can anything it calls. Release builds

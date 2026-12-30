@@ -26,6 +26,10 @@ int64_t sora_allocated_bytes(sora::Object*) {
 
 int64_t sora_surviving_bytes(sora::Object*) { return sora::heap.youngLog().survivingBytes(); }
 
+void sora_collect_young(sora::Object*) { sora::heap.collectYoung(); }
+
+void sora_reserve_young(sora::Object*, int64_t bytes) { sora::heap.reserveYoung(bytes > 0 ? static_cast<size_t>(bytes) : 0); }
+
 bool sora_counts_collections(sora::Object*) { return true; }
 
 }

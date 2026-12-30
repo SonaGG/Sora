@@ -43,7 +43,9 @@ bool Nursery::extend(size_t size, uint8_t*& begin, uint8_t*& end) {
 }
 
 void Nursery::resize(size_t threads) {
-    size_t size = threads * kShare < kReservation ? threads * kShare : kReservation;
+    size_t minimum = __atomic_load_n(&minimum_, __ATOMIC_RELAXED);
+    size_t size = threads * kShare > minimum ? threads * kShare : minimum;
+    size = size < kReservation ? (size + kShare - 1) & ~(kShare - 1) : kReservation;
     if (size > committed_) {
         if (!commit(memory_ + committed_, size - committed_)) return;
         committed_ = size;

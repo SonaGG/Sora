@@ -11,9 +11,11 @@ internal object NativeBodies {
         "$YOUNG.longestPauseNanoseconds.<get-longestPauseNanoseconds>" to "sora_young_longest_pause",
         "$YOUNG.allocatedBytes.<get-allocatedBytes>" to "sora_allocated_bytes",
         "$YOUNG.survivingBytes.<get-survivingBytes>" to "sora_surviving_bytes",
+        "$YOUNG.reserve" to "sora_reserve_young",
     )
 
     private val bodies = libraryBodies + mapOf(
+        "$YOUNG.collect" to "sora_collect_young",
         "kotlin/Any.toString" to DEFAULT_TO_STRING,
         "kotlin/Double.toString" to "sora_double_to_string",
         "kotlin/Float.toString" to "sora_float_to_string",

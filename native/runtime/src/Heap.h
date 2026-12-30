@@ -56,6 +56,7 @@ public:
     }
     void collectFully();
     void collectYoung() { collect(); }
+    void reserveYoung(size_t bytes) { nursery_.setMinimum(bytes); }
     void requestMarking();
     void scheduleMarking() { __atomic_store_n(&markingRequested_, true, __ATOMIC_RELEASE); }
     void crowd() { __atomic_store_n(&isCrowded_, true, __ATOMIC_RELAXED); }
