@@ -17,11 +17,12 @@ internal class ControlLowering(private val context: LoweringContext, private val
     private val loops = HashMap<Int, LoopTargets>()
 
     fun lower(node: Int): Int = when (tree.kind(node)) {
-        NodeKind.RETURNABLE_BLOCK -> returnableBlock(node)
+        NodeKind.RETURNABLE_BLOCK -> returnableBlock(node, function.representation(node))
         NodeKind.WHEN -> choose(node, function.representation(node))
         NodeKind.WHILE -> whileLoop(node)
         NodeKind.DO_WHILE -> doWhileLoop(node)
         NodeKind.RETURN -> leave(node)
+        NodeKind.INLINED_FUNCTION_BLOCK -> inlined(node, function.representation(node))
         NodeKind.TRY -> attempts.lower(node)
         else -> leaveLoop(node)
     }
@@ -35,6 +36,18 @@ internal class ControlLowering(private val context: LoweringContext, private val
 
     fun lowerReference(node: Int): Int =
         if (tree.kind(node) == NodeKind.WHEN) choose(node, Representation.REFERENCE) else block(node, Representation.REFERENCE)
+
+    fun lowerAs(node: Int, representation: Representation): Int = when (tree.kind(node)) {
+        NodeKind.GET_VALUE -> function.locals.read(node, representation)
+        NodeKind.TYPE_OPERATOR -> function.casts.forward(node, representation)
+        NodeKind.RETURNABLE_BLOCK -> returnableBlock(node, representation)
+        NodeKind.WHEN -> choose(node, representation)
+        NodeKind.INLINED_FUNCTION_BLOCK -> inlined(node, representation)
+        else -> block(node, representation)
+    }
+
+    private fun inlined(node: Int, representation: Representation): Int =
+        context.trace?.inlined(tree, node) { block(node, representation) } ?: block(node, representation)
 
     fun block(node: Int, representation: Representation = function.representation(node)): Int {
         if (tree.kind(node) == NodeKind.BLOCK && iterations.lower(node)) return Flow.NONE
@@ -56,9 +69,9 @@ internal class ControlLowering(private val context: LoweringContext, private val
     fun openBlock(symbol: Int, representation: Representation): Join =
         flow.join(representation).also { blocks[symbol] = BlockTarget(it, regions.depth) }
 
-    private fun returnableBlock(node: Int): Int {
-        val join = openBlock(tree[node, Slot.SYMBOL], function.representation(node))
-        flow.jump(join, block(node))
+    private fun returnableBlock(node: Int, representation: Representation): Int {
+        val join = openBlock(tree[node, Slot.SYMBOL], representation)
+        flow.jump(join, block(node, representation))
         return flow.place(join)
     }
 

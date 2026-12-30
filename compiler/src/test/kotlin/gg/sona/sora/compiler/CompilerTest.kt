@@ -142,6 +142,9 @@ abstract class CompilerTest(host: ProgramHost) : LibraryProgramTest(host) {
     fun inlining() = checkRecorded("inlining")
 
     @Test
+    fun erasure() = checkRecorded("erasure")
+
+    @Test
     fun naming() = checkRecorded("naming")
 
     @Test

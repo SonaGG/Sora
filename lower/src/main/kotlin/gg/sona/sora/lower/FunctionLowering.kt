@@ -163,6 +163,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         !flow.isReachable -> Flow.NONE
         tree.kind(node) == NodeKind.CALL -> context.at(node) { calls.lower(node, expected) }
         expected == Representation.REFERENCE && control.yieldsReference(node) -> control.lowerReference(node)
+        !expected.isReference && context.unboxed.ofResult(node) == expected -> context.at(node) { control.lowerAs(node, expected) }
         else -> coerce(lower(node), representation(node), expected)
     }
 
@@ -246,7 +247,6 @@ internal class FunctionLowering(private val context: LoweringContext, private va
             NodeKind.THROW -> raise(node)
             NodeKind.TYPE_OPERATOR -> casts.lower(node)
             NodeKind.BLOCK, NodeKind.COMPOSITE -> control.block(node)
-            NodeKind.INLINED_FUNCTION_BLOCK -> context.trace?.inlined(tree, node) { control.block(node) } ?: control.block(node)
             in CONTROL -> control.lower(node)
             else -> throw UnsupportedFeatureException("$kind in ${source.packageName.ifEmpty { "the root package" }}")
         }
@@ -293,7 +293,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
         val ACCESSORS = intArrayOf(Slot.GETTER_FUNCTION, Slot.SETTER_FUNCTION)
         val CONTROL = setOf(
             NodeKind.RETURNABLE_BLOCK, NodeKind.WHEN, NodeKind.WHILE, NodeKind.DO_WHILE,
-            NodeKind.BREAK, NodeKind.CONTINUE, NodeKind.RETURN, NodeKind.TRY,
+            NodeKind.BREAK, NodeKind.CONTINUE, NodeKind.RETURN, NodeKind.TRY, NodeKind.INLINED_FUNCTION_BLOCK,
         )
     }
 }

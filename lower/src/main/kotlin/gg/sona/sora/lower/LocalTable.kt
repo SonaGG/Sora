@@ -45,7 +45,7 @@ internal class LocalTable(private val context: LoweringContext, private val func
         val initial = tree[node, Slot.INITIAL_VALUE]
         val symbol = tree[node, Slot.SYMBOL]
         val isLate = program.sharedVariables.lateName(source, symbol) != null
-        val representation = function.representation(node).let { if (isLate && !it.isReference) Representation.REFERENCE else it }
+        val representation = (context.unboxed.of(symbol) ?: function.representation(node)).let { if (isLate && !it.isReference) Representation.REFERENCE else it }
         val value = when {
             initial != IrTree.NONE -> function.lower(initial, representation)
             isLate -> context.builder.nullRef()
@@ -57,9 +57,8 @@ internal class LocalTable(private val context: LoweringContext, private val func
         function.closings.open(symbol)
     }
 
-    fun read(node: Int): Int {
+    fun read(node: Int, representation: Representation = function.representation(node)): Int {
         val local = find(tree[node, Slot.SYMBOL])
-        val representation = function.representation(node)
         if (representation == Representation.NOTHING) return function.fail("ClassCastException")
         val value = function.coerce(function.lateness.check(tree[node, Slot.SYMBOL], value(local)), local.representation, representation)
         function.closings.read(node)

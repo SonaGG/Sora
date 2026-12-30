@@ -14,7 +14,7 @@ internal class CastLowering(private val context: LoweringContext, private val fu
 
     fun lower(node: Int): Int {
         val operator = TypeOperator.entries[tree[node, Slot.OPERATOR]]
-        if (operator == TypeOperator.IMPLICIT_CAST) TypeInference(context.scope, context.container).bindNameless(tree[node, Slot.TYPE], tree[tree[node, Slot.VALUE], Slot.TYPE])
+        if (operator == TypeOperator.IMPLICIT_CAST) bind(node)
         if (operator in IMPLICIT) return convert(tree[node, Slot.VALUE], node, function.representation(node))
         if (operator == TypeOperator.SAM_CONVERSION) return function.references.convert(node)
         val value = function.lower(tree[node, Slot.VALUE], Representation.REFERENCE)
@@ -28,6 +28,14 @@ internal class CastLowering(private val context: LoweringContext, private val fu
             else -> throw UnsupportedFeatureException("Type operator $operator")
         }
     }
+
+    fun forward(node: Int, representation: Representation): Int {
+        bind(node)
+        return function.lower(tree[node, Slot.VALUE], representation)
+    }
+
+    private fun bind(node: Int) =
+        TypeInference(context.scope, context.container).bindNameless(tree[node, Slot.TYPE], tree[tree[node, Slot.VALUE], Slot.TYPE])
 
     private fun operand(node: Int): Bounds {
         val bounds = program.bounds.of(context.scope, tree[node, Slot.OPERAND_TYPE], context.container)

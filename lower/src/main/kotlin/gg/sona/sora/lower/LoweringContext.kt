@@ -8,6 +8,7 @@ import gg.sona.sora.klib.SymbolReference
 
 internal class LoweringContext(val program: ProgramLowering, val scope: Scope, val emission: Emission, name: String = emission.target.name) {
     val tree = IrTree()
+    val unboxed = UnboxedVariables(this)
     var container: Declaration? = null
     var isOwning = false
     var lent: MutableList<Int>? = null
@@ -47,12 +48,14 @@ internal class LoweringContext(val program: ProgramLowering, val scope: Scope, v
     fun statements(owner: Declaration): Int {
         val body = source.file.statementBody(owner[Slot.BODY], owner[Slot.START_OFFSET], IrDecoder(tree))
         program.sharedVariables.find(owner, tree, body)
+        if (source.library.sharesVariables) unboxed.find(owner[Slot.BODY], body)
         return declarations.add(body)
     }
 
     fun initializer(owner: Declaration, node: Int = owner.node): Int {
         val body = source.file.expressionBody(owner.tree[node, Slot.INITIALIZER], owner.tree[node, Slot.START_OFFSET], IrDecoder(tree))
         if (!source.library.sharesVariables || owner.tree.kind(node) == NodeKind.VALUE_PARAMETER) program.sharedVariables.find(source, tree, body)
+        if (source.library.sharesVariables) unboxed.find(owner.tree[node, Slot.INITIALIZER], body)
         return declarations.add(body)
     }
 
