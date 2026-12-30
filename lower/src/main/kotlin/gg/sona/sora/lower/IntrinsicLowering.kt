@@ -39,15 +39,15 @@ internal class IntrinsicLowering(context: LoweringContext) {
             "UNSIGNED_COMPARE_TO" -> compareTo(IntPredicate.ULT, operand, left, right)
             "ARE_EQUAL_BY_VALUE" -> builder.compare(IntPredicate.EQ, left, right)
             "IEEE_754_EQUALS" -> builder.compare(FloatPredicate.OEQ, left, right)
-            "REINTERPRET" -> if (operand.type == result.type) left else builder.convert(MirOp.BITCAST, left, result.type)
-            "SIGN_EXTEND" -> builder.convert(MirOp.SEXT, left, result.type)
-            "ZERO_EXTEND" -> builder.convert(MirOp.ZEXT, left, result.type)
-            "INT_TRUNCATE" -> builder.convert(MirOp.TRUNC, left, result.type)
-            "SIGNED_TO_FLOAT" -> builder.convert(MirOp.SITOFP, left, result.type)
-            "FLOAT_EXTEND" -> builder.convert(MirOp.FPEXT, left, result.type)
-            "FLOAT_TRUNCATE" -> builder.convert(MirOp.FPTRUNC, left, result.type)
-            "UNSIGNED_TO_FLOAT" -> builder.convert(MirOp.UITOFP, left, result.type)
-            "INTEROP_BITS_TO_FLOAT", "INTEROP_BITS_TO_DOUBLE" -> builder.convert(MirOp.BITCAST, left, result.type)
+            "REINTERPRET" -> if (operand.type == result.type) left else convert(MirOp.BITCAST, left, result.type)
+            "SIGN_EXTEND" -> convert(MirOp.SEXT, left, result.type)
+            "ZERO_EXTEND" -> convert(MirOp.ZEXT, left, result.type)
+            "INT_TRUNCATE" -> convert(MirOp.TRUNC, left, result.type)
+            "SIGNED_TO_FLOAT" -> convert(MirOp.SITOFP, left, result.type)
+            "FLOAT_EXTEND" -> convert(MirOp.FPEXT, left, result.type)
+            "FLOAT_TRUNCATE" -> convert(MirOp.FPTRUNC, left, result.type)
+            "UNSIGNED_TO_FLOAT" -> convert(MirOp.UITOFP, left, result.type)
+            "INTEROP_BITS_TO_FLOAT", "INTEROP_BITS_TO_DOUBLE" -> convert(MirOp.BITCAST, left, result.type)
             "INTEROP_READ_PRIMITIVE" -> builder.load(result.type, right, result.alignment)
             "INTEROP_WRITE_PRIMITIVE" -> Flow.NONE.also { builder.store(right, arguments.last(), signature.parameters.last().alignment) }
             "INTEROP_NATIVE_PTR_PLUS_LONG" -> builder.index(left, right, 1)
@@ -74,6 +74,12 @@ internal class IntrinsicLowering(context: LoweringContext) {
         "CREATE_EMPTY_STRING" -> builder.objectAddress(program.string(""))
         "THE_UNIT_INSTANCE" -> if (result.isValue) builder.objectAddress(program.classes.unitObject) else Flow.NONE
         else -> throw UnsupportedFeatureException("Intrinsic $kind")
+    }
+
+    private fun convert(op: MirOp, value: Int, target: MirType): Int {
+        val source = builder.type(value)
+        val constant = builder.constantOf(value)?.let { ConstantFolder.convert(op, source, target, ConstantFolder.normalize(source, it)) }
+        return if (constant != null) builder.const(target, constant) else builder.convert(op, value, target)
     }
 
     private fun zero(like: Int): Int = builder.const(builder.type(like), 0)
