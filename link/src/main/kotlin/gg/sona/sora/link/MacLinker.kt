@@ -19,14 +19,15 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
     }
 
     override fun finish(request: LinkRequest) {
-        if (request.keepsSymbols) run(listOf("/usr/bin/dsymutil", "-o", "${request.output}.dSYM", request.output.toString()))
+        if (!request.keepsSymbols) return
+        run(listOf("/usr/bin/dsymutil", "--oso-prepend-path", "${request.directory}", "-o", "${request.output}.dSYM", request.output.toString()))
     }
 
     override fun arguments(request: LinkRequest): List<String> = buildList {
         addAll(listOf("/usr/bin/ld", "-arch", architecture, "-platform_version", "macos", SYSTEM_VERSION, SYSTEM_VERSION))
         addAll(listOf("-o", request.output.toString(), "-syslibroot", AppleSdk.path, "-dead_strip", "-dead_strip_dylibs"))
         (OptionalSymbols.names + ObjectiveSymbols.names).forEach { addAll(listOf("-U", "_$it")) }
-        if (!request.keepsSymbols) addAll(listOf("-S", "-x"))
+        addAll(if (request.keepsSymbols) listOf("-oso_prefix", "${request.directory}") else listOf("-S", "-x"))
         if (request.objectCount > 1) add("-force_load")
         request.inputs.mapTo(this, Path::toString)
         addAll(request.options)

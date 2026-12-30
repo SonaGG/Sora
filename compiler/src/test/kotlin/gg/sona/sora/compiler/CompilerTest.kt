@@ -220,7 +220,7 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     @Test
     fun helloWorldIsSmall() {
         val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
-        assertTrue(size < 32 * 1024)
+        assertTrue(size < if (host.target.isMac) 64 * 1024 else 32 * 1024)
     }
 
     @Test

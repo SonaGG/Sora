@@ -22,7 +22,7 @@ DebugBuilder::DebugBuilder(llvm::Module& module, std::vector<llvm::StringRef> sy
     : builder_(module), symbols_(std::move(symbols)) {
     module.addModuleFlag(llvm::Module::Warning, "Debug Info Version", llvm::DEBUG_METADATA_VERSION);
     module.addModuleFlag(llvm::Module::Warning, "Dwarf Version", kDwarfVersion);
-    auto* source = builder_.createFile(module.getModuleIdentifier(), "");
+    auto* source = builder_.createFile(module.getModuleIdentifier(), module.getTargetTriple().isOSBinFormatMachO() ? "/" : "");
     unit_ = builder_.createCompileUnit(llvm::dwarf::DW_LANG_Kotlin, source, "Sora", false, "", 0, "", debuggable ? llvm::DICompileUnit::FullDebug : llvm::DICompileUnit::NoDebug, 0, true, false,
                                        llvm::DICompileUnit::DebugNameTableKind::None);
     type_ = builder_.createSubroutineType(builder_.getOrCreateTypeArray({}));

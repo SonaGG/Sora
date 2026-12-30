@@ -8,7 +8,10 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import kotlin.io.path.deleteIfExists
+import java.nio.file.attribute.FileTime
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
+import kotlin.io.path.setLastModifiedTime
 
 abstract class ProgramLinker internal constructor(
     private val codegen: NativeCodegen,
@@ -21,6 +24,7 @@ abstract class ProgramLinker internal constructor(
 
     internal open val archive: ObjectArchive get() = ObjectArchive.common
 
+    @OptIn(ExperimentalPathApi::class)
     fun link(
         objects: List<ByteArray>,
         output: Path,
@@ -29,20 +33,19 @@ abstract class ProgramLinker internal constructor(
         keepsSymbols: Boolean = false,
         exports: List<String> = emptyList(),
     ) {
-        val inputs = ArrayList<Path>()
+        val directory = Files.createTempDirectory("sora")
         try {
-            val program = if (objects.size == 1) temporary(".o", ByteBuffer.wrap(objects.single())) else temporary(".a", archive.of(objects))
-            inputs.add(program)
-            archives.forEach { inputs.add(temporary(".a", it.asByteBuffer())) }
-            val request = LinkRequest(output, inputs.plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
+            val program = if (objects.size == 1) directory.write("program.o", ByteBuffer.wrap(objects.single())) else directory.write("program.a", archive.of(objects))
+            val libraries = archives.mapIndexed { index, contents -> directory.write("library$index.a", contents.asByteBuffer()) }
+            val request = LinkRequest(output, directory, (listOf(program) + libraries).plusElement(runtime), LinkerOptions.of(options), keepsSymbols, objects.size)
             if (exports.isEmpty()) {
                 run(arguments(request))
                 return finish(request)
             }
-            val definitions = temporary(".def", ByteBuffer.wrap(exportList(exports).encodeToByteArray())).also(inputs::add)
+            val definitions = directory.write("exports.def", ByteBuffer.wrap(exportList(exports).encodeToByteArray()))
             run(sharedArguments(request, definitions))
         } finally {
-            inputs.forEach(Path::deleteIfExists)
+            directory.deleteRecursively()
         }
     }
 
@@ -62,14 +65,15 @@ abstract class ProgramLinker internal constructor(
         inputs.drop(1).mapTo(this, Path::toString)
     }
 
-    private fun temporary(extension: String, contents: ByteBuffer): Path {
-        val file = Files.createTempFile("sora", extension)
-        FileChannel.open(file, StandardOpenOption.WRITE).use { channel -> while (contents.hasRemaining()) channel.write(contents) }
-        return file
+    private fun Path.write(name: String, contents: ByteBuffer): Path {
+        val file = resolve(name)
+        FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel -> while (contents.hasRemaining()) channel.write(contents) }
+        return file.setLastModifiedTime(CREATION)
     }
 
     companion object {
         private const val RUNTIME = "libsora.a"
+        private val CREATION = FileTime.fromMillis(0)
 
         fun writingObjects(target: Target, codegen: NativeCodegen, runtimeDirectory: Path): ProgramLinker =
             ObjectWriter(codegen, runtimeDirectory, target)
