@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
+import java.net.URL
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
@@ -40,8 +41,12 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     protected fun checkRecorded(name: String, collections: List<Boolean> = NORMAL + true, levels: List<OptimizationLevel> = OptimizationLevel.entries) =
         check(name, *recorded(name).toTypedArray(), collections = collections, levels = levels)
 
-    protected fun recorded(name: String): List<String> =
-        checkNotNull(ProgramTest::class.java.getResource("/$name.txt")).readText().trimEnd().lines()
+    protected fun recorded(name: String): List<String> {
+        val resource = resource("$name-${System.getProperty("sora.test.language")}") ?: checkNotNull(resource(name))
+        return resource.readText().trimEnd().lines()
+    }
+
+    private fun resource(name: String): URL? = ProgramTest::class.java.getResource("/$name.txt")
 
     protected fun check(name: String, vararg lines: String, collections: List<Boolean> = NORMAL + true, levels: List<OptimizationLevel> = OptimizationLevel.entries) {
         for (level in levels) {

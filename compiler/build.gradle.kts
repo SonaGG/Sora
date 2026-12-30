@@ -203,6 +203,7 @@ tasks.test {
     val interop = layout.buildDirectory.dir("test-interop")
     val standardLibrary = kotlinNative.map { "$it/klib/common/stdlib" }
     val platform = kotlinNative.map { "$it/klib/platform" }
+    val language = toolchain.testLanguage
     inputs.files(driverPath, runtimePath, testPrograms, testInterop, testEdits)
     val edits = layout.buildDirectory.dir("test-edits")
     maxHeapSize = "2g"
@@ -217,6 +218,7 @@ tasks.test {
             "-Dsora.test.interop=${interop.get().asFile}",
             "-Dsora.test.stdlib=${standardLibrary.get()}",
             "-Dsora.test.platform=${platform.get()}",
+            "-Dsora.test.language=${language.get()}",
         )
     }
 }

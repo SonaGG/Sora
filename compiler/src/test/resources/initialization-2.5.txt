@@ -1,0 +1,19 @@
+true false
+file: true null, file
+file: true Could not initialize file, null
+same file: true Could not initialize file, null
+same file: true Could not initialize file, null
+function: true Could not initialize file, null
+function: true Could not initialize file, null
+error: true rejected, null
+error: true Could not initialize file, null
+object: true null, object
+object: true Could not initialize class initialization.BrokenObject, null
+enum: true null, enum
+enum: true Could not initialize class initialization.BrokenColor, null
+companion: true null, companion
+companion: true Could not initialize class initialization.BrokenCompanion, null
+before: 0 0
+after: 7 8
+true 5 6 prepared 1
+5 4 true

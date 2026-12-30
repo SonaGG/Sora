@@ -1,0 +1,13 @@
+0
+0
+first 1
+palette
+768
+first 2
+780
+180
+0 ExceptionInInitializerError
+1 NoClassDefFoundError
+2 NoClassDefFoundError
+3
+6 306

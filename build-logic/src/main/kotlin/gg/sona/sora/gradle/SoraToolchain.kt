@@ -18,6 +18,8 @@ class SoraToolchain(private val providers: ProviderFactory) {
 
     private val libraryVersion: Provider<Int> by lazy { kotlinNative.map { it.substringAfterLast('-').split('.')[1].toInt() } }
 
+    val testLanguage: Provider<String> by lazy { libraryVersion.map { "2.$it" } }
+
     val previousLanguage: Provider<String> by lazy { libraryVersion.map { "2.${it - 1}" } }
 
     val unitesSetup: Provider<Boolean> by lazy { libraryVersion.map { it >= 5 } }
