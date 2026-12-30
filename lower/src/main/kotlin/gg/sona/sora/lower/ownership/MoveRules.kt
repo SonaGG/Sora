@@ -3,16 +3,16 @@ package gg.sona.sora.lower.ownership
 internal class MoveRules(private val walk: OwnershipWalk) {
     private val violations = walk.violations
 
-    fun consume(content: Content, departure: Departure, site: Site): Status {
+    fun consume(content: Content, departure: Departure, site: Site, receiver: Cell? = null): Status {
         content.broken?.let { walk.access.use(content, Mode.SHARED, site) }
         if (content.loans.size > 1) {
             val notes = content.loans.map { "${it.describe()} was created" to it.cell.site }
             violations.report(site, "moves a value that can be ${content.loans.joinToString(" or ") { it.describe() }}", notes, "Move each of them in its own branch.")
         }
-        return content.loans.map { consume(it, departure, site) }.reduce(Status::or)
+        return content.loans.map { consume(it, departure, site, receiver) }.reduce(Status::or)
     }
 
-    private fun consume(loan: Loan, departure: Departure, site: Site): Status {
+    private fun consume(loan: Loan, departure: Departure, site: Site, receiver: Cell?): Status {
         val state = checkNotNull(walk.state)
         val cell = loan.cell
         val status = state.cells[cell] ?: return Status(isLive = true)
@@ -26,8 +26,19 @@ internal class MoveRules(private val walk: OwnershipWalk) {
         walk.access.requireComplete(loan, site)
         walk.access.requireFree(loan, Mode.OWNED, site)
         for (recorder in walk.recorders) recorder.move(cell, site)
-        leave(cell, Gone(departure, site))
+        leave(cell, Gone(departure, site, receiver))
         return Status(isLive = status.isLive || !status.isEmpty, isEmpty = status.isEmpty)
+    }
+
+    fun unite(content: Content, variable: Variable): Content {
+        val state = walk.state ?: return content
+        val cells = content.loans.map { it.cell }
+        if (cells.size < 2 || !content.loans.all { it.isWhole && it.access == Mode.OWNED } || cells.any { it.name != null || it.parent != null }) return content
+        val united = walk.cell(variable, null, variable.type, cells.first().site)
+        state.cells[united] = cells.mapNotNull(state.cells::remove).reduceOrNull(Status::or) ?: return content
+        for (hold in state.holds.filter { it.holder in cells }) state.holds.add(hold.copy(holder = united))
+        state.holds.removeAll { it.holder in cells }
+        return Content.of(Loan.whole(united))
     }
 
     fun forget(loan: Loan, site: Site) = leave(loan.cell, Gone(Departure.MOVED, site))
@@ -59,13 +70,15 @@ internal class MoveRules(private val walk: OwnershipWalk) {
         val status = state.cells[cell] ?: return
         if (!status.isLive || cell.access != Mode.OWNED) return
         val gone = status.gone
+        val isHidden = cell.site.isTrusted && !site.isTrusted
         val advice = when {
             gone != null -> "Close or move it on the other paths too."
-            cell.name == null -> "Keep it in a variable and close it, or call use { } on it."
+            cell.name == null || isHidden -> "Keep it in a variable and close it, or call use { } on it."
             else -> "Call close(), wrap the code in use { }, or move it to another owner."
         }
-        val notes = listOfNotNull(cell.origin, gone?.let { it.departure.past to it.site }, exit?.let { it to site })
-        val problem = if (gone == null) "never closes or moves ${cell.describe()}" else "closes or moves ${cell.describe()} only on some paths"
-        violations.report(cell.site, problem, notes, advice)
+        val subject = if (isHidden) "the ${cell.type.name.substringAfterLast('.')} created here" else cell.describe()
+        val notes = listOfNotNull(cell.origin.takeUnless { isHidden }, gone?.let { it.departure.past to it.site }, exit?.let { it to site })
+        val problem = if (gone == null) "never closes or moves $subject" else "closes or moves $subject only on some paths"
+        violations.report(if (isHidden) cell.site.visible else cell.site, problem, notes, advice)
     }
 }

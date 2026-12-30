@@ -34,6 +34,7 @@ internal class OwnershipWalk(val function: CheckedFunction, val violations: Viol
             is Step.Choice -> return control.choice(step, sink)
             is Step.Attempt -> return exceptions.attempt(step, sink)
             is Step.Invoke -> return lambdas.invoke(step, sink)
+            is Step.Reserved -> return variables.reserve(step, sink)
             else -> Unit
         }
         val content = leaf(step)
@@ -68,13 +69,14 @@ internal class OwnershipWalk(val function: CheckedFunction, val violations: Viol
         is Step.Singleton -> fields.singleton(step)
         is Step.Call -> calls.call(step)
         is Step.Agree -> calls.agree(step)
+        is Step.Received -> calls.receive(step)
         is Step.Require -> calls.require(step)
         is Step.Lambda -> Content(lambda = step)
         is Step.Jump -> control.jump(step)
         is Step.Loop -> control.loop(step)
         is Step.Throw -> exceptions.raise(step)
         is Step.Nested -> nested(step)
-        is Step.Block, is Step.Labeled, is Step.Choice, is Step.Attempt, is Step.Invoke -> error("$step has parts")
+        is Step.Block, is Step.Labeled, is Step.Choice, is Step.Attempt, is Step.Invoke, is Step.Reserved -> error("$step has parts")
     }
 
     fun labeled(label: Label, body: Step, site: Site, sink: Sink?): Content = control.labeled(label, body, site, sink)

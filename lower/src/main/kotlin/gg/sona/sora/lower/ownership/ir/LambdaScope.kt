@@ -6,17 +6,18 @@ import gg.sona.sora.lower.ownership.Variable
 
 internal class LambdaScope {
     private val declared = HashSet<Variable>()
-    private val captured = LinkedHashMap<Variable, Site>()
+    private val captured = LinkedHashMap<Variable, Capture>()
 
-    val captures: List<Capture> get() = captured.map { (variable, site) -> Capture(variable, site) }
+    val captures: List<Capture> get() = captured.values.toList()
 
     fun declare(variable: Variable) {
         declared.add(variable)
     }
 
-    fun read(variable: Variable, site: Site): Boolean {
+    fun read(variable: Variable, site: Site, isHidden: Boolean = false): Boolean {
         if (variable in declared) return false
-        captured.putIfAbsent(variable, site)
+        val known = captured[variable]
+        if (known == null || isHidden && !known.isHidden) captured[variable] = Capture(variable, known?.site ?: site, isHidden)
         return true
     }
 }

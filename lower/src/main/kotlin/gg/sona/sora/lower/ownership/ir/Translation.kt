@@ -8,6 +8,7 @@ import gg.sona.sora.lower.Declaration
 import gg.sona.sora.lower.LocalDeclarations
 import gg.sona.sora.lower.Scope
 import gg.sona.sora.lower.TraceName
+import gg.sona.sora.lower.ownership.Capture
 import gg.sona.sora.lower.ownership.Label
 import gg.sona.sora.lower.ownership.Site
 import gg.sona.sora.lower.ownership.Step
@@ -20,11 +21,13 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
     private val isForeign = source.library !== scope.root.source.library
     private val local = LocalDeclarations(scope, tree)
     private val variables = HashMap<Int, Variable>()
+    private val hidden = HashMap<Int, List<Capture>>()
     private val labels = HashMap<Int, Label>()
     private val loops = HashMap<Int, Pair<Label, Label>>()
     private val lambdas = ArrayList<LambdaScope>()
     private var written = Place(source.lines, TraceName.of(function), caller, isForeign)
-    private var place = written
+    private val places = arrayListOf(written)
+    private val place: Place get() = places.last()
     val expressions = ExpressionTranslator(this)
     val calls = CallTranslator(this)
     val functions = FunctionTranslator(this)
@@ -44,14 +47,16 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
     fun <T> inlined(node: Int, action: () -> T): T {
         val symbol = tree[node, Slot.SYMBOL]
         val lines = source.lines(tree, node)
-        if (symbol == IrTree.NONE) return within(Place(lines, written.function, caller, isForeign), action)
-        return within(Place(lines, TraceName.of(source.name(SymbolReference(symbol))), site(node), isForeign), action)
+        if (symbol == IrTree.NONE) return within((places.firstOrNull { it.path == lines.path } ?: written).lambda(lines), action)
+        val callee = resolve(node)
+        val isLibrary = isForeign || callee?.source?.library !== scope.root.source.library
+        val isTrusted = callee != null && contracts.isTrusted(callee) || isLibrary && place.isTrusted
+        return within(Place(lines, TraceName.of(source.name(SymbolReference(symbol))), site(node), isLibrary, isTrusted), action)
     }
 
     private fun <T> within(inner: Place, action: () -> T): T {
-        val outer = place
-        place = inner
-        return action().also { place = outer }
+        places.add(inner)
+        return action().also { places.removeLast() }
     }
 
     fun type(node: Int): ValueType = types.of(scope, tree[node, Slot.TYPE])
@@ -77,6 +82,16 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
         val variable = variables[symbol] ?: return null
         for (lambda in lambdas.asReversed()) if (!lambda.read(variable, site)) break
         return variable
+    }
+
+    fun declared(symbol: Int): Variable? = variables[symbol]
+
+    fun hide(symbol: Int, captures: List<Capture>) {
+        hidden[symbol] = captures
+    }
+
+    fun readHidden(symbol: Int, site: Site) {
+        for (capture in hidden[symbol].orEmpty()) for (lambda in lambdas.asReversed()) if (!lambda.read(capture.variable, site, isHidden = true)) break
     }
 
     fun label(symbol: Int): Label = labels.getOrPut(symbol, ::Label)

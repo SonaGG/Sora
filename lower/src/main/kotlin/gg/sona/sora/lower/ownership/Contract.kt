@@ -9,5 +9,7 @@ internal class Contract(
     val neverReturns: Boolean = false,
     val isHarmless: Boolean = false,
     val isGuard: Boolean = false,
+    val isReading: Boolean = false,
+    val isCopying: Boolean = false,
     val isGeneric: Boolean = false,
 )

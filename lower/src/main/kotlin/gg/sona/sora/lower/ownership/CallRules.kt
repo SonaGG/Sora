@@ -23,7 +23,7 @@ internal class CallRules(private val walk: OwnershipWalk) {
         if (requireDistinct(step.contract.name, step.site, accesses)) for (access in accesses) walk.access.use(access.content, access.mode, step.site)
         for ((lambda, demand) in lambdas) {
             val used = walk.lambdas.run(lambda, demand, accesses.firstOrNull()?.content, step.site)
-            if (demand.lambda == LambdaUse.DURING_CALL) requireDistinct(step.contract.name, step.site, accesses, used)
+            if (demand.lambda != LambdaUse.SENT) requireDistinct(step.contract.name, step.site, accesses, used)
         }
         for (cell in taken) walk.state?.cells?.remove(cell)
         walk.interrupt(step.site)
@@ -81,6 +81,7 @@ internal class CallRules(private val walk: OwnershipWalk) {
         if (demand.lambda != null && demand.received == Mode.SHARED && content.variable?.received == Mode.EXCLUSIVE) {
             violations.report(site, "passes `${content.variable.name}`, which may change what it receives, to ${step.contract.name}, which only lends for reading", advice = "Annotate the parameter of ${step.contract.name} with @Exclusive, or `${content.variable.name}` with @Borrowed.")
         }
+        if (walk.threads > 0 && !step.contract.isReading && content.loans.any { it.type.isReadableArray }) return changeArray(step, content, site)
         when (demand.mode) {
             Mode.ORDINARY -> if (content.isTracked) refuse(step, content, site, "`${demand.name}`")
             Mode.RECEIVER -> {
@@ -91,6 +92,12 @@ internal class CallRules(private val walk: OwnershipWalk) {
             Mode.SHARED, Mode.EXCLUSIVE -> return Access(content, demand.mode)
             Mode.OWNED -> Unit
         }
+        return null
+    }
+
+    private fun changeArray(step: Step.Call, content: Content, site: Site): Access? {
+        val loan = content.loans.firstOrNull { it.access == Mode.SHARED } ?: return Access(content, Mode.EXCLUSIVE)
+        violations.report(site, "passes ${loan.describe()} to ${step.contract.name} in another thread, which could change it", listOf(loan.cell.origin), "Only read its elements here, or use parallelFill, a slice or a Mutex to change them.")
         return null
     }
 
@@ -107,8 +114,7 @@ internal class CallRules(private val walk: OwnershipWalk) {
         for ((index, access) in accesses.withIndex()) for (other in others ?: accesses.drop(index + 1)) {
             val loan = access.conflicts(other)
             if (loan == null && !access.isSameVariable(other)) continue
-            val value = loan?.describe() ?: "`${access.content.variable?.name}`"
-            violations.report(site, "passes $value to $name twice, although one of the uses is exclusive", advice = "Pass two different values, or copy one of them first.")
+            violations.reportTwice(site, Content(listOfNotNull(loan)), access.content.variable, name)
             isDistinct = false
         }
         return isDistinct
@@ -128,11 +134,8 @@ internal class CallRules(private val walk: OwnershipWalk) {
             contract.isGuard -> guard(step, accesses)
             isOrdinary && contract.isGeneric && contract.result != Mode.ORDINARY -> Content.PLAIN
             contract.result == Mode.OWNED -> created(step)
-            contract.result == Mode.ORDINARY && !isOrdinary -> {
-                violations.report(step.site, "gets ${step.type} from ${contract.name}, which does not say who owns it", advice = "Annotate the function with @Owned when the caller becomes the owner, or with @Borrowed.")
-                Content.PLAIN
-            }
-            step.type.isCopied -> Content.PLAIN
+            contract.result == Mode.ORDINARY && !isOrdinary -> refuseResult(contract, step.type, step.site)
+            step.type.isCopied || contract.isCopying && step.type.sendObstacle == null -> Content.PLAIN
             contract.result == Mode.ORDINARY -> {
                 val isReceiver = contract.demands.firstOrNull()?.mode == Mode.RECEIVER
                 Content(if (isReceiver) accesses.firstOrNull()?.loans.orEmpty().map { result(step, it, Mode.EXCLUSIVE) } else emptyList())
@@ -142,6 +145,17 @@ internal class CallRules(private val walk: OwnershipWalk) {
                 Content(loans.ifEmpty { listOf(walk.static(contract.name, step.type, step.site)) })
             }
         }
+    }
+
+    private fun refuseResult(contract: Contract, type: ValueType, site: Site): Content {
+        violations.report(site, "gets $type from ${contract.name}, which does not say who owns it", advice = "Annotate the function with @Owned when the caller becomes the owner, or with @Borrowed.")
+        return Content.PLAIN
+    }
+
+    fun receive(step: Step.Received): Content {
+        val content = walk.evaluate(step.value)
+        if (walk.state == null || content.isTracked || content.isNull) return content
+        return refuseResult(step.contract, step.type, step.site)
     }
 
     private fun created(step: Step.Call): Content {

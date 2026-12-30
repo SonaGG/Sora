@@ -19,7 +19,7 @@ internal class Sink(private val walk: OwnershipWalk, val cell: Cell, private val
             }
             content.loans.all { it.isWhole && it.access == Mode.OWNED } -> {
                 isMoved = true
-                state.cells[cell] = walk.moves.consume(content, departure, departed ?: site)
+                state.cells[cell] = walk.moves.consume(content, departure, departed ?: site, cell)
             }
             else -> {
                 walk.access.use(content, Mode.SHARED, site)

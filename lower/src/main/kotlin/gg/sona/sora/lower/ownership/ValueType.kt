@@ -6,9 +6,15 @@ internal class ValueType(
     val isNullable: Boolean = false,
     sending: () -> String? = { null },
     sharing: () -> String? = { null },
+    reading: () -> String? = sharing,
+    arrays: () -> Boolean = { false },
 ) {
     val sendObstacle: String? by lazy(LazyThreadSafetyMode.NONE, sending)
     val shareObstacle: String? by lazy(LazyThreadSafetyMode.NONE, sharing)
+
+    val readObstacle: String? by lazy(LazyThreadSafetyMode.NONE, reading)
+
+    val isReadableArray: Boolean by lazy(LazyThreadSafetyMode.NONE, arrays)
 
     val isOwned: Boolean get() = ownership == Ownership.OWNED
 

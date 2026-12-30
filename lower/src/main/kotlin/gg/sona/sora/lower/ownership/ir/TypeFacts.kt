@@ -62,6 +62,8 @@ internal class TypeFacts(val resolver: Resolver) {
             isNullable(scope, type),
             { threads.obstacle(scope, type, OwnershipNames.SEND) },
             { threads.obstacle(scope, type, OwnershipNames.SYNC) },
+            { threads.obstacle(scope, type, ThreadSafety.READING) },
+            { threads.isReadableArray(scope, type) },
         )
     }
 

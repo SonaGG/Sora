@@ -108,7 +108,11 @@ internal class FunctionTranslator(private val translation: Translation) {
     fun nested(node: Int): Step {
         val declaration = translation.scope.declare(tree, node)
         val functions = if (declaration.kind == NodeKind.CLASS) functionsOf(declaration) else listOf(declaration)
-        return translation.lambda { Step.Nested(translation.site(node), functions.filter(::isChecked).map(::translate)) }
+        return translation.lambda { scope ->
+            val step = Step.Nested(translation.site(node), functions.filter(::isChecked).map(::translate))
+            if (declaration.kind == NodeKind.FUNCTION) translation.hide(tree[node, Slot.SYMBOL], scope.captures)
+            step
+        }
     }
 
     private fun functionsOf(type: Declaration): List<Declaration> = type.members.flatMap { member ->

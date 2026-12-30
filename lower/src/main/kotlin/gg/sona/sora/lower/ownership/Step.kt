@@ -39,6 +39,10 @@ internal sealed interface Step {
 
     class Agree(override val site: Site, val name: String, val demands: List<Pair<Variable, Demand>>) : Step
 
+    class Reserved(override val site: Site, val name: String, val variables: List<Variable>, val body: Step) : Step
+
+    class Received(override val site: Site, val contract: Contract, val value: Step, val type: ValueType) : Step
+
     class Require(override val site: Site, val type: ValueType, val name: String, val isSent: Boolean) : Step
 
     class Invoke(override val site: Site, val function: Step, val arguments: List<Step>) : Step

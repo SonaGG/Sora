@@ -2,12 +2,23 @@ package gg.sona.sora.lower.ownership
 
 internal class VariableRules(private val walk: OwnershipWalk) {
     private val violations = walk.violations
+    private val aliases = HashMap<Variable, Variable>()
+    private val reservations = ArrayList<Reservation>()
 
     fun read(step: Step.Read): Content {
         val state = checkNotNull(walk.state)
         val variable = step.variable
         val content = state.contents[variable] ?: outer(variable, step.site)
+        if (!step.site.isTrusted) reservations.firstOrNull { it.covers(root(variable), content) }?.let { violations.reportTwice(it.site, content, root(variable), it.name) }
         return if (content.variable === variable) content else content.copy(variable = variable)
+    }
+
+    private fun root(variable: Variable): Variable = aliases[variable] ?: variable
+
+    fun reserve(step: Step.Reserved, sink: Sink?): Content {
+        val loans = step.variables.flatMap { walk.state?.contents?.get(it)?.loans.orEmpty() }
+        reservations += Reservation(step.site, step.name, step.variables.map(::root), loans)
+        return walk.evaluate(step.body, sink).also { reservations.removeLast() }
     }
 
     private fun outer(variable: Variable, site: Site): Content {
@@ -20,8 +31,9 @@ internal class VariableRules(private val walk: OwnershipWalk) {
         val variable = step.variable
         val value = step.value
         if (!step.moves) {
+            if (value is Step.Read) aliases[variable] = root(value.variable)
             val content = value?.let(walk::evaluate) ?: Content.PLAIN
-            walk.state?.contents?.put(variable, content.copy(variable = null))
+            walk.state?.contents?.put(variable, walk.moves.unite(content, variable).copy(variable = null))
             return Content.PLAIN
         }
         if (value is Step.Lambda && !variable.isMutable) {

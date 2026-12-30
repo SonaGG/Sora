@@ -26,8 +26,10 @@ internal class CallTranslator(private val translation: Translation) {
         val site = translation.site(node)
         val name = translation.source.name(SymbolReference(tree[node, Slot.SYMBOL]))
         if (name == CONTRACT) return Step.Plain(site)
+        if (name == NO_BRANCH) return Step.Never(site)
         if (name.startsWith(BUILTIN)) return builtin(name.removePrefix(BUILTIN), node)
         if (name == NOT) return Step.Not(site, translation.expressions.translate(tree[node, Slot.ARGUMENTS]))
+        translation.readHidden(tree[node, Slot.SYMBOL], site)
         val callee = translation.resolve(node) ?: return Step.Kept(site, arguments(node), "an unknown function")
         if (callee.isSynthetic) return arguments(node).let { Step.Invoke(site, it.first(), it.drop(1)) }
         if (callee.owner?.name in PRIMITIVES) return Step.Plain(site, arguments(node))
@@ -164,6 +166,7 @@ internal class CallTranslator(private val translation: Translation) {
     private companion object {
         const val BUILTIN = "kotlin.internal.ir/"
         const val CONTRACT = "kotlin.contracts/contract"
+        const val NO_BRANCH = "kotlin.internal/throwNoWhenBranchMatchedException"
         const val NOT = "kotlin/Boolean.not"
         val OBJECTS = setOf(ClassKind.OBJECT, ClassKind.COMPANION_OBJECT)
         val UNKNOWN = setOf(Mode.ORDINARY, Mode.RECEIVER)

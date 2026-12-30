@@ -66,6 +66,7 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
         val use = checkNotNull(demand.lambda)
         if (lambda.returned.isOwned) refuseValue(lambda.site, "creates a function value that returns ${lambda.returned}")
         if (use != LambdaUse.DURING_CALL) requireThreadSafe(lambda, use)
+        val arrays = if (use == LambdaUse.PARALLEL) lendArrays(lambda) else emptyList()
         val recorder = Recorder(before)
         if (use != LambdaUse.DURING_CALL) walk.threads++
         walk.recorders.add(recorder)
@@ -78,8 +79,9 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
         if (use != LambdaUse.DURING_CALL) walk.threads--
         if (use == LambdaUse.SENT) send(lambda, before, recorder, receiver)
         else walk.state = State.join(before, walk.state)
+        walk.state?.contents?.keys?.removeAll(arrays.toSet())
         if (use == LambdaUse.PARALLEL) requireShared(recorder)
-        return recorder.uses.map { (loan, _) -> Access(Content.PLAIN, loan.access, listOf(loan)) }
+        return recorder.uses.map { (loan, _) -> Access(Content.PLAIN, loan.access, listOf(loan)) } + arrays.map { Access(Content(variable = it), Mode.SHARED) }
     }
 
     private fun execute(lambda: Step.Lambda, received: Mode) {
@@ -128,12 +130,31 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
     private fun refuseSending(loan: Loan, site: Site, action: String, obstacle: String, annotation: String) =
         violations.report(site, "$action ${loan.describe()} ${if (action == MOVES) "to" else "in"} another thread, but $obstacle", listOf(loan.cell.origin), "Use a type that is @$annotation, or keep the value in this thread.")
 
+    private fun lendArrays(lambda: Step.Lambda): List<Variable> {
+        val arrays = capturedArrays(lambda).distinct()
+        for (array in arrays) {
+            val cell = Cell(array.name, array.type, array.site, Mode.SHARED)
+            walk.state?.contents?.put(array, Content.of(Loan(cell, emptyList(), Mode.SHARED, isWhole = false, array.type)))
+        }
+        return arrays
+    }
+
+    private fun capturedArrays(lambda: Step.Lambda): List<Variable> = lambda.captures.filterNot { it.isHidden }.map { it.variable }.flatMap { variable ->
+        val content = contentOf(variable)
+        if (isLent(variable, content)) listOf(variable) else content.lambda?.let(::capturedArrays).orEmpty()
+    }
+
+    private fun isLent(variable: Variable, content: Content): Boolean =
+        !variable.isMutable && variable.type.isReadableArray && content.lambda == null && !content.isTracked
+
+    private fun contentOf(variable: Variable): Content = walk.state?.contents?.get(variable) ?: walk.outerContent(variable) ?: Content.PLAIN
+
     private fun requireShared(recorder: Recorder) {
         for ((loan, site) in recorder.uses) {
             if (loan.access == Mode.EXCLUSIVE) {
                 violations.report(site, "changes ${loan.describe()} from several threads at once", listOf(loan.cell.origin), "Give every job its own part of it, or keep it in a Mutex.")
-            } else {
-                loan.type.shareObstacle?.let { refuseSending(loan, site, "uses", it, "Sync") }
+            } else if (!loan.cell.type.isReadableArray) {
+                loan.type.readObstacle?.let { refuseSending(loan, site, "uses", it, "Sync") }
             }
         }
     }
@@ -141,10 +162,10 @@ internal class LambdaRules(private val walk: OwnershipWalk) {
     private fun requireThreadSafe(lambda: Step.Lambda, use: LambdaUse) {
         for (capture in lambda.captures) {
             val variable = capture.variable
-            val content = walk.state?.contents?.get(variable) ?: walk.outerContent(variable) ?: Content.PLAIN
+            val content = contentOf(variable)
             if (content.lambda != null) requireThreadSafe(content.lambda, use)
-            if (content.lambda != null || content.isTracked) continue
-            val obstacle = if (variable.isMutable) ValueType.CHANGING else variable.type.shareObstacle ?: continue
+            if (content.lambda != null || content.isTracked || use == LambdaUse.PARALLEL && !capture.isHidden && isLent(variable, content)) continue
+            val obstacle = if (variable.isMutable) ValueType.CHANGING else (if (use == LambdaUse.PARALLEL) variable.type.readObstacle else variable.type.shareObstacle) ?: continue
             val advice = if (obstacle == ValueType.CHANGING) "Copy it into a val first, or use an atomic value." else "Use a type that is @Sync, or create the value inside the job."
             violations.report(capture.site, "uses `${variable.name}` in another thread, but $obstacle", listOf("declared" to variable.site), advice)
         }

@@ -52,8 +52,17 @@ internal class Contracts(private val types: TypeFacts) {
             neverReturns = types.isNothing(function.scope, function[Slot.TYPE]),
             isHarmless = function.owner?.name == "kotlin/Any",
             isGuard = has(function, OwnershipNames.GUARD),
+            isReading = isReading(function),
+            isCopying = function.name in COPIES,
             isGeneric = types.isParameter(function.scope, function[Slot.TYPE]),
         )
+    }
+
+    private fun isReading(function: Declaration): Boolean {
+        val member = function.parent?.takeIf { it.kind == NodeKind.PROPERTY } ?: function
+        if (member.name in COPIES) return true
+        val isKnown = isArray(function.owner) || function.owner == null && member.name == "$COLLECTIONS/${member.simpleName}"
+        return isKnown && member.simpleName in READS
     }
 
     private fun isWriting(function: Declaration): Boolean {
@@ -87,7 +96,7 @@ internal class Contracts(private val types: TypeFacts) {
             !isFunction -> null
             has(OwnershipNames.SEND) -> LambdaUse.SENT
             has(OwnershipNames.SYNC) -> LambdaUse.PARALLEL
-            explicit != null || isArray(function) -> LambdaUse.DURING_CALL
+            explicit != null || function.kind == NodeKind.CONSTRUCTOR && isArray(function.owner) -> LambdaUse.DURING_CALL
             else -> null
         }
         val implied = when (ownership) {
@@ -99,7 +108,7 @@ internal class Contracts(private val types: TypeFacts) {
         return Demand(name, explicit ?: implied)
     }
 
-    private fun isArray(function: Declaration): Boolean = function.kind == NodeKind.CONSTRUCTOR && function.owner?.let { ArrayType.of(it.name) } != null
+    private fun isArray(type: Declaration?): Boolean = type != null && ArrayType.of(type.name) != null
 
     private fun result(function: Declaration, declared: Ownership): Mode {
         val borrowed = if (has(function, OwnershipNames.EXCLUSIVE)) Mode.EXCLUSIVE else Mode.SHARED
@@ -121,6 +130,16 @@ internal class Contracts(private val types: TypeFacts) {
     companion object {
         const val CLOSEABLE = "kotlin/AutoCloseable"
         const val CLOSE_FINALLY = "kotlin/closeFinally"
+        private const val COLLECTIONS = "kotlin.collections"
+        private val READS = setOf(
+            "get", "size", "iterator", "indices", "lastIndex", "getOrNull", "contains", "indexOf", "lastIndexOf", "isEmpty", "isNotEmpty", "first", "last", "firstOrNull", "lastOrNull",
+            "sum", "average", "max", "min", "maxOrNull", "minOrNull", "joinToString", "contentEquals", "contentHashCode", "contentToString",
+        )
+        private val COPIES = listOf(
+            "toList", "toMutableList", "toSet", "toMutableSet", "toHashSet", "toMap", "toMutableMap", "toTypedArray", "copyOf", "copyOfRange",
+            "sorted", "sortedDescending", "sortedWith", "sortedArray", "reversed", "distinct", "shuffled", "take", "takeLast", "drop", "dropLast", "plus", "minus", "chunked",
+            "union", "intersect", "subtract", "toIntArray", "toLongArray", "toFloatArray", "toDoubleArray", "toByteArray", "toCharArray", "toBooleanArray",
+        ).mapTo(HashSet()) { "$COLLECTIONS/$it" }
         private val MARKS = listOf(OwnershipNames.BORROWED, OwnershipNames.EXCLUSIVE, OwnershipNames.CONSUMES)
     }
 }

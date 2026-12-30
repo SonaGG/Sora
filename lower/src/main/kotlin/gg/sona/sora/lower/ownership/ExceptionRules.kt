@@ -43,6 +43,7 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
         val late = Frame.Guard(step.finalizer)
         for (handler in step.handlers) {
             walk.state = guard.thrown.values.fold(guard.interrupted?.copy()) { state, (thrown, _) -> State.join(state, thrown) } ?: break
+            unlock()
             caught.add(handler.variable)
             val value = guarded(late) { walk.evaluate(handler.body, sink) }
             if (walk.state == null) continue
@@ -75,8 +76,13 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
 
     private fun finish(step: Step.Attempt, state: State?): State? {
         walk.state = state ?: return null
+        unlock()
         if (step.finalizer != null) walk.evaluate(step.finalizer)
         return walk.state
+    }
+
+    private fun unlock() {
+        walk.state?.holds?.removeAll { it.user == Holder.LOCK && it.holder.depth > walk.depth }
     }
 
     private fun nearest(): Frame.Guard? = walk.frames.lastOrNull { it is Frame.Guard } as Frame.Guard?
@@ -85,6 +91,7 @@ internal class ExceptionRules(private val walk: OwnershipWalk) {
         val self = walk.self?.takeIf { it.access == Mode.EXCLUSIVE } ?: return
         for (field in self.fields.values) {
             val gone = state.cells[field]?.gone?.takeIf { it.site != site } ?: continue
+            if (gone.receiver?.let(state.cells::get)?.isLive == true) continue
             val advice = "Take the old value into a variable, store a new one in the field, and only then use the old one."
             walk.violations.report(site, "calls other code while the field ${field.describe()} is empty", listOf(gone.departure.past to gone.site), advice)
             state.cells[field] = Status.EMPTY
