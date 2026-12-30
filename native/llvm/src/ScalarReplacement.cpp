@@ -2,6 +2,7 @@
 
 #include <map>
 
+#include "CachedBoxes.h"
 #include "Contexts.h"
 #include "EscapeQueries.h"
 #include "Format.h"
@@ -211,9 +212,10 @@ llvm::PreservedAnalyses cfgPreserved() {
 }
 
 llvm::PreservedAnalyses ScalarReplacementPass::run(llvm::Function& function, llvm::FunctionAnalysisManager& analyses) {
+    bool isRead = readCachedBoxes(function);
     auto* allocation = function.getParent()->getFunction(kNewName);
-    if (!allocation || allocation->use_empty()) return llvm::PreservedAnalyses::all();
-    bool isChanged = separateChoices(function);
+    if (!allocation || allocation->use_empty()) return isRead ? cfgPreserved() : llvm::PreservedAnalyses::all();
+    bool isChanged = separateChoices(function) || isRead;
     if (isChanged) analyses.invalidate(function, llvm::PreservedAnalyses::none());
     for (bool isActive = true; isActive;) {
         bool isJoined = joinConversions(function) | joinAllocations(function) | forwardContexts(function);
