@@ -183,6 +183,9 @@ abstract class CompilerTest(host: ProgramHost) : ProgramTest(host) {
     fun interop() = checkRecorded("interop")
 
     @Test
+    fun linksSourcesThatLibrariesCompiled() = check("sources", "108", "110", "2")
+
+    @Test
     fun uncaughtFailuresAreReported() {
         checkFailure("castsWrongly", "kotlin.ClassCastException: class failures.Box cannot be cast to class failures.Marker")
         checkFailure("castsNull", "kotlin.NullPointerException")

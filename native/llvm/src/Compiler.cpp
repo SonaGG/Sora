@@ -87,10 +87,14 @@ void sora_compile(const uint8_t* module, uint64_t size, const SoraBitcode* libra
 }
 
 void sora_compile_bitcode(const uint8_t* bitcode, uint64_t size, const SoraOptions* options, SoraArtifact* result) {
-    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine&, std::string& error) {
+    sora::compile(*options, *result, [&](llvm::LLVMContext& context, llvm::TargetMachine& machine, std::string& error) {
         llvm::MemoryBufferRef buffer({reinterpret_cast<const char*>(bitcode), size}, "module");
         auto module = llvm::parseBitcodeFile(buffer, context);
-        if (module) return std::move(*module);
+        if (module) {
+            (*module)->setTargetTriple(machine.getTargetTriple());
+            (*module)->setDataLayout(machine.createDataLayout());
+            return std::move(*module);
+        }
         error = llvm::toString(module.takeError());
         return std::unique_ptr<llvm::Module>();
     });

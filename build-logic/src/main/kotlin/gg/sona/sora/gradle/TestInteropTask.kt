@@ -58,6 +58,8 @@ abstract class TestInteropTask @Inject constructor(
             args("-cp", "$home/konan/lib/kotlin-native-compiler-embeddable.jar", "org.jetbrains.kotlin.cli.utilities.MainKt", "cinterop")
             args("-def", "$directory/$name.def", "-pkg", name, "-o", output.resolve(name).path, "-target", platform.get().klibName)
             args("-compiler-option", "-I$directory", "-libraryPath", temporaryDir.path)
+            val source = File(directory, "$name.cc")
+            if (source.isFile) args("-Xccall-mode", "indirect", "-Xcompile-source", source.path, "-Xsource-compiler-option", "-I$directory")
         }
     }
 

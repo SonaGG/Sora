@@ -24,8 +24,14 @@ class Library(
 
     fun linkerOptions(target: String): List<String> = klib.manifest.words("linkerOpts") + klib.manifest.words("linkerOpts.$target")
 
-    fun stubs(target: String): List<MemorySegment> =
-        klib.targets.filter { it.name == target }.flatMap { it.native }.filter { it.name.endsWith(".bc") }.map { it.content }
+    fun stubs(target: String): List<MemorySegment> = bitcode(target, areStubs = true)
+
+    fun compiledSources(target: String): List<MemorySegment> = bitcode(target, areStubs = false)
+
+    private fun bitcode(target: String, areStubs: Boolean): List<MemorySegment> =
+        klib.targets.filter { it.name == target }.flatMap { it.native }
+            .filter { it.name.endsWith(".bc") && (it.name == STUBS) == areStubs }
+            .map { it.content }
 
     fun included(target: String): List<MemorySegment> =
         klib.targets.filter { it.name == target }.flatMap { it.included }.map {
@@ -48,6 +54,7 @@ class Library(
     }
 
     private companion object {
+        const val STUBS = "cstubs.bc"
         const val PLATFORM = "org.jetbrains.kotlin.native.platform."
         val SHARING = AbiVersion(2, 4, 0)
         const val INLINER = "IrIntraModuleInlinerBeforeKlibSerialization"
