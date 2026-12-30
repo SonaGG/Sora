@@ -49,6 +49,7 @@ fun AbstractArchiveTask.pack(host: String, driver: Any, runtimes: List<Any>) {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
     into("sora-$version")
+    from(layout.settingsDirectory) { include("LICENSE.md", "NOTICE.md", "licenses/**") }
     into("bin") {
         from("src/main/scripts") { include(if (host.startsWith("windows")) "sora.bat" else "sora") }
         filePermissions { unix("755") }

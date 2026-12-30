@@ -16,6 +16,16 @@ class PublicationSettings(providers: ProviderFactory, version: String) {
         name.set(publication.artifactId)
         description.set("Sora, a compiler, garbage collector and runtime for Kotlin/Native")
         url.set(SOURCES)
+        licenses {
+            license {
+                name.set("PolyForm Noncommercial License 1.0.0")
+                url.set("https://polyformproject.org/licenses/noncommercial/1.0.0")
+            }
+        }
+        organization {
+            name.set("Sona Interactive, Inc.")
+            url.set("https://github.com/SonaGG")
+        }
         scm {
             url.set(SOURCES)
             connection.set("scm:git:$SOURCES.git")

@@ -57,6 +57,16 @@ publishing {
             name = "sora-library"
             description = "The library of Sora, a compiler, garbage collector and runtime for Kotlin/Native"
             url = "https://github.com/SonaGG/Sora"
+            licenses {
+                license {
+                    name = "PolyForm Noncommercial License 1.0.0"
+                    url = "https://polyformproject.org/licenses/noncommercial/1.0.0"
+                }
+            }
+            organization {
+                name = "Sona Interactive, Inc."
+                url = "https://github.com/SonaGG"
+            }
             scm {
                 url = "https://github.com/SonaGG/Sora"
                 connection = "scm:git:https://github.com/SonaGG/Sora.git"
