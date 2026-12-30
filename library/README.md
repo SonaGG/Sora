@@ -194,8 +194,11 @@ change the same value: use a `Mutex`, an atomic value or a slice for each job.
 - **Both** are numbers, strings, enums, atomic values with such content, and final classes whose properties are all `val` and
   have such types.
 - **Owned classes** with `var` properties are both as well, because changing them needs an exclusive borrow.
-- **Neither** are arrays, collections, interfaces, open classes and function values. When such a class is safe, mark it with
-  `@Send` or `@Sync`. The mark is trusted.
+- **Only `Send`** are arrays, the standard collections and `StringBuilder` when their content can not change, and final classes
+  made of such parts. `parallelFor` and `parallelFill` wait for their jobs, so those may still read arrays, `List`, `Set` and
+  `Map` from outside.
+- **Neither** are interfaces, open classes and function values. When such a class is safe, mark it with `@Send` or `@Sync`. The
+  mark is trusted.
 
 ### `NativeBuffer` and `Slice`
 
@@ -244,8 +247,6 @@ writing. Every access checks its index. Other compilers store boxed objects in a
 - **Files without annotations**: they can keep and close owned values that reach them as `Any` or through a type parameter.
   Passing one there from checked code is refused, but a cast back to the owned type is not followed.
 - **`@Trusted`, `@Send` and `@Sync`** are believed.
-- **Inline functions of the same module** are checked as if their body was written at the call. Passing one value twice is then
-  only reported when the body uses it in a wrong way.
 - **Deadlocks** between several `Mutex`.
 - **Wrong casts** of a `NativeBuffer` or `Slice` to other elements can read memory outside of the buffer.
 - **Lifetimes** have no names. A function with several borrowed arguments and a borrowed result keeps all of them borrowed.
