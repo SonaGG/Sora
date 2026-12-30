@@ -25,6 +25,8 @@ enum class ProgramHost(val target: Target) {
 
     private val emulator: List<String>? = System.getProperty("sora.emulator.${target.klibName}")?.split(' ')
 
+    private val timeoutSeconds: Long = if (emulator == null) TIMEOUT_SECONDS else EMULATED_TIMEOUT_SECONDS
+
     fun executable(directory: Path, name: String): Path = directory.resolve(if (target.isWindows) "$name.exe" else name)
 
     fun debugFile(executable: Path): Path =
@@ -38,9 +40,9 @@ enum class ProgramHost(val target: Target) {
             .redirectErrorStream(true)
             .redirectOutput(log.toFile())
             .start()
-        if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+        if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
             process.destroyForcibly().waitFor()
-            throw AssertionError("$executable timed out")
+            throw AssertionError("$executable timed out after $timeoutSeconds seconds")
         }
         return ProgramResult(process.exitValue(), log.readText()).also { log.deleteExisting() }
     }
@@ -57,6 +59,7 @@ enum class ProgramHost(val target: Target) {
         private const val DELETE_ATTEMPTS = 100
         private const val DELETE_PAUSE_MILLISECONDS = 50L
         private const val TIMEOUT_SECONDS = 20L
+        private const val EMULATED_TIMEOUT_SECONDS = 180L
 
         val current: ProgramHost by lazy { entries.first { it.target == Target.host } }
 
