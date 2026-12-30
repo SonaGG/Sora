@@ -251,7 +251,7 @@ abstract class CompilerTest(host: ProgramHost) : LibraryProgramTest(host) {
 
     @Test
     fun helloWorldIsSmall() {
-        val size = compile("hello/main", OptimizationLevel.RELEASE).fileSize()
+        val size = compile("greeting/main", OptimizationLevel.RELEASE, libraries = klibs.filterNot { it.name == "programs.klib" }).fileSize()
         assertTrue(size < if (host.target.isMac) 64 * 1024 else 32 * 1024)
     }
 
