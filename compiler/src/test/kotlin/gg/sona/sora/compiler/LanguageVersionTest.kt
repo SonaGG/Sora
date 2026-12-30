@@ -9,6 +9,9 @@ abstract class LanguageVersionTest(private val host: ProgramHost) {
     inner class Language22 : Programs("language-2.2")
 
     @Nested
+    inner class Language22Undescribed : Programs("language-2.2-undescribed")
+
+    @Nested
     inner class Language23 : Programs("language-2.3")
 
     @Nested
@@ -31,6 +34,9 @@ abstract class LanguageVersionTest(private val host: ProgramHost) {
 
         @Test
         fun captured() = checkRecorded("captured")
+
+        @Test
+        fun overloads() = check("overloads", "value text", "number 4", "2")
     }
 
     abstract inner class Mixture(library: String, program: String) : ProgramTest(host) {

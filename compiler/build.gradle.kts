@@ -68,6 +68,7 @@ for (platform in toolchain.targets.get()) {
         "language-2.3" to version("2.3"),
         "language-2.3-inlined" to version("2.3") + "-XXLanguage:+$inliner",
         "language-2.4-plain" to listOf("-XXLanguage:-$inliner"),
+        "language-2.2-undescribed" to version("2.2"),
     ).map { (name, options) ->
         tasks.register<TestProgramsTask>("testPrograms$suffix-$name") {
             sources.from(fileTree("src/test/older"))
@@ -75,6 +76,7 @@ for (platform in toolchain.targets.get()) {
             target.set(platform.klibName)
             libraryName.set(name)
             this.options.set(options)
+            leavesOutDescriptions.set(name.endsWith("-undescribed"))
             outputDirectory.set(layout.buildDirectory.dir("variant-programs/${platform.directory}/$name"))
         }
     }

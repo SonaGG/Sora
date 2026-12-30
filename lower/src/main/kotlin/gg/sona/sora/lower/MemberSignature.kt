@@ -1,5 +1,6 @@
 package gg.sona.sora.lower
 
+import gg.sona.sora.klib.CityHash
 import gg.sona.sora.klib.IrDecoder
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
@@ -15,6 +16,8 @@ internal class MemberSignature(
     val isPrivate: Boolean,
 ) {
     val parameterCount: Int? get() = description?.let(::countParameters)
+
+    fun describes(text: String): Boolean = if (description == null) CityHash.of(text) == hash else text == description
 
     companion object {
         fun read(source: SourceFile, signature: Int): MemberSignature? {

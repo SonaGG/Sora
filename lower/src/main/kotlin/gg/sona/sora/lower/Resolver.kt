@@ -206,7 +206,7 @@ internal class Resolver(private val libraries: List<Library>) {
 
     private fun exactMembers(owner: Declaration, member: MemberSignature, candidates: List<Declaration> = membersOf(owner)): List<Declaration> {
         val arguments = mangler.typeArguments(owner)
-        return mostSpecific(candidates.filter { it.memberPath == member.member && mangler.substitute(it, arguments) == member.description })
+        return mostSpecific(candidates.filter { it.memberPath == member.member && member.describes(mangler.substitute(it, arguments)) })
     }
 
     fun supertypes(type: Declaration): List<Declaration> = superclasses[type] ?: run {

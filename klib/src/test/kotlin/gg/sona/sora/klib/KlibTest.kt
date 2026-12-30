@@ -71,6 +71,15 @@ class KlibTest {
     }
 
     @Test
+    fun readsSignaturesWithoutDescriptions() {
+        Klib.open(TestKlib.writeDirectory(directory.resolve("unpacked"))).use { klib ->
+            val file = assertNotNull(klib.ir).file(0)
+            assertEquals("description", file.signatureDescription(0))
+            assertNull(file.signatureDescription(IrTree.NONE))
+        }
+    }
+
+    @Test
     fun parsesVersions() {
         assertEquals(AbiVersion(0, 26, 0), AbiVersion.parse("26"))
         assertEquals(true, AbiVersion.parse("1.201.0") < AbiVersion.parse("2.4.0"))

@@ -17,6 +17,8 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import java.io.File
+import java.nio.file.FileSystems
+import java.nio.file.Files
 import javax.inject.Inject
 
 @CacheableTask
@@ -51,11 +53,15 @@ abstract class TestProgramsTask @Inject constructor(
     @get:Internal
     abstract val sourceRoot: DirectoryProperty
 
+    @get:Input
+    abstract val leavesOutDescriptions: Property<Boolean>
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
     init {
         libraryName.convention("programs")
+        leavesOutDescriptions.convention(false)
     }
 
     @TaskAction
@@ -75,6 +81,11 @@ abstract class TestProgramsTask @Inject constructor(
             args(options.get())
             args("-target", target.get(), "-p", "library", "-nowarn", "-o", output.resolve(libraryName.get()).path)
         }
+        if (leavesOutDescriptions.get()) removeDescriptions(output.resolve("${libraryName.get()}.klib"))
+    }
+
+    private fun removeDescriptions(library: File) = FileSystems.newFileSystem(library.toPath()).use { files ->
+        Files.delete(files.getPath("default/ir/debugInfo.knd"))
     }
 
     private fun sourceList(): File = temporaryDir.resolve("sources.txt").apply {

@@ -55,7 +55,7 @@ class IrFile internal constructor(private val component: IrComponent, val index:
     fun string(string: Int): String = StringDecoder.decode(strings.segment, strings.start(string), strings.end(string))
 
     fun signatureDescription(debugInfoIndex: Int): String? =
-        debugInfo?.let { StringDecoder.decode(it.segment, it.start(debugInfoIndex), it.end(debugInfoIndex)) }
+        debugInfo?.takeIf { debugInfoIndex != IrTree.NONE }?.let { StringDecoder.decode(it.segment, it.start(debugInfoIndex), it.end(debugInfoIndex)) }
 
     fun qualifiedName(tree: IrTree, block: Int): String {
         val name = StringBuilder()

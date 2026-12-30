@@ -21,6 +21,7 @@ internal object TestKlib {
         "default/ir/bodies.knb" to nested(TestTables.sized(emptyList(), packed = true)),
         "default/ir/types.knt" to nested(TestTables.sized(emptyList(), packed = true)),
         "default/ir/signatures.knt" to nested(TestTables.sized(signatures(), packed = true)),
+        "default/ir/debugInfo.knd" to nested(TestTables.sized(listOf("description".encodeToByteArray()), packed = false)),
         "default/ir/strings.knt" to nested(TestTables.sized(STRINGS.map { it.encodeToByteArray() }, packed = false)),
     )
 
