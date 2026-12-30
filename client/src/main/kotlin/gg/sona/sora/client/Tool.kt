@@ -8,7 +8,7 @@ class Tool(private val installation: Installation, private val stock: StockCompi
         val expanded = if (isCompiler) ArgumentFiles.expand(arguments.drop(1)) else emptyList()
         val request = if (isCompiler && !isDisabled()) ProgramRequest.of(expanded) else null
         if (request == null) {
-            if (isCompiler && !isDisabled()) ProgramRequest.obstacle(expanded)?.let(::reportStock)
+            if (isCompiler && !isDisabled()) ProgramRequest.obstacle(expanded)?.let { reportStock(it, expanded) }
             return stock.run(arguments)
         }
         if (request.sources.isEmpty()) return compile(expanded, arguments)
@@ -29,8 +29,10 @@ class Tool(private val installation: Installation, private val stock: StockCompi
         }
     }
 
-    private fun reportStock(argument: String) =
+    private fun reportStock(argument: String, arguments: List<String>) {
+        if (StockFallback.isRefused(arguments)) throw ProgramCompilationException(StockFallback.refusal("it does not support $argument yet"))
         System.err.println("warning: Sora does not support $argument yet and uses the stock compiler instead")
+    }
 
     private fun isDisabled(): Boolean = System.getProperty("sora.enabled") == "false" || System.getenv("SORA_ENABLED") == "false"
 

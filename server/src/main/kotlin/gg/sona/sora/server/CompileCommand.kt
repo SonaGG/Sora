@@ -1,6 +1,7 @@
 package gg.sona.sora.server
 
 import gg.sona.sora.client.Protocol
+import gg.sona.sora.client.StockFallback
 import gg.sona.sora.codegen.OptimizationLevel
 import gg.sona.sora.codegen.Target
 import gg.sona.sora.compiler.Compiler
@@ -41,9 +42,9 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         ).warnings.forEach { report("warning: $it") }
         Protocol.SUCCESS
     } catch (failure: UnsupportedFeatureException) {
-        fallBack(failure, report)
+        fallBack(failure, arguments, report)
     } catch (failure: UnresolvedSymbolException) {
-        fallBack(failure, report)
+        fallBack(failure, arguments, report)
     } catch (failure: RejectedProgramException) {
         report("error: ${failure.message}")
         Protocol.FAILURE
@@ -52,7 +53,11 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
         Protocol.FAILURE
     }
 
-    private fun fallBack(failure: Exception, report: (String) -> Unit): Int {
+    private fun fallBack(failure: Exception, arguments: List<String>, report: (String) -> Unit): Int {
+        if (StockFallback.isRefused(arguments)) {
+            report("error: ${StockFallback.refusal(failure.message.orEmpty())}")
+            return Protocol.FAILURE
+        }
         report("warning: Sora can not compile this program yet and uses the stock compiler instead: ${failure.message}")
         return Protocol.UNSUPPORTED
     }
