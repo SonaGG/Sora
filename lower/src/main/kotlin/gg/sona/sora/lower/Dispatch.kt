@@ -157,7 +157,19 @@ internal class Dispatch(private val program: ProgramLowering) {
         val type = builder.toPointer(builder.load(MirType.I32, arguments[0], Int.SIZE_BYTES, AliasGroup.mask(AliasGroup.TYPE)))
         val address = builder.offset(type, ObjectLayout.TABLE_OFFSET + slot * Int.SIZE_BYTES)
         val method = builder.toPointer(builder.load(MirType.I32, address, Int.SIZE_BYTES, MemoryFlag.INVARIANT.mask))
+        usualTarget(selector)?.let { target ->
+            builder.branch(builder.compare(IntPredicate.EQ, method, builder.functionAddress(target)), builder.nextBlock, builder.nextBlock + 1)
+            builder.startBlock()
+            finish(builder, selector, builder.call(target, selector.signature.result.type, *arguments))
+            builder.startBlock()
+        }
         finish(builder, selector, builder.callIndirect(method, selector.signature.result.type, *arguments))
+    }
+
+    private fun usualTarget(selector: Selector): Int? {
+        if (program.checksCasts || selector.declaration !in program.known.identityMembers) return null
+        val [target, uses] = selector.targets.values.groupingBy { it }.eachCount().maxBy { it.value }
+        return target.takeIf { uses * 2 >= selector.targets.size && !program.module.functions[it].isDeclaration }
     }
 
     private fun finish(builder: MirBuilder, selector: Selector, value: Int) {
