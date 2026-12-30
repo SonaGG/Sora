@@ -26,7 +26,8 @@ class RuntimeCoverageTest {
             val library = path.readText(Charsets.ISO_8859_1)
             val defined = NAME.findAll(library).mapTo(HashSet()) { it.value }
             val missing = requested.filter { it !in defined }
-            assertEquals(if ("macos" in path.parent.name) absent.filter { it in missing } else absent, missing)
+            val expected = absent.filter { it in requested }
+            assertEquals(if ("macos" in path.parent.name) expected.filter { it in missing } else expected, missing)
         }
     }
 

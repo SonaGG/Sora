@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.test.assertEquals
 
@@ -18,16 +19,20 @@ abstract class ProgramTest(protected val host: ProgramHost) {
     protected val compiler = Compiler.fromSystemProperties()
     protected open val extras = listOf("older.klib", "library.klib", "tuples.klib")
     private val splitting = Compiler.fromSystemProperties(smallestSplit = 0)
+    private val platform = Path.of(System.getProperty("sora.test.platform"), host.target.klibName)
     protected val klibs by lazy {
         val klibName = host.target.klibName
         (extras + "programs.klib").map { Path.of(System.getProperty("sora.test.programs"), klibName, it) } +
             listOf(Path.of(System.getProperty("sora.test.stdlib"))) +
             INTEROP.map { Path.of(System.getProperty("sora.test.interop"), klibName, it) } +
-            Path.of(System.getProperty("sora.test.platform"), klibName).listDirectoryEntries()
+            platform.listDirectoryEntries()
     }
 
     @BeforeEach
-    fun requireHost() = assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")
+    fun requireHost() {
+        assumeTrue(host.isAvailable, "${host.target} programs can not run on this machine")
+        assumeTrue(platform.exists(), "This version of Kotlin has no libraries for ${host.target}")
+    }
 
     @AfterEach
     fun discardPrograms() = host.discard(directory)
