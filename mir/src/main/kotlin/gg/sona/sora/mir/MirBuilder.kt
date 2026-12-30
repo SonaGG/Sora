@@ -46,7 +46,8 @@ class MirBuilder(private val function: MirFunction) {
     fun atomicExchange(address: Int, value: Int): Int =
         function.append(MirOp.ATOMIC_EXCHANGE, function.type(value), 0, address, value, 0)
 
-    fun atomicAdd(address: Int, value: Int): Int = function.append(MirOp.ATOMIC_ADD, function.type(value), 0, address, value, 0)
+    fun atomicAdd(address: Int, value: Int, flags: Int = 0): Int =
+        function.append(MirOp.ATOMIC_ADD, function.type(value), flags, address, value, 0)
 
     fun compareExchange(address: Int, expected: Int, value: Int): Int =
         function.append(MirOp.COMPARE_EXCHANGE, function.type(value), 0, address, expected, value)

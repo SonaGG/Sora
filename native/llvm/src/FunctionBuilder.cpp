@@ -214,7 +214,8 @@ llvm::Value* FunctionBuilder::emitAtomic(uint32_t index) {
         return builder_.CreateExtractValue(result, 0);
     }
     auto operation = op == Op::AtomicAdd ? llvm::AtomicRMWInst::Add : llvm::AtomicRMWInst::Xchg;
-    return builder_.CreateAtomicRMW(operation, address, value, alignment, kOrder);
+    bool isRelaxed = op == Op::AtomicAdd && record_.detail(index) & kRelaxed;
+    return builder_.CreateAtomicRMW(operation, address, value, alignment, isRelaxed ? llvm::AtomicOrdering::Monotonic : kOrder);
 }
 
 llvm::CallBase* FunctionBuilder::emitInvoke(uint32_t index, llvm::FunctionCallee callee, llvm::ArrayRef<llvm::Value*> arguments) {

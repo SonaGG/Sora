@@ -25,6 +25,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
     private val atomics = AtomicLowering(context, function, externals)
     private val ranges = RangeLowering(context, function)
     private val flat = FlatLowering(context, function)
+    private val arcs = ArcLowering(context, function)
 
     fun lower(node: Int, expected: Representation): Int {
         val own = function.representation(node)
@@ -74,6 +75,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (intrinsic == WorkerLowering.INTRINSIC) return WorkerLowering(context, function, this).execute(node)
         if (intrinsic == BlobLowering.INTRINSIC) return BlobLowering(context).lower(node, callee)
         flat.lower(node, callee)?.let { return it }
+        arcs.lower(node, callee)?.let { return it }
         folding.lower(node, callee)?.let { return it }
         if (callee.isSynthetic) inlining.lambdaCalled(node)?.let { return inlining.invoke(node, it) }
         return ENUM_OPERATIONS[intrinsic]?.let { enumOperation(it, node) }
