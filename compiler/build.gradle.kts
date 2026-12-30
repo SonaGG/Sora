@@ -206,9 +206,12 @@ tasks.test {
     val language = toolchain.testLanguage
     inputs.files(driverPath, runtimePath, testPrograms, testInterop, testEdits)
     val edits = layout.buildDirectory.dir("test-edits")
-    maxHeapSize = "2g"
+    maxHeapSize = "4g"
     systemProperty("junit.jupiter.execution.parallel.enabled", true)
+    systemProperty("junit.jupiter.execution.parallel.mode.default", "concurrent")
     systemProperty("junit.jupiter.execution.parallel.mode.classes.default", "concurrent")
+    systemProperty("junit.jupiter.execution.parallel.config.strategy", "fixed")
+    systemProperty("junit.jupiter.execution.parallel.config.fixed.parallelism", (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 8))
     providers.gradleProperty("sora.test.shard").orNull?.let { systemProperty("sora.test.shard", it) }
     jvmArgumentProviders.add(toolProperties())
     jvmArgumentProviders.add {
