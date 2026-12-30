@@ -62,6 +62,15 @@ class TableTest {
     }
 
     @Test
+    fun leavesOutSkippedDeclarations() {
+        val bytes = TestTables.declarations(mapOf(2 to ByteArray(3), -1 to ByteArray(0), 5 to ByteArray(4)))
+        val table = DeclarationTable(WireWriter.segment(bytes), 0, bytes.size)
+        assertEquals(listOf(2 to 3, 5 to 4), List(table.size) { table.id(it) to table.end(it) - table.start(it) })
+        assertEquals(1, table.positionOf(5))
+        assertEquals(-1, table.positionOf(-1))
+    }
+
+    @Test
     fun rejectsCorruptDeclarationTables() {
         val bytes = TestTables.declarations(mapOf(1 to ByteArray(4), 2 to ByteArray(7)))
         for (length in 1..<bytes.size) {
