@@ -27,7 +27,6 @@ class ProgramLowering(
     internal val resolver = Resolver(libraries)
     internal val types = TypeMapper(resolver)
     internal val bounds = TypeBounds(resolver, types)
-    internal val owners = NativeOwners(resolver, types)
     internal val guards = Guards(this)
     internal val sharedVariables = SharedVariables(this)
     internal val captures = CaptureTable(types, sharedVariables)

@@ -11,6 +11,7 @@ import gg.sona.sora.klib.SymbolReference
 import gg.sona.sora.klib.TypeProjection
 
 internal class TypeMapper(private val resolver: Resolver) {
+    val owners = NativeOwners(resolver, this)
     private val pointed = HashMap<Declaration, Boolean>()
     private val open = HashSet<Declaration>()
     private val recursive = HashSet<Declaration>()
