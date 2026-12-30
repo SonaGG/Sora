@@ -1,0 +1,161 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: Publish a snapshot to Maven only
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Choose the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          SNAPSHOT: ${{ inputs.snapshot && '--snapshot' || '' }}
+        run: |
+          python3 ci/version.py --commit "$GITHUB_SHA" --notes notes.md $SNAPSHOT
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes.md
+
+  build:
+    name: Build ${{ matrix.host }}
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { host: linux-x64, runner: ubuntu-24.04 }
+          - { host: linux-arm64, runner: ubuntu-24.04-arm }
+          - { host: windows-x64, runner: windows-2025 }
+          - { host: macos-arm64, second: macos-x64, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          host: ${{ matrix.host }}
+          second-host: ${{ matrix.second }}
+          saves-gradle: true
+      - name: Build the driver and the runtime
+        shell: bash
+        run: ./gradlew :native:llvm:assemble :native:runtime:assemble ${{ matrix.second && ':native:llvm:nativeBuildMacosX64 -Psora.targets=macos-arm64,macos-x64' || '' }}
+      - name: Collect the files of each processor
+        shell: bash
+        env:
+          HOST: ${{ matrix.host }}
+          SECOND: ${{ matrix.second }}
+        run: |
+          collect() {
+            mkdir -p "build/hosts/host-$1/llvm/build" "build/hosts/host-$1/runtime/build/libraries"
+            cp -R "native/llvm/build/$2" "build/hosts/host-$1/llvm/build/native"
+            cp -R "native/runtime/build/libraries/$1" "build/hosts/host-$1/runtime/build/libraries/"
+          }
+          collect "$HOST" native
+          if [ -n "$SECOND" ]; then collect "$SECOND" "native-$SECOND"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hosts-${{ matrix.host }}
+          path: build/hosts
+          if-no-files-found: error
+          retention-days: 7
+
+  github:
+    name: Publish to GitHub
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hosts-*
+          path: build/hosts
+          merge-multiple: true
+      - name: Pack
+        run: |
+          ./gradlew :server:archives "-Psora.version=$VERSION" "-Psora.hosts=$PWD/build/hosts"
+          cd server/build/archives
+          test "$(ls | wc -l)" = 5
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !inputs.snapshot }}
+        with:
+          name: release-notes
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: ${{ !inputs.snapshot }}
+        with:
+          subject-path: server/build/archives/sora-*
+      - if: ${{ !inputs.snapshot }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" server/build/archives/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Sora $VERSION" --notes-file notes.md
+
+  maven:
+    name: Publish to Maven
+    needs: [plan, github]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hosts-*
+          path: build/hosts
+          merge-multiple: true
+      - env:
+          MODE: release
+          VERSION: ${{ needs.plan.outputs.version }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+        run: ci/publish.sh

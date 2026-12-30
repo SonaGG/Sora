@@ -2,7 +2,6 @@
 set -euo pipefail
 
 task=publishAllPublicationsToSonaRepository
-if [ "$MODE" = macos ]; then task=:server:publishDistribution-macosPublicationToSonaRepository; fi
 
 skip() {
     echo "::notice title=Maven::Skipped publishing: $1"

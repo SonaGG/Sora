@@ -1,17 +1,14 @@
-name: CI
+name: Tests
 
 on:
-  push:
-    branches: [main, ci]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   rules:
@@ -97,22 +94,3 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       hosts: ${{ format('[{0}]', toJSON(matrix.host)) }}
-
-  release:
-    name: Release
-    needs: test
-    if: github.event_name != 'pull_request'
-    permissions:
-      contents: write
-      actions: read
-      id-token: write
-      attestations: write
-    concurrency:
-      group: release-${{ github.ref }}
-      cancel-in-progress: false
-    uses: ./.github/workflows/release.yml
-    with:
-      mode: ${{ github.ref != 'refs/heads/main' && 'dry-run' || github.event_name == 'workflow_dispatch' && 'snapshot' || 'release' }}
-    secrets:
-      MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-      MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}

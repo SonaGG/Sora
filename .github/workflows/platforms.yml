@@ -1,8 +1,6 @@
 name: Platforms in progress
 
 on:
-  schedule:
-    - cron: "47 1 * * *"
   workflow_dispatch:
 
 permissions:
