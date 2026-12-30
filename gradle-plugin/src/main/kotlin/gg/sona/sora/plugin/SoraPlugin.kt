@@ -19,13 +19,13 @@ class SoraPlugin : Plugin<Settings> {
         val host = Host.current ?: return logger.warn("Sora has no version for this machine, so the stock compiler builds this project")
         val release = Release.bundled
         val directories = Directories.of(providers)
-        val home = directories.sora(release.version).path
-        settings.gradle.beforeProject { project ->
-            if (project == project.rootProject) SoraInstaller(project, host, release, directories).install()
-        }
         settings.gradle.lifecycle.beforeProject { project ->
+            val home = SoraHome(project, host, release, directories)
             project.extensions.extraProperties[NATIVE_HOME] = home
-            project.tasks.configureEach { if (StockWarning.appliesTo(it)) it.doFirst(StockWarning(home)) }
+            project.plugins.withId(MULTIPLATFORM) {
+                val path = home.toString()
+                project.tasks.configureEach { if (StockWarning.appliesTo(it)) it.doFirst(StockWarning(path)) }
+            }
         }
     }
 
@@ -37,6 +37,7 @@ class SoraPlugin : Plugin<Settings> {
 
     private companion object {
         const val ENABLED = "sora.enabled"
+        const val MULTIPLATFORM = "org.jetbrains.kotlin.multiplatform"
         const val NATIVE_HOME = "kotlin.native.home"
         const val DATA_DIRECTORY = "konan.data.dir"
     }

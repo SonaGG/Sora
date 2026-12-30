@@ -6,7 +6,7 @@ import java.io.File
 internal class Directories(private val root: File) {
     val installations: File get() = root.resolve("sora")
 
-    fun sora(version: String): File = installations.resolve(version)
+    fun sora(version: String, kotlin: String): File = installations.resolve("$version-kotlin-$kotlin")
 
     fun shared(host: Host, kotlin: String): File = root.resolve("kotlin-native-prebuilt-${host.kotlin}-$kotlin")
 

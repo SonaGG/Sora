@@ -37,7 +37,7 @@ gradlePlugin {
 }
 
 tasks.processResources {
-    val values = mapOf("version" to version.toString(), "kotlin" to "2.4.21", "server" to providers.gradleProperty("sora.maven.url").get())
+    val values = mapOf("version" to version.toString(), "kotlin" to providers.gradleProperty("sora.kotlin.versions").get(), "server" to providers.gradleProperty("sora.maven.url").get())
     inputs.properties(values)
     filesMatching("**/sora.properties") { expand(values) }
 }

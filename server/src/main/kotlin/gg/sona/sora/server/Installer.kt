@@ -8,15 +8,16 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlin.io.path.createDirectories
 import kotlin.io.path.isRegularFile
+import kotlin.io.path.name
 import kotlin.io.path.writeText
 
 class Installer(private val home: Path, private val stock: Path) {
     fun install(): Path {
         check(stock.resolve(COMPILER).isRegularFile()) {
-            "$stock is not a Kotlin/Native $KOTLIN_VERSION home. Build a Kotlin/Native project with Kotlin $KOTLIN_VERSION once, or pass the home as an argument"
+            "$stock is not a Kotlin/Native home. Build a Kotlin/Native project with Kotlin $KOTLIN_VERSION once, or pass the home as an argument"
         }
         check(!stock.resolve(PROPERTIES).isRegularFile()) { "$stock already contains Sora. Pass the home of the stock compiler" }
-        val target = dataDirectory.resolve("sora/${SoraVersion.name}")
+        val target = dataDirectory.resolve("sora/${SoraVersion.name}-kotlin-${stock.name.substringAfterLast('-')}")
         target.toFile().deleteRecursively()
         copy(stock, target, linked = true)
         for (part in listOf("client", "server", "native", "runtime")) copy(home.resolve(part), target.resolve("konan/sora/$part"), linked = false)
@@ -52,7 +53,7 @@ class Installer(private val home: Path, private val stock: Path) {
     }
 
     companion object {
-        const val KOTLIN_VERSION = "2.4.21"
+        const val KOTLIN_VERSION = "2.5.0"
         private const val COMPILER = "konan/lib/kotlin-native-compiler-embeddable.jar"
         private const val PROPERTIES = "konan/sora/sora.properties"
 

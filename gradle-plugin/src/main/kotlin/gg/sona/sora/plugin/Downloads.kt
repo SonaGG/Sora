@@ -15,9 +15,9 @@ internal class Downloads(project: Project, private val host: Host, private val r
         return file("$GROUP:${host.artifact}:${release.version}:${host.sora}@${host.archive}")
     }
 
-    fun kotlin(): File {
+    fun kotlin(version: String): File {
         script.repositories.mavenCentral { repository -> repository.mavenContent { it.includeModule(KOTLIN_GROUP, KOTLIN_MODULE) } }
-        return file("$KOTLIN_GROUP:$KOTLIN_MODULE:${release.kotlin}:${host.kotlin}@${host.archive}")
+        return file("$KOTLIN_GROUP:$KOTLIN_MODULE:${version}:${host.kotlin}@${host.archive}")
     }
 
     private fun file(notation: String): File {
