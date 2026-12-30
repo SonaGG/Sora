@@ -1,6 +1,7 @@
 #include "LoopPolls.h"
 
 #include "llvm/Analysis/ScalarEvolutionExpressions.h"
+#include "llvm/IR/InlineAsm.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/Transforms/Utils/BasicBlockUtils.h"
 
@@ -19,6 +20,15 @@ bool isOrdered(llvm::CmpInst::Predicate predicate, bool isIncreasing) {
         case llvm::CmpInst::ICMP_UGT: return !isIncreasing;
         default: return false;
     }
+}
+
+llvm::Value* conceal(llvm::IRBuilder<>& builder, llvm::Value* value) {
+    auto* type = llvm::FunctionType::get(value->getType(), {value->getType()}, false);
+    auto* call = builder.CreateCall(type, llvm::InlineAsm::get(type, "", "=r,0", false), {value});
+    call->setDoesNotAccessMemory();
+    call->setDoesNotThrow();
+    call->addFnAttr(llvm::Attribute::get(builder.getContext(), "gc-leaf-function"));
+    return call;
 }
 
 }
@@ -61,12 +71,18 @@ bool LoopPolls::analyze(llvm::Loop& loop) {
     if (!isIncreasing && !steps.getSignedMax().isNegative()) return false;
     auto largest = isIncreasing ? steps.getSignedMax() : steps.getSignedMin().abs();
     if (largest.getActiveBits() + 13 >= largest.getBitWidth()) return false;
-    auto* phi = llvm::dyn_cast<llvm::BinaryOperator>(next);
-    auto* previous = phi && phi->getOpcode() == llvm::Instruction::Add ? llvm::dyn_cast<llvm::PHINode>(phi->getOperand(0)) : nullptr;
-    if (!previous || previous->getParent() != loop.getHeader() || !loop.isLoopInvariant(phi->getOperand(1))) return false;
+    auto* sum = llvm::dyn_cast<llvm::BinaryOperator>(next);
+    if (!sum || sum->getOpcode() != llvm::Instruction::Add) return false;
+    auto* step = sum->getOperand(1);
+    auto* previous = llvm::dyn_cast<llvm::PHINode>(sum->getOperand(0));
+    if (!previous || previous->getParent() != loop.getHeader()) {
+        step = sum->getOperand(0);
+        previous = llvm::dyn_cast<llvm::PHINode>(sum->getOperand(1));
+    }
+    if (!previous || previous->getParent() != loop.getHeader() || !loop.isLoopInvariant(step)) return false;
     if (!isOrdered(continues, isIncreasing)) return false;
     counted_.push_back({branch, test, next, limit, previous->getIncomingValueForBlock(preheader), loop.getHeader(), preheader, exit,
-                        phi->getOperand(1), isIncreasing, continues});
+                        step, isIncreasing, continues});
     return true;
 }
 
@@ -80,8 +96,6 @@ void LoopPolls::divide(const CountedLatch& latch) {
     auto* type = latch.next->getType();
     auto* block = latch.branch->getParent();
     llvm::IRBuilder<> before(latch.preheader->getTerminator());
-    auto* magnitude = latch.isIncreasing ? latch.step : before.CreateNeg(latch.step);
-    auto* chunk = before.CreateMul(magnitude, llvm::ConstantInt::get(type, kChunk));
     auto* first = before.CreateAdd(latch.start, latch.step);
     auto* bound = llvm::PHINode::Create(type, 2, "", latch.header->begin());
     bound->addIncoming(first, latch.preheader);
@@ -99,8 +113,11 @@ void LoopPolls::divide(const CountedLatch& latch) {
     slow.CreateCondBr(slow.CreateICmp(latch.continues, latch.next, latch.limit), again, latch.exit);
 
     slow.SetInsertPoint(again);
-    auto* distance = latch.isIncreasing ? slow.CreateSub(latch.limit, latch.next) : slow.CreateSub(latch.next, latch.limit);
-    auto* reach = latch.isIncreasing ? slow.CreateAdd(latch.next, chunk) : slow.CreateSub(latch.next, chunk);
+    auto* reached = conceal(slow, latch.next);
+    auto* step = llvm::isa<llvm::Constant>(latch.step) ? latch.step : conceal(slow, latch.step);
+    auto* chunk = slow.CreateMul(latch.isIncreasing ? step : slow.CreateNeg(step), llvm::ConstantInt::get(type, kChunk));
+    auto* distance = latch.isIncreasing ? slow.CreateSub(latch.limit, reached) : slow.CreateSub(reached, latch.limit);
+    auto* reach = latch.isIncreasing ? slow.CreateAdd(reached, chunk) : slow.CreateSub(reached, chunk);
     auto* following = slow.CreateSelect(slow.CreateICmpUGT(distance, chunk), reach, latch.limit);
     auto* jump = slow.CreateBr(latch.header);
 

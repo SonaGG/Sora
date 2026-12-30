@@ -26,6 +26,7 @@
 #include "ReferenceAnchors.h"
 #include "RuntimeIntrinsics.h"
 #include "SafepointVerifier.h"
+#include "ScanSeparation.h"
 #include "SteppedLoops.h"
 #include "WideLoops.h"
 #include "llvm/IR/InstIterator.h"
@@ -83,6 +84,10 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     groupChecks(passes, false);
     passes.addPass(llvm::InstCombinePass());
     passes.addPass(llvm::SimplifyCFGPass());
+    passes.addPass(llvm::LoopSimplifyPass());
+    passes.addPass(llvm::LCSSAPass());
+    passes.addPass(ScanSeparationPass());
+    passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(SteppedLoopsPass());
 }
 
@@ -192,7 +197,10 @@ std::string optimize(llvm::Module& module, llvm::TargetMachine& machine, unsigne
     });
     auto passes = level == 0 ? builder.buildO0DefaultPipeline(llvm::OptimizationLevel::O0)
                              : builder.buildPerModuleDefaultPipeline(levelOf(level));
-    if (collects) passes.addPass(PollPlacementPass());
+    if (collects) {
+        if (level != 0) passes.addPass(llvm::createModuleToFunctionPassAdaptor(llvm::LoopSimplifyPass()));
+        passes.addPass(PollPlacementPass());
+    }
     passes.run(module, modules);
     if (level != 0) {
         outlineFailures(module);
