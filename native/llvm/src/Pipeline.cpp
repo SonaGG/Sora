@@ -4,6 +4,7 @@
 #include "CheckGrouping.h"
 #include "Conversions.h"
 #include "FailureOutlining.h"
+#include "FieldHoisting.h"
 #include "Format.h"
 #include "FrameTables.h"
 #include "GlobalChecks.h"
@@ -63,6 +64,7 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(LengthHoistingPass());
     if (!isFast) return;
     passes.addPass(llvm::LoopSimplifyPass());
+    passes.addPass(FieldHoistingPass());
     passes.addPass(JumpSplittingPass());
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
