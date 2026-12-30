@@ -51,14 +51,26 @@ public inline fun parallelFor(range: IntRange, grain: Int = 0, @Borrowed @Sync c
  * @throws IllegalArgumentException if [grain] is negative.
  */
 @Trusted
-public fun parallelRanges(range: IntRange, grain: Int = 0, @Borrowed @Sync action: (first: Int, last: Int) -> Unit) {
+@ForceInline
+public fun parallelRanges(range: IntRange, grain: Int = 0, @Borrowed @Sync action: (first: Int, last: Int) -> Unit): Unit =
+    runParts(range.first, range.last, grain, action)
+
+@Trusted
+private fun runParts(first: Int, last: Int, grain: Int, @Borrowed @Sync action: (Int, Int) -> Unit) {
     require(grain >= 0) { "The grain $grain is negative" }
-    if (range.isEmpty()) return
-    val job = RangeJob(range, if (grain == 0) RangeJob.grainOf(range, parallelism) else grain, action)
+    if (first > last) return
+    val job = owning(RangeJob(first, last, if (grain == 0) RangeJob.grainOf(first, last, parallelism) else grain, action))
     val helpers = minOf(job.chunks - 1, JobPool.size)
-    if (helpers == 0) return action(range.first, range.last)
-    val group = JobGroup()
-    repeat(helpers) { group.start(job) }
-    group.run(job)
-    group.join()
+    if (helpers == 0) {
+        action(first, last)
+    } else {
+        val group = owning(JobGroup())
+        for (index in 0..<helpers) group.start(job)
+        group.run(job)
+        group.join()
+        group.dispose()
+        reclaim(group)
+    }
+    job.dispose()
+    reclaim(job)
 }

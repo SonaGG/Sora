@@ -23,8 +23,9 @@ package gg.sona.sora
 @Send
 @Sync
 @Trusted
+@Counted
 public class Arc<@Send @Sync T : Any>(@Consumes public val value: T) : AutoCloseable {
-    private val references = ReferenceCount()
+    private val references = owning(ReferenceCount())
 
     /**
      * Adds an owner and returns its [Arc].
@@ -48,7 +49,12 @@ public class Arc<@Send @Sync T : Any>(@Consumes public val value: T) : AutoClose
      */
     @Consumes
     @Owned
-    public fun unwrap(): T? = if (references.remove()) value else null
+    public fun unwrap(): T? {
+        if (!references.remove()) return null
+        val content = value
+        dispose()
+        return content
+    }
 
     /**
      * Removes this owner. The last one closes the content if it is [AutoCloseable].
@@ -56,7 +62,15 @@ public class Arc<@Send @Sync T : Any>(@Consumes public val value: T) : AutoClose
      * @throws IllegalStateException if the last owner already closed the content.
      */
     override fun close() {
-        if (references.remove()) (value as? AutoCloseable)?.close()
+        if (!references.remove()) return
+        (value as? AutoCloseable)?.close()
+        dispose()
+    }
+
+    private fun dispose() {
+        references.dispose()
+        reclaim(references)
+        reclaim(this)
     }
 
     internal fun revive(): Boolean = references.addIfHeld()

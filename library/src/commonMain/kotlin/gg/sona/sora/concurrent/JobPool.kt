@@ -2,6 +2,7 @@
 
 package gg.sona.sora.concurrent
 
+import gg.sona.sora.hasCollector
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -15,6 +16,7 @@ internal object JobPool {
     private var started = 0
 
     fun add(task: Task) {
+        if (!hasCollector()) return TaskQueue.add(task)
         var starts = 0
         val parker = lock.withLock {
             tasks.addLast(task)
@@ -24,7 +26,7 @@ internal object JobPool {
         if (parker != null) parker.unpark() else if (starts > 0) startThread("parallel $starts", ::work)
     }
 
-    fun takeOf(group: JobGroup): Task? = lock.withLock {
+    fun takeOf(group: JobGroup): Task? = if (!hasCollector()) TaskQueue.takeOf(group) else lock.withLock {
         val index = tasks.indexOfLast { it.group === group }
         if (index < 0) null else tasks.removeAt(index).also { waiting.store(tasks.size) }
     }

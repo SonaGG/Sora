@@ -24,7 +24,7 @@ import gg.sona.sora.concurrent.releaseMemory
 @Trusted
 public class NativeBuffer<T> @PublishedApi internal constructor(size: Int, elementSize: Int) : AutoCloseable {
     @PublishedApi
-    internal var boxed: Array<Any?>? = if (elementSize == 0) arrayOfNulls(size) else null
+    internal var boxed: Array<Any?>? = if (hasCollector() && elementSize == 0) arrayOfNulls(size) else null
         private set
 
     @PublishedApi

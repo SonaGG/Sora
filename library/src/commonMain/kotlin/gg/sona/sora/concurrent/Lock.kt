@@ -2,13 +2,18 @@
 
 package gg.sona.sora.concurrent
 
+import gg.sona.sora.awaitChange
+import gg.sona.sora.hasCollector
+import gg.sona.sora.owning
+import gg.sona.sora.reclaim
+import gg.sona.sora.wake
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 internal class Lock {
-    private val state = AtomicInt(FREE)
-    private val waiters = AtomicReference<Waiter?>(null)
+    private val state = owning(AtomicInt(FREE))
+    private val waiters = owning(AtomicReference<Waiter?>(null))
 
     fun acquire() {
         if (!state.compareAndSet(FREE, HELD)) await()
@@ -29,6 +34,7 @@ internal class Lock {
 
     private fun await() {
         repeat(SPINS) { if (state.load() == FREE && state.compareAndSet(FREE, HELD)) return }
+        if (!hasCollector()) return awaitWord()
         val parker = Parkers.take()
         while (true) {
             add(parker)
@@ -36,6 +42,15 @@ internal class Lock {
             parker.park()
         }
         Parkers.give(parker)
+    }
+
+    private fun awaitWord() {
+        while (state.exchange(CONTENDED) != FREE) awaitChange(state, CONTENDED)
+    }
+
+    fun dispose() {
+        reclaim(state)
+        reclaim(waiters)
     }
 
     private fun add(parker: Parker) {
@@ -46,6 +61,7 @@ internal class Lock {
     }
 
     private fun wake() {
+        if (!hasCollector()) return wake(state)
         var waiter = waiters.exchange(null)
         while (waiter != null) {
             waiter.parker.unpark()

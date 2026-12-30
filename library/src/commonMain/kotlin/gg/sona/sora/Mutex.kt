@@ -19,7 +19,7 @@ import gg.sona.sora.concurrent.Lock
 @Send
 @Sync
 public class Mutex<@Send T : Any> @Trusted constructor(@Consumes private val content: T) : AutoCloseable {
-    private val lock = Lock()
+    private val lock = owning(Lock())
 
     /**
      * Waits until no other thread uses the value, runs [action] with it and returns the result.
@@ -52,5 +52,7 @@ public class Mutex<@Send T : Any> @Trusted constructor(@Consumes private val con
     @Trusted
     override fun close() {
         (content as? AutoCloseable)?.close()
+        lock.dispose()
+        reclaim(lock)
     }
 }

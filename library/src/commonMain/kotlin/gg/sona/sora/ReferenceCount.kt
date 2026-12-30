@@ -6,7 +6,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 internal class ReferenceCount {
-    private val count = AtomicInt(1)
+    private val count = owning(AtomicInt(1))
 
     fun add() {
         if (addReference(count, 1) <= 0) refuse()
@@ -25,6 +25,8 @@ internal class ReferenceCount {
         if (previous <= 0) refuse()
         return previous == 1
     }
+
+    fun dispose() = reclaim(count)
 
     private fun refuse(): Nothing = throw IllegalStateException("This Arc was closed already")
 }
