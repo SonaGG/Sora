@@ -1,6 +1,7 @@
 #include "Pipeline.h"
 
 #include "Allocations.h"
+#include "ChangeProbing.h"
 #include "CheckGrouping.h"
 #include "Conversions.h"
 #include "FailureOutlining.h"
@@ -66,6 +67,9 @@ void addRangeChecks(llvm::FunctionPassManager& passes, llvm::OptimizationLevel l
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(FieldHoistingPass());
     passes.addPass(JumpSplittingPass());
+    passes.addPass(llvm::LoopSimplifyPass());
+    passes.addPass(llvm::LCSSAPass());
+    passes.addPass(ChangeProbingPass());
     passes.addPass(llvm::LoopSimplifyPass());
     passes.addPass(llvm::LCSSAPass());
     passes.addPass(IndexRangesPass());
