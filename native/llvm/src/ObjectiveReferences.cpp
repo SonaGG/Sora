@@ -16,6 +16,8 @@ constexpr char kNameSection[] = "__TEXT,__objc_methname,cstring_literals";
 constexpr char kSelectorSection[] = "__DATA,__objc_selrefs,literal_pointers,no_dead_strip";
 constexpr char kClassSection[] = "__DATA,__objc_classrefs,regular,no_dead_strip";
 constexpr char kImageSection[] = "__DATA,__objc_imageinfo,regular,no_dead_strip";
+constexpr char kProtocolPrefix[] = "_OBJC_PROTOCOL_$_";
+constexpr char kProtocolSection[] = "__DATA,__objc_protolist,coalesced,no_dead_strip";
 constexpr uint32_t kClassProperties = 64;
 
 class ReferenceExpander {
@@ -38,7 +40,7 @@ public:
             load(function, *reference);
             found = true;
         }
-        if (found) describeImage();
+        if (registerProtocols() || found) describeImage();
     }
 
 private:
@@ -70,6 +72,15 @@ private:
         result->setExternallyInitialized(true);
         llvm::appendToCompilerUsed(module_, {result});
         return result;
+    }
+
+    bool registerProtocols() {
+        llvm::SmallVector<llvm::GlobalVariable*> protocols;
+        for (auto& global : module_.globals()) {
+            if (global.hasInitializer() && global.getName().ltrim('\1').starts_with(kProtocolPrefix)) protocols.push_back(&global);
+        }
+        for (auto* protocol : protocols) reference(protocol, "OBJC_LABEL_PROTOCOL_$_", kProtocolSection);
+        return !protocols.empty();
     }
 
     void replace(llvm::Function& function, llvm::Constant& value) {

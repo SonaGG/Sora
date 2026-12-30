@@ -27,9 +27,7 @@ std::string cacheKey(const SoraOptions& options, bool sharesSlots) {
     return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|slots" : "").append(options.shared ? "|shared" : "");
 }
 
-bool needsGreedyAllocation(const llvm::Triple& triple) {
-    return triple.isOSBinFormatELF() || (triple.isOSBinFormatMachO() && triple.getArch() == llvm::Triple::x86_64);
-}
+bool needsGreedyAllocation(const llvm::Triple& triple) { return triple.isOSBinFormatELF() || triple.isOSBinFormatMachO(); }
 
 template <typename Value>
 void setDefault(llvm::StringRef name, Value value) {
