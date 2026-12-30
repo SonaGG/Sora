@@ -6,6 +6,8 @@ import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
 
 internal class Mangler(private val resolver: Resolver) {
+    private val objective = ObjectiveMangler(resolver)
+
     fun prefix(type: Declaration): String {
         var position = OWNER_POSITION
         val parts = ArrayList<String>()
@@ -16,7 +18,7 @@ internal class Mangler(private val resolver: Resolver) {
         return parts.asReversed().joinToString("")
     }
 
-    fun signature(function: Declaration): String = described(function) ?: compute(function)
+    fun signature(function: Declaration): String = described(function) ?: objective.signature(function) ?: compute(function)
 
     fun propertyName(property: Declaration): String = SIGNATURE_MARKS.replace(propertySignature(property), "").replace(EMPTY_ELEMENTS, "")
 

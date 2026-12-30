@@ -65,6 +65,7 @@ fun main() {
         outline()
         notifications()
         many()
+        println(Panels().describe())
     }
     val reference = autoreleasepool { weakly() }
     GC.collect()
