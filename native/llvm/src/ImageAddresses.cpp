@@ -36,6 +36,7 @@ public:
             if (global.hasInitializer() && !global.hasAvailableExternallyLinkage()) globals.push_back(&global);
         }
         for (auto* global : globals) rewrite(*global);
+        if (!tables_.empty()) llvm::appendToCompilerUsed(module_, tables_);
     }
 
 private:
@@ -131,7 +132,7 @@ private:
         table->setInitializer(llvm::ConstantArray::get(type, entries));
         table->setSection(isRelocated(module_) ? kSection : kSharedSection);
         if (!isRelocated(module_)) table->setMetadata(llvm::LLVMContext::MD_associated, llvm::MDNode::get(module_.getContext(), llvm::ValueAsMetadata::get(&global)));
-        llvm::appendToCompilerUsed(module_, {table});
+        tables_.push_back(table);
         table->setAlignment(llvm::Align(4));
     }
 
@@ -141,6 +142,7 @@ private:
     llvm::Type* long_;
     llvm::GlobalVariable* global_ = nullptr;
     llvm::SmallVector<std::pair<uint64_t, bool>> positions_;
+    llvm::SmallVector<llvm::GlobalValue*> tables_;
     llvm::DenseMap<llvm::Constant*, llvm::GlobalVariable*> indirections_;
 };
 

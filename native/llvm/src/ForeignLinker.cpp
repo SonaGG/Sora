@@ -29,6 +29,15 @@ void forgetUsed(llvm::Module& library) {
     }
 }
 
+void eraseOwnershipMarks(llvm::Module& module) {
+    for (auto id : {llvm::Intrinsic::objc_clang_arc_noop_use, llvm::Intrinsic::objc_clang_arc_use}) {
+        auto* mark = llvm::Intrinsic::getDeclarationIfExists(&module, id);
+        if (!mark) continue;
+        for (auto* user : llvm::make_early_inc_range(mark->users())) llvm::cast<llvm::CallInst>(user)->eraseFromParent();
+        mark->eraseFromParent();
+    }
+}
+
 bool callsVariadic(llvm::Function& function) {
     return llvm::any_of(llvm::instructions(function), [](llvm::Instruction& instruction) {
         auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
@@ -85,6 +94,7 @@ std::string ForeignLinker::link(llvm::ArrayRef<SoraBitcode> libraries) {
         if (auto error = redirect(binding); !error.empty()) return error;
     }
     if (module_.getTargetTriple().isOSBinFormatELF()) importDirectly();
+    if (module_.getTargetTriple().isOSBinFormatMachO()) eraseOwnershipMarks(module_);
     return {};
 }
 

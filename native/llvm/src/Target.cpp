@@ -27,11 +27,9 @@ std::string cacheKey(const SoraOptions& options, bool sharesSlots) {
     return key.append("|").append(std::to_string(options.optimizationLevel)).append(sharesSlots ? "|slots" : "").append(options.shared ? "|shared" : "");
 }
 
-#ifdef __APPLE__
-constexpr unsigned kReferencesInRegisters = 6;
-#else
-constexpr unsigned kReferencesInRegisters = 8;
-#endif
+bool needsGreedyAllocation(const llvm::Triple& triple) {
+    return triple.isOSBinFormatELF() || (triple.isOSBinFormatMachO() && triple.getArch() == llvm::Triple::x86_64);
+}
 
 template <typename Value>
 void setDefault(llvm::StringRef name, Value value) {
@@ -55,7 +53,7 @@ void initializeTargets() {
         LLVMInitializeAArch64TargetMC();
         LLVMInitializeAArch64AsmPrinter();
         LLVMInitializeAArch64AsmParser();
-        setDefault<unsigned>("max-registers-for-gc-values", kReferencesInRegisters);
+        setDefault<unsigned>("max-registers-for-gc-values", 8);
         setDefault<bool>("fixup-allow-gcptr-in-csr", true);
         setDefault<bool>("simplifycfg-merge-compatible-invokes", false);
     });
@@ -75,7 +73,7 @@ llvm::TargetMachine* targetMachine(const SoraOptions& options, bool sharesSlots,
         settings.TrapUnreachable = triple.isOSBinFormatELF();
         settings.NoTrapAfterNoreturn = true;
         machine.reset(target->createTargetMachine(triple, options.cpu, options.features, settings, relocationModel(triple, options.shared),
-                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, sharesSlots || triple.isOSBinFormatELF())));
+                                                  llvm::CodeModel::Small, codegenLevel(options.optimizationLevel, sharesSlots || needsGreedyAllocation(triple))));
         machine->setGlobalISel(false);
         if (triple.isAArch64() && options.optimizationLevel == 0) machine->setFastISel(true);
     }
