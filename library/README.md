@@ -218,6 +218,23 @@ writing. Every access checks its index. Other compilers store boxed objects in a
 
 `buffer[i] += x` does not compile with Kotlin 2.4, also for `FlatArray`. Write `buffer[i] = buffer[i] + x` or use `update`.
 
+### `OwnedList`
+
+```kotlin
+OwnedList<Enemy>().use { enemies ->
+    enemies.add(Enemy(100))
+    enemies.updateEach { it.move() }
+    enemies.removeAll { it.life == 0 }
+    val strongest = enemies.removeAt(0)
+    strongest.close()
+}
+```
+
+`OwnedList<T>` is a list that grows and owns its elements. `add` moves a value into it. `close()`, `clear()`, `removeAll { }` and
+`list[i] = x` close what they remove. `removeAt`, `swapRemove`, `removeLast` and `replace` give the element to the caller, who
+closes it. `list[i]` and `forEach { }` lend elements for reading, `exclusive(i)` and `updateEach { }` for changing them. The build
+fails when the source changes or closes the list while an element is lent. The list also works in programs without a collector.
+
 ### From Rust
 
 | Rust | Here |
@@ -235,6 +252,7 @@ writing. Every access checks its index. Other compilers store boxed objects in a
 | `Mutex<T>` | `Mutex<T>` with `withLock { }` |
 | `Send`, `Sync` | `@Send`, `@Sync` |
 | `thread::scope`, `rayon` | `parallel { job { } }`, `parallelFor` |
+| `Vec<T>` of values with `Drop` | `OwnedList<T>` |
 | `Vec<T>` of plain values, `&[T]`, `&mut [T]` | `NativeBuffer<T>`, `slice()`, `exclusiveSlice()` |
 | `unsafe` | `@Trusted` |
 
@@ -276,14 +294,15 @@ in all files of the program.
 | Memory | When it is freed |
 | --- | --- |
 | Objects of `@Owned` classes, `Arc`, `Mutex` | Right after their `close()` |
-| `NativeBuffer`, `TextBuffer` | In `close()` |
+| `NativeBuffer`, `TextBuffer`, `OwnedList` | In `close()` |
 | Lambdas for parameters with `@Borrowed`, and jobs | After the call or the job |
 | Value classes, and objects that the compiler removes | They need no memory |
 | Constants, and what top-level properties and `object`s create when they are set up | Never |
 | Exceptions with their messages and stack traces | Never |
 
 - **Not possible** at any other time: arrays, collections, joined strings, `Weak`, coroutines, lambdas that are kept, and numbers
-  that are stored as `Any`. Create collections of a fixed size once in a top-level property, and use `NativeBuffer` for the rest.
+  that are stored as `Any`. Create collections of a fixed size once in a top-level property. Use `OwnedList` for owned
+  objects and `NativeBuffer` for plain values.
 - **Exceptions** are for errors. A program that throws in every frame slowly uses more memory. An owned value that is open when an
   exception passes is not freed either, unless `use { }` closes it.
 - **Constructors** that throw do not free the object that they were creating.

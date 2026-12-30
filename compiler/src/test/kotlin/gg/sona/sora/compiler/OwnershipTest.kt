@@ -34,6 +34,6 @@ class OwnershipTest {
 
     private companion object {
         val DIRECTORY = Regex("""(?m)^\S*[/\\](?=\w+\.kt:)""")
-        val LIBRARY = Regex("""\b((?:Mutex|AutoCloseable)\.kt):\d+:\d+""")
+        val LIBRARY = Regex("""\b((?:Mutex|AutoCloseable|OwnedLists)\.kt):\d+:\d+""")
     }
 }

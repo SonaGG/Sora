@@ -1,0 +1,25 @@
+2 0 1 3 4 5 6 7 8 9 of 9
+0 9 1 3 4 5 6 7 8 of 8
+9 1 3 4 5 6 7 of 7
+3 closed, sum 10
+3 9 100 200 4 5 6 7 of 7 1 closed, sum 1
+6
+8 closed, sum 334
+750 250 closed, sum 124750
+375 499 375 closed, sum 281125
+true 375 closed, sum 93625
+7 of 1
+1 closed, sum 7
+4
+0 50 of 2
+7 closed, sum 54
+5 15 3 closed, sum 6
+5 closed, sum 30
+Index 6 of 6 elements
+Index -1 of 6 elements
+Index 9 of 6 elements
+1 closed, sum 9
+stops at 3
+0 2 3 4 5 of 5 1 closed, sum 1
+Enemy 0 broke [Enemy 2 broke] 5 closed, sum 14
+Negative capacity -1

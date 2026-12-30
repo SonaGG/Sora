@@ -189,6 +189,49 @@ Wrong.kt:10:14: rejected.classes.Wrong.read treats `handle` differently than rej
     Use the same annotations as the overridden function.
 Wrong.kt:13:14: rejected.classes.Wrong.next treats `this` differently than rejected.classes.Reader.next, which it overrides
     Use the same annotations as the overridden function.
+Lists.kt:14:20: rejected.lists.usesMovedElement uses `handle` after it was moved
+    moved at Lists.kt:13:14
+    Use it before, or give the variable a new value.
+Lists.kt:23:19: rejected.lists.usesElementAfterClose uses a borrow of `list` after it was closed
+    closed at Lists.kt:22:10
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:31:19: rejected.lists.addsWhileLent uses a borrow of `list` after it was changed
+    changed at Lists.kt:30:10
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:37:10: rejected.lists.changesInLoop uses a borrow of `list` after it was changed
+    changed at Lists.kt:37:44
+    in gg.sona.sora.forEach (OwnedLists.kt)
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:38:10: rejected.lists.changesInLoop uses a borrow of `list` after it was changed
+    changed at Lists.kt:38:28
+    in gg.sona.sora.updateEach (OwnedLists.kt)
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:39:10: rejected.lists.changesInLoop uses a borrow of `list` after it was changed
+    changed at Lists.kt:39:43
+    in gg.sona.sora.removeAll (OwnedLists.kt)
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:44:13: rejected.lists.writesSharedElement changes `list`, which it only borrows for reading
+    borrowed at Lists.kt:43:33
+    Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
+Lists.kt:45:23: rejected.lists.writesSharedElement changes `list`, which it only borrows for reading
+    borrowed at Lists.kt:43:33
+    Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
+Lists.kt:46:10: rejected.lists.writesSharedElement changes `list`, which it only borrows for reading
+    borrowed at Lists.kt:43:33
+    Annotate the parameter with @Exclusive, or keep shared values that change in a Mutex.
+Lists.kt:54:19: rejected.lists.keepsLentElement uses `kept` after it was closed
+    closed at Lists.kt:53:10
+    Read what is needed again, or finish with the borrow first.
+Lists.kt:59:13: rejected.lists.closesLentElement closes `list`, which it only borrows
+    created at Lists.kt:58:5
+    Leave closing to the owner, or take ownership of it.
+Lists.kt:60:23: rejected.lists.closesLentElement closes `list`, which it only borrows
+    created at Lists.kt:58:5
+    Leave closing to the owner, or take ownership of it.
+Lists.kt:66:10: rejected.lists.dropsRemoved never closes or moves the Handle created here
+    Keep it in a variable and close it, or call use { } on it.
+Lists.kt:71:5: rejected.lists.neverCloses never closes or moves `list`
+    Call close(), wrap the code in use { }, or move it to another owner.
 Interrupted.kt:8:13: rejected.moves.swallows closes or moves `lost` only on some paths
     closed at Interrupted.kt:10:18
     lost when an exception leaves the block at Interrupted.kt:6:5

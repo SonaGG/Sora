@@ -15,6 +15,12 @@ internal fun <T : Any> owning(value: T): T = value
 internal fun reclaim(value: Any): Unit = Unit
 
 @Suppress("UNUSED_PARAMETER")
+internal fun readReference(address: Long, index: Int): Any = error(COLLECTED)
+
+@Suppress("UNUSED_PARAMETER")
+internal fun writeReference(address: Long, index: Int, value: Any?): Unit = error(COLLECTED)
+
+@Suppress("UNUSED_PARAMETER")
 internal fun awaitChange(word: AtomicInt, value: Int): Unit = error(COLLECTED)
 
 @Suppress("UNUSED_PARAMETER")

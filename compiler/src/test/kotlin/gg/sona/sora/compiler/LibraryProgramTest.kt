@@ -13,6 +13,13 @@ abstract class LibraryProgramTest(host: ProgramHost) : ProgramTest(host) {
     fun ownership() = checkRecorded("ownership")
 
     @Test
+    fun closing() {
+        checkRecorded("closing")
+        val (code, output) = host.run(compile("closing/main", OptimizationLevel.RELEASE, collects = false))
+        assertEquals(0 to lines(recorded("closing")), code to output)
+    }
+
+    @Test
     fun sharing() = checkRecorded("sharing")
 
     @Test
@@ -20,6 +27,17 @@ abstract class LibraryProgramTest(host: ProgramHost) : ProgramTest(host) {
         checkRecorded("manual")
         for (level in listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE)) {
             assertEquals(0 to lines(recorded("manual")), host.run(compile("manual/main", level, collects = false)).let { (code, output) -> code to output })
+        }
+    }
+
+    @Test
+    fun ownedlist() {
+        checkRecorded("ownedlist")
+        for (level in listOf(OptimizationLevel.RELEASE, OptimizationLevel.AGGRESSIVE, OptimizationLevel.SIZE)) {
+            for (collects in listOf(true, false)) {
+                val (code, output) = host.run(compile("ownedlist.manual/main", level, collects = collects))
+                assertEquals(0 to lines(recorded("ownedlist-manual")), code to output)
+            }
         }
     }
 
