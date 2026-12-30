@@ -31,7 +31,7 @@ unsigned creditOf(const llvm::Function& function) {
             auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
             delaysFrames |= isCallTo(instruction, kEscapedName);
             if (call && isConversion(*call)) conversions += costOf(*call);
-            else if (call && isFailure) failures += costOf(*call);
+            else if (call && (isFailure || call->hasFnAttr(llvm::Attribute::Cold))) failures += costOf(*call);
         }
     }
     return conversions + std::min(failures, kLargestFailureCredit) + (delaysFrames ? kFrameCredit : 0);
