@@ -265,8 +265,6 @@ fails when the source changes or closes the list while an element is lent. The l
 
 ### What is not checked
 
-- **Exceptions** close the variables they pass, but not a value without a variable, such as the first argument in
-  `join(Texture(1), load())` when `load` throws. Values that a constructor already stored when it throws also stay open.
 - **Ordinary classes**: a method or extension function of a class without annotations could keep a borrowed `this`. An
   ordinary object that was moved into an `Arc` or `Mutex` can still be reached through other references to it.
 - **Files without annotations**: they can keep and close owned values that reach them as `Any` or through a type parameter.
