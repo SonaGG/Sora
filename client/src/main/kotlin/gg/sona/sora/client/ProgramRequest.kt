@@ -26,7 +26,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
 
     companion object {
         private const val OVERRIDES = "-Xoverride-konan-properties="
-        private val TUNING = listOf("llvmInlineThreshold", "targetCpu", "targetCpuFeatures")
+        private val TUNING = listOf("llvmInlineThreshold", "targetCpu", "targetCpuFeatures", "linkerKonanFlags")
         private val OUTPUTS = setOf("-output", "-o")
         private val PRODUCES = setOf("-produce", "-p")
         private val ENTRIES = setOf("-entry", "-e")

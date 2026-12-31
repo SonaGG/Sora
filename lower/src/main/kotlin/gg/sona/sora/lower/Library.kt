@@ -24,7 +24,7 @@ class Library(
     private val index by lazy(loadIndex)
     private val sources = HashMap<IrFile, SourceFile>()
 
-    fun linkerOptions(target: String): List<String> = klib.manifest.words("linkerOpts") + klib.manifest.words("linkerOpts.$target")
+    fun linkerOptions(target: String): List<String> = klib.manifest.wordsFor("linkerOpts", target)
 
     fun stubs(target: String): List<MemorySegment> = bitcode(target, areStubs = true)
 

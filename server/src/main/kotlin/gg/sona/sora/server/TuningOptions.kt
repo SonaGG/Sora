@@ -14,6 +14,7 @@ class TuningOptions(flags: List<String>, target: Target) {
     val collectsAlways: Boolean
     val checksCasts: Boolean?
     val collects: Boolean
+    val libraries: List<String>
 
     init {
         for ((name, value) in settings(flags, BINARY, ',')) {
@@ -29,6 +30,7 @@ class TuningOptions(flags: List<String>, target: Target) {
         isSmall = used[SMALL].toBoolean()
         collectsAlways = used[SCHEDULER] != null
         collects = used[COLLECTOR] == null
+        libraries = withoutStockSymbols(used[LIBRARIES].orEmpty().split(' ').filter(String::isNotEmpty))
         checksCasts = used[CASTS]?.toBoolean() ?: if (CASTS_FLAG in flags) true else null
     }
 
@@ -39,6 +41,11 @@ class TuningOptions(flags: List<String>, target: Target) {
             else -> name in HONOURED
         }
         if (isUsed) used[name] = value else notes.add("$name=$value has no effect in Sora")
+    }
+
+    private fun withoutStockSymbols(options: List<String>): List<String> {
+        val replaced = options.indices.filter { options[it] == DEFINE && options.getOrNull(it + 1)?.substringAfter('=').orEmpty().startsWith(STOCK) }
+        return options.filterIndexed { index, _ -> index !in replaced && index - 1 !in replaced }
     }
 
     private fun settings(flags: List<String>, prefix: String, separator: Char): List<Pair<String, String>> =
@@ -55,8 +62,11 @@ class TuningOptions(flags: List<String>, target: Target) {
         const val FEATURES = "targetCpuFeatures"
         const val SMALL = "smallBinary"
         const val CASTS = "genericSafeCasts"
+        const val LIBRARIES = "linkerKonanFlags"
+        const val DEFINE = "--defsym"
+        const val STOCK = "Konan_"
         const val COLLECTOR = "gc"
         const val SCHEDULER = "gcSchedulerType"
-        val HONOURED = setOf(CPU, FEATURES, SMALL, CASTS)
+        val HONOURED = setOf(CPU, FEATURES, SMALL, CASTS, LIBRARIES)
     }
 }

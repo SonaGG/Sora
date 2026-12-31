@@ -32,6 +32,7 @@ class ProgramRequestTest {
     fun acceptsTuningOfTheStockBackend() {
         val tuning = "-Xoverride-konan-properties=llvmInlineThreshold=600;llvmInlineThreshold.mingw_x64=600;targetCpu.mingw_x64=x86-64-v3"
         assertNotNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", tuning)))
+        assertNotNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "$tuning;linkerKonanFlags.linux_x64=-ldl -lm")))
         assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "$tuning;linker.mingw_x64=other")))
     }
 

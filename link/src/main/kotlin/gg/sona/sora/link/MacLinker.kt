@@ -40,7 +40,7 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
         if (request.objectCount > 1) add("-force_load")
         request.inputs.mapTo(this, Path::toString)
         addAll(request.options)
-        addAll(listOf("-lc++", "-lSystem"))
+        addAll(listOf("-lc++", "-lSystem", AppleSdk.compilerLibrary))
     }
 
     private companion object {

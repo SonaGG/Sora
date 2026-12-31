@@ -24,6 +24,11 @@ class KlibManifest internal constructor(text: String) {
         return "+$feature" in features || properties["metadata_version"]?.let { AbiVersion.parse(it) >= since } == true
     }
 
+    fun wordsFor(key: String, target: String): List<String> {
+        val family = target.substringBefore('_').let { if (it == "macos") "osx" else it }
+        return listOf(key, "$key.$target", "$key.${target.substringAfter('_')}", "$key.$family").flatMap(::words)
+    }
+
     fun words(key: String): List<String> = properties[key].orEmpty().split(' ').filter { it.isNotEmpty() }
 
     private fun required(key: String): String = properties[key] ?: throw MalformedKlibException("Manifest has no $key")

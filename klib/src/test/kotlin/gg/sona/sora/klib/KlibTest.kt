@@ -87,6 +87,14 @@ class KlibTest {
     }
 
     @Test
+    fun joinsTheOptionsOfTheTargetAndItsFamily() {
+        val manifest = KlibManifest("linkerOpts=-la\nlinkerOpts.osx=-framework Cocoa\nlinkerOpts.linux_x64=-lb\nlinkerOpts.x64=-lc\nlinkerOpts.linux=-ld")
+        val options = listOf("macos_arm64", "macos_x64", "linux_x64", "mingw_x64").associateWith { manifest.wordsFor("linkerOpts", it).joinToString(" ") }
+        val expected = mapOf("macos_arm64" to "-la -framework Cocoa", "macos_x64" to "-la -lc -framework Cocoa", "linux_x64" to "-la -lb -lc -ld", "mingw_x64" to "-la -lc")
+        assertEquals(expected, options)
+    }
+
+    @Test
     fun featuresFollowTheLanguageVersion() {
         fun enables(vararg lines: String) = KlibManifest(lines.joinToString("\n")).enables("Inliner", AbiVersion(2, 4, 0))
         assertEquals(false, enables("metadata_version=2.2.0"))

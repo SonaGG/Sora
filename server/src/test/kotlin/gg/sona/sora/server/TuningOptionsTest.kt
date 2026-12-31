@@ -68,5 +68,13 @@ class TuningOptionsTest {
         assertEquals(listOf(OptimizationLevel.SIZE, OptimizationLevel.DEBUG), levels)
     }
 
+    @Test
+    fun linksTheLibrariesOfTheTarget() {
+        val flags = "linkerKonanFlags.mingw_x64=/usr/lib/libstdc++.so.6 -Bdynamic -ldl --defsym __cxa_demangle=Konan_cxa_demangle --gc-sections"
+        val options = parse("-Xoverride-konan-properties=$flags;linkerKonanFlags.linux_x64=-lother")
+        assertEquals(listOf("/usr/lib/libstdc++.so.6", "-Bdynamic", "-ldl", "--gc-sections"), options.libraries)
+        assertEquals(emptyList(), options.warnings)
+    }
+
     private fun parse(vararg flags: String): TuningOptions = TuningOptions(flags.asList(), Target.WINDOWS_X64)
 }

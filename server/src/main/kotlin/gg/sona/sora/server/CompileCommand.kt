@@ -31,7 +31,7 @@ class CompileCommand(private val compiler: Compiler, private val standardLibrary
             options.level,
             tuning.collectsAlways,
             tested = options.tested,
-            linkerOptions = options.linkerOptions,
+            linkerOptions = options.linkerOptions + tuning.libraries,
             checksAssertions = options.checksAssertions,
             debuggable = options.debuggable,
             checksCasts = tuning.checksCasts ?: (options.level == OptimizationLevel.DEBUG),
