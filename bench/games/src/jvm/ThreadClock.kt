@@ -1,30 +1,10 @@
 package gg.sona.sora.games.platform
 
-import java.lang.foreign.Arena
-import java.lang.foreign.FunctionDescriptor
-import java.lang.foreign.Linker
-import java.lang.foreign.SymbolLookup
-import java.lang.foreign.ValueLayout
-import java.lang.invoke.MethodHandle
+import java.lang.management.ManagementFactory
 
 class ThreadClock {
-    private val cycles = Arena.global().allocate(ValueLayout.JAVA_LONG)
-    private val thread = CURRENT.invokeWithArguments() as Long
+    private val time: () -> Long =
+        if (System.getProperty("os.name").startsWith("Windows")) WindowsCycles()::read else ManagementFactory.getThreadMXBean()::getCurrentThreadCpuTime
 
-    fun read(): Long {
-        QUERY.invokeWithArguments(thread, cycles)
-        return cycles.get(ValueLayout.JAVA_LONG, 0)
-    }
-
-    private companion object {
-        val KERNEL: SymbolLookup = SymbolLookup.libraryLookup("kernel32", Arena.global())
-        val CURRENT = bind("GetCurrentThread", FunctionDescriptor.of(ValueLayout.JAVA_LONG))
-        val QUERY = bind(
-            "QueryThreadCycleTime",
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS),
-        )
-
-        fun bind(name: String, descriptor: FunctionDescriptor): MethodHandle =
-            Linker.nativeLinker().downcallHandle(KERNEL.find(name).orElseThrow(), descriptor)
-    }
+    fun read(): Long = time()
 }
