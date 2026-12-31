@@ -35,11 +35,12 @@ class Library(
             .filter { it.name.endsWith(".bc") && (it.name == STUBS) == areStubs }
             .map { it.content }
 
-    fun included(target: String): List<MemorySegment> =
-        klib.targets.filter { it.name == target }.flatMap { it.included }.map {
-            if (it.name.endsWith(".bc")) throw UnsupportedFeatureException("Included bitcode ${it.name} in $name")
-            it.content
-        }
+    fun included(target: String): List<MemorySegment> = included(target, isBitcode = false)
+
+    fun includedBitcode(target: String): List<MemorySegment> = included(target, isBitcode = true)
+
+    private fun included(target: String, isBitcode: Boolean): List<MemorySegment> =
+        klib.targets.filter { it.name == target }.flatMap { it.included }.filter { it.name.endsWith(".bc") == isBitcode }.map { it.content }
 
     internal fun declaration(entry: DeclarationPosition): Declaration = source(entry.file).declaration(entry.position)
 

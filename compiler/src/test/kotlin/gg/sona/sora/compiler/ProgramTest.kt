@@ -71,6 +71,6 @@ abstract class ProgramTest(protected val host: ProgramHost) {
 
     protected companion object {
         val NORMAL = listOf(false)
-        private val INTEROP = listOf("shapes.klib", "distant.klib", "carrier.klib", "compiled.klib")
+        private val INTEROP = listOf("shapes.klib", "distant.klib", "carrier.klib", "compiled.klib", "bundled.klib")
     }
 }

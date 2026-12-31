@@ -11,7 +11,11 @@ import gg.sona.sora.link.ProgramLinker
 import gg.sona.sora.lower.ForeignAbi
 import gg.sona.sora.lower.ProgramLowering
 import gg.sona.sora.lower.survey.AllocationSurvey
+import java.lang.foreign.MemorySegment
 import java.nio.file.Path
+import kotlin.io.path.extension
+import kotlin.io.path.name
+import kotlin.io.path.readBytes
 
 class Compiler(
     private val codegen: NativeCodegen,
@@ -45,6 +49,7 @@ class Compiler(
         exporting: Set<Path> = emptySet(),
         survey: AllocationSurvey? = null,
         collects: Boolean = true,
+        binaries: List<Path> = emptyList(),
     ): BuildReport {
         val report = BuildReport()
         val linker = linkers(target)
@@ -55,9 +60,10 @@ class Compiler(
         val isTested = klibs.map(tested::contains)
         val isExported = klibs.map(exporting::contains)
         val key = if (programs == null || survey != null || !ProgramCache.accepts(linkerOptions)) null else report.measure(BuildPhase.LOAD) {
-            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n$isExported\n${linker.toolchain}"
+            val flags = "$entry\n$options\n$smallestSplit $largestUnit $collectsAlways $checksCasts $checksAssertions $processorLimit $usesFieldFacts\n$linkerOptions\n$isTested\n$isExported\n${linker.toolchain}\n${binaries.map(Path::name)}"
             val key = ContentKey("program").add(CompilerIdentity.digest).add(codegen.identity).add(flags).add(linker.runtime(isCollected))
             opened.forEach { key.add(it.digest) }
+            binaries.forEach(key::add)
             key.finish()
         }
         if (key != null && report.measure(BuildPhase.LINK) { checkNotNull(programs).restore(key, if (exporting.isEmpty()) listOf(output) else listOf(output, ExportHeader.of(output))) }) return report
@@ -71,18 +77,21 @@ class Compiler(
         val objects = AllocationFailures.guard(program.allocations) {
             report.measure(BuildPhase.COMPILE) { units.compile(plan, options, foreign.flatMap { it.stubs(name) }, report) }
         }
-        val sources = report.measure(BuildPhase.COMPILE) { units.compileSources(foreign.flatMap { it.compiledSources(name) }, options) }
         val linked = libraries.filter { !it.isPlatform || it in foreign }
+        val (sources, machineCode) = binaries.partition { it.extension == "bc" }
+        val compiled = report.measure(BuildPhase.COMPILE) { units.compileSources(sources.map(::content) + foreign.flatMap { it.compiledSources(name) } + linked.flatMap { it.includedBitcode(name) }, options) }
         val foreignOptions = linked.flatMap { it.linkerOptions(name) }
         RuntimeSymbolCheck.guard(module) {
             report.measure(BuildPhase.LINK) {
-                linker.link(objects, output, sources + linked.flatMap { it.included(name) }, foreignOptions + program.linkerOptions + linkerOptions, debuggable, program.exports.map { it.name }, isCollected)
+                linker.link(objects, output, machineCode.map(::content) + compiled + linked.flatMap { it.included(name) }, foreignOptions + program.linkerOptions + linkerOptions, debuggable, program.exports.map { it.name }, isCollected)
             }
         }
         val header = if (exporting.isEmpty()) null else ExportHeader.write(output, program.exports)
         if (key != null && ProgramCache.accepts(foreignOptions)) checkNotNull(programs).store(key, listOfNotNull(output, header))
         return report
     }
+
+    private fun content(file: Path): MemorySegment = MemorySegment.ofArray(file.readBytes())
 
     private fun abi(target: Target): ForeignAbi = when (target) {
         Target.WINDOWS_X64 -> ForeignAbi.WINDOWS_X64

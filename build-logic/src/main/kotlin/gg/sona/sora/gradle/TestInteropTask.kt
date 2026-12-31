@@ -50,6 +50,7 @@ abstract class TestInteropTask @Inject constructor(
 
     private fun compile(directory: File, name: String, output: File) {
         if (File(directory, "$name.cpp").isFile) archive(directory, name)
+        if (File(directory, "$name.c").isFile) binaries(directory, name, output)
         val home = kotlinNativeHome.get()
         processes.exec {
             workingDir = temporaryDir
@@ -65,14 +66,24 @@ abstract class TestInteropTask @Inject constructor(
 
     private fun tool(name: String): String = HostPlatform.current.executable("${llvmHome.get()}/bin/$name")
 
+    private fun binaries(directory: File, name: String, output: File) {
+        val source = "$directory/$name.c"
+        compile("clang", source, output.resolve("$name.o").path)
+        compile("clang", source, output.resolve("$name.bc").path, "-emit-llvm")
+        processes.exec { commandLine(tool("llvm-ar"), "rcs", output.resolve("$name.a").path, output.resolve("$name.o").path) }
+    }
+
     private fun archive(directory: File, name: String) {
-        val platform = platform.get()
         val compiled = File(temporaryDir, "$name.o").path
         val archive = File(temporaryDir, "lib$name.a").apply { delete() }.path
-        processes.exec {
-            commandLine(tool("clang++"), "--target=${platform.triple}", *compilerFlags.get().toTypedArray())
-            args("-O1", "-c", "$directory/$name.cpp", "-o", compiled)
-        }
+        compile("clang++", "$directory/$name.cpp", compiled)
         processes.exec { commandLine(tool("llvm-ar"), "rcs", archive, compiled) }
+    }
+
+    private fun compile(compiler: String, source: String, output: String, vararg flags: String) {
+        processes.exec {
+            commandLine(tool(compiler), "--target=${platform.get().triple}", *compilerFlags.get().toTypedArray())
+            args("-O1", "-c", source, "-o", output, *flags)
+        }
     }
 }

@@ -23,9 +23,16 @@ class ProgramRequestTest {
 
     @Test
     fun leavesNativeLinkingToTheStockCompiler() {
-        assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-include-binary", "native.a")))
         assertNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-Xbinary=sanitizer=address")))
         assertNotNull(ProgramRequest.of(program + listOf("-Xinclude=main.klib", "-Xbinary=gc=cms")))
+    }
+
+    @Test
+    fun keepsIncludedBinariesForTheProgram() {
+        val request = assertNotNull(ProgramRequest.of(program + listOf("main.kt", "-include-binary", "native.a", "-native-library", "native.bc")))
+        val library = File("temporary.klib")
+        assertContentEquals(arrayOf("-target", "mingw_x64", "-produce", "library", "-output", library.path), request.libraryArguments(library).filter { it != "main.kt" }.toTypedArray())
+        assertEquals(listOf("native.a", "native.bc"), request.programArguments(library).filter { it.startsWith("native") })
     }
 
     @Test
@@ -38,7 +45,7 @@ class ProgramRequestTest {
 
     @Test
     fun namesTheOptionThatNeedsTheStockCompiler() {
-        assertEquals("-include-binary", ProgramRequest.obstacle(program + listOf("-Xinclude=main.klib", "-include-binary", "native.a")))
+        assertEquals("-Xbinary=sanitizer=address", ProgramRequest.obstacle(program + listOf("-Xinclude=main.klib", "-Xbinary=sanitizer=address")))
         assertNull(ProgramRequest.obstacle(program + "-Xinclude=main.klib"))
         assertEquals("-produce static", ProgramRequest.obstacle(listOf("-target", "mingw_x64", "-produce", "static", "-Xinclude=main.klib")))
         assertEquals("-produce static", ProgramRequest.obstacle(listOf("-target", "linux_x64", "-produce", "static", "-Xinclude=main.klib")))

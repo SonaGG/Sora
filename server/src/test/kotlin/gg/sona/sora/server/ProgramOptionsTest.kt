@@ -31,6 +31,13 @@ class ProgramOptionsTest {
     }
 
     @Test
+    fun findsIncludedBinaries() {
+        val options = ProgramOptions.parse(directory, listOf("-Xinclude=main", "-include-binary", "native.a", "-nl", "native.bc"))
+        assertEquals(listOf("native.a", "native.bc").map(directory::resolve), options.binaries)
+        assertEquals(listOf(directory.resolve("main")), options.klibs)
+    }
+
+    @Test
     fun passesLinkerOptionsOn() {
         val options = ProgramOptions.parse(
             directory,

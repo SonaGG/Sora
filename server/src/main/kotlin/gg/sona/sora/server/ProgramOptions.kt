@@ -17,6 +17,7 @@ class ProgramOptions(
     val debuggable: Boolean,
     val tuning: TuningOptions,
     val exporting: Set<Path>,
+    val binaries: List<Path>,
 ) {
     companion object {
         private const val INCLUDE = "-Xinclude="
@@ -27,6 +28,7 @@ class ProgramOptions(
         private val ENTRIES = setOf("-entry", "-e")
         private val WITHOUT_PLATFORM = setOf("-no-default-libs", "-nodefaultlibs")
         private val ASSERTIONS = setOf("-enable-assertions", "-ea")
+        private val BINARIES = setOf("-include-binary", "-ib", "-native-library", "-nl")
         private const val LINKER_OPTION = "-linker-option"
         private const val LINKER_OPTIONS = "-linker-options"
         private val OTHER_VALUES = setOf(
@@ -42,7 +44,7 @@ class ProgramOptions(
             "-generate-no-exit-test-runner" to "$TESTS.mainNoExit",
             "-trn" to "$TESTS.mainNoExit",
         )
-        private val VALUES = LIBRARIES + OUTPUTS + PRODUCES + ENTRIES + OTHER_VALUES + LINKER_OPTION + LINKER_OPTIONS
+        private val VALUES = LIBRARIES + OUTPUTS + PRODUCES + ENTRIES + BINARIES + OTHER_VALUES + LINKER_OPTION + LINKER_OPTIONS
 
         fun parse(directory: Path, arguments: List<String>): ProgramOptions {
             val values = ArrayList<Pair<String, String>>()
@@ -85,6 +87,7 @@ class ProgramOptions(
                 debuggable = "-g" in flags,
                 tuning = tuning,
                 exporting = if (isShared) included.toSet() else emptySet(),
+                binaries = values.filter { it.first in BINARIES }.map { directory.resolve(it.second) },
             )
         }
     }

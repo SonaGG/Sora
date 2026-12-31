@@ -9,7 +9,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         while (index < arguments.size) {
             val argument = arguments[index]
             when (argument) {
-                in OUTPUTS, in PRODUCES, in ENTRIES, in LINKER_OPTIONS -> index++
+                in OUTPUTS, in PRODUCES, in ENTRIES, in LINKER_OPTIONS, in BINARIES -> index++
                 in FLAGS -> Unit
                 in VALUES -> {
                     kept.add(argument)
@@ -31,14 +31,14 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         private val PRODUCES = setOf("-produce", "-p")
         private val ENTRIES = setOf("-entry", "-e")
         private val LINKER_OPTIONS = setOf("-linker-options", "-linker-option")
-        private val LINKED = setOf("-include-binary", "-ib", "-native-library", "-nl")
+        private val BINARIES = setOf("-include-binary", "-ib", "-native-library", "-nl")
         private val LINKED_PREFIXES = listOf("-Xpre-link-caches", "-Xexport-library=", "-Xbinary=sanitizer=")
         private val FLAGS = setOf("-opt", "-g", "-enable-assertions", "-ea")
         private val LINKER_PREFIXES = listOf(OVERRIDES, "-Xbinary=", "-Xcache", "-Xauto-cache", "-Xpartial-linkage", "-Xadd-light-debug", "-Xg0", "-Xgeneric-safe-casts")
         private val VALUES = setOf(
             "-target", "-library", "-l", "-repo", "-r", "-module-name", "-language-version", "-api-version", "-opt-in", "-P",
             "-friend-modules", "-manifest", "-kotlin-home",
-        ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS
+        ) + OUTPUTS + PRODUCES + ENTRIES + LINKER_OPTIONS + BINARIES
         private val SHARED = setOf("dynamic", "static")
         private val HOST = HostTarget.name
         private val TARGETS = setOf("mingw_x64", "linux_x64", "linux_arm64", "macos_arm64", "macos_x64")
@@ -80,7 +80,7 @@ class ProgramRequest private constructor(private val arguments: List<String>, va
         }
 
         private fun needsStockLinking(argument: String): Boolean =
-            argument in LINKED || LINKED_PREFIXES.any(argument::startsWith) || argument.startsWith(OVERRIDES) && !isTuning(argument)
+            LINKED_PREFIXES.any(argument::startsWith) || argument.startsWith(OVERRIDES) && !isTuning(argument)
 
         private fun isTuning(argument: String): Boolean = argument.removePrefix(OVERRIDES).split(';').filter(String::isNotEmpty).all { override ->
             override.substringBefore('=').substringBefore('.') in TUNING
