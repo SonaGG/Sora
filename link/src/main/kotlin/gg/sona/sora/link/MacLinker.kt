@@ -4,6 +4,8 @@ import gg.sona.sora.codegen.CodegenException
 import gg.sona.sora.codegen.NativeCodegen
 import gg.sona.sora.codegen.Target
 import java.nio.file.Path
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 
 internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target: Target) : ProgramLinker(codegen, runtimeDirectory, target) {
     private val architecture = if (target == Target.MACOS_ARM64) "arm64" else "x86_64"
@@ -20,7 +22,17 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
 
     override fun finish(request: LinkRequest) {
         if (!request.keepsSymbols) return
+        if (architecture == "arm64") moveProgram(request.output)
         run(listOf("/usr/bin/dsymutil", "--oso-prepend-path", "${request.directory}", "-o", "${request.output}.dSYM", request.output.toString()))
+    }
+
+    private fun moveProgram(program: Path) {
+        val contents = program.readBytes()
+        val image = MachImage(contents)
+        if (!image.isProgram) return
+        image.move(IMAGE_BASE - MachImage.PROGRAM_START)
+        program.writeBytes(contents)
+        if (image.isSigned) run(listOf("/usr/bin/codesign", "--force", "--sign", "-", "--identifier", "${program.fileName}", program.toString()))
     }
 
     override fun arguments(request: LinkRequest): List<String> = arguments(request, emptyList())
@@ -45,5 +57,6 @@ internal class MacLinker(codegen: NativeCodegen, runtimeDirectory: Path, target:
 
     private companion object {
         const val SYSTEM_VERSION = "12.0"
+        const val IMAGE_BASE = 1L shl 40
     }
 }

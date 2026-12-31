@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-abstract class EndToEndTest(private val host: ProgramHost, private val largestExecutable: Int) {
+abstract class EndToEndTest(protected val host: ProgramHost, private val largestExecutable: Int) {
     @TempDir(cleanup = CleanupMode.NEVER)
     lateinit var directory: Path
 
@@ -90,9 +90,9 @@ abstract class EndToEndTest(private val host: ProgramHost, private val largestEx
         assertTrue(executable.fileSize() < largestExecutable)
     }
 
-    private fun link(program: MirModule, name: String, level: OptimizationLevel): Path {
+    protected fun link(program: MirModule, name: String, level: OptimizationLevel, keepsSymbols: Boolean = false): Path {
         val executable = host.executable(directory, "$name-$level")
-        linker.link(listOf(codegen.compile(program, CompileOptions(host.target, level))), executable)
+        linker.link(listOf(codegen.compile(program, CompileOptions(host.target, level))), executable, keepsSymbols = keepsSymbols)
         return executable
     }
 

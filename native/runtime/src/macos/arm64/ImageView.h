@@ -13,6 +13,7 @@ public:
     uintptr_t place();
 
 private:
+    bool isPlaced() const;
     void mapCopy();
     void movePointers();
     void movePointer(uintptr_t address);

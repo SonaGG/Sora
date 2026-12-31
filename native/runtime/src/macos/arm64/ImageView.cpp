@@ -105,7 +105,10 @@ bool ImageView::isFixed(uintptr_t address) {
     return isFixed_;
 }
 
+bool ImageView::isPlaced() const { return base_ >= kImageBase && base_ + size_ <= kImageLimit; }
+
 uintptr_t ImageView::place() {
+    if (isPlaced()) return 0;
     mapCopy();
     setProtection(PROT_READ | PROT_WRITE);
     movePointers();

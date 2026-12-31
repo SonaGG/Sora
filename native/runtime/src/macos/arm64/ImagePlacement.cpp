@@ -39,7 +39,7 @@ int findUnwindSections(uintptr_t address, dyld_unwind_sections* sections) {
 
 uintptr_t placeImage() {
     distance = ImageView(__dso_handle).place();
-    if (__unw_add_find_dynamic_unwind_sections) __unw_add_find_dynamic_unwind_sections(findUnwindSections);
+    if (distance && __unw_add_find_dynamic_unwind_sections) __unw_add_find_dynamic_unwind_sections(findUnwindSections);
     return distance;
 }
 
