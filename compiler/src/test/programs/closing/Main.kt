@@ -27,4 +27,5 @@ fun main() {
     lambdas()
     arguments()
     constructors()
+    shelves()
 }

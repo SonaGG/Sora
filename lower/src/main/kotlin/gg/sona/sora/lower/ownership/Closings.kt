@@ -9,6 +9,7 @@ internal class Closings {
     private val reads = HashMap<Spot, MutableSet<Step.Read>>()
     private val moves = HashMap<Step.Read, MutableSet<Spot>>()
     private val refills = HashMap<Spot, MutableSet<Spot>>()
+    private val replaced = HashSet<Spot>()
     private val values = HashMap<Pair<Spot, Spot>, MutableSet<Boolean>>()
 
     fun refuse(owner: Spot) {
@@ -33,6 +34,10 @@ internal class Closings {
         if (place == null) refuse(owner) else refills.getOrPut(place, ::HashSet).add(owner)
     }
 
+    fun replace(place: Spot) {
+        replaced += place
+    }
+
     fun require(owner: Spot, isPartial: Boolean = false, report: (() -> Unit)? = null) {
         needed += owner
         if (isPartial) partial += owner
@@ -52,6 +57,6 @@ internal class Closings {
         val moved = moves.entries.filter { it.value.first() in owners }.associate { checkNotNull(it.key.spot) to it.value.first() }
         val filled = values.entries.filter { it.key.second in owners && it.value.single() }.mapTo(HashSet()) { it.key.first }
         val refilled = refills.mapValues { it.value.first() }.filterValues { it in owners }
-        return Decisions(owners, moved, filled, refilled)
+        return Decisions(owners, moved, filled, refilled, replaced)
     }
 }

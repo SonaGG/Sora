@@ -44,6 +44,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         }
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         special(node, callee)?.let { return function.coerce(it, own, expected) }
+        function.closings.replaced(node)?.let { return function.members.setByAccessor(node, callee, it) }
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee, expected)
         val arguments = arguments(node, callee, program.manual) ?: return Flow.NONE
         if (callee.isSuspend) arguments.values[arguments.values.lastIndex] = suspending.suspend()

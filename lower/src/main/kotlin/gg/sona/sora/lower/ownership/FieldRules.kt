@@ -95,7 +95,11 @@ internal class FieldRules(private val walk: OwnershipWalk) {
         val site = step.site
         val state = checkNotNull(walk.state)
         val old = state.cells[part]
-        if (old?.isLive == true) {
+        val isReplaced = old?.isLive == true && old.gone == null && step.isReplaceable
+        if (isReplaced) {
+            walk.access.requireFree(Loan.whole(part), Mode.OWNED, site)
+            walk.closings.replace(checkNotNull(step.spot))
+        } else if (old?.isLive == true) {
             val notes = listOfNotNull(old.gone?.let { "${it.departure.past} on another path" to it.site })
             violations.report(site, "overwrites the field ${part.describe()}, which still owns its old value", notes, "Take the old value into a variable first and close it afterwards.")
         }
@@ -106,5 +110,6 @@ internal class FieldRules(private val walk: OwnershipWalk) {
         }
         walk.moves.end(Loan.whole(part), Broken("was replaced", site))
         state.cells[part] = value
+        if (isReplaced) walk.interrupt(site)
     }
 }

@@ -166,18 +166,19 @@ Holding.kt:12:37: rejected.classes.Holding.takesField returns a borrow of `this.
 Holding.kt:15:38: rejected.classes.Holding.leavesEmpty leaves the field `first` empty after it was moved
     moved at Holding.kt:15:33
     Store a new value in it, or annotate the function with @Consumes.
-Holding.kt:19:9: rejected.classes.Holding.overwrites overwrites the field `first`, which still owns its old value
+Holding.kt:20:9: rejected.classes.Holding.overwrites overwrites the field `first`, which still owns its old value
+    closed on another path at Holding.kt:19:29
     Take the old value into a variable first and close it afterwards.
-Holding.kt:25:9: rejected.classes.Holding.callsWhileEmpty calls other code while the field `first` is empty
-    closed at Holding.kt:24:15
+Holding.kt:26:9: rejected.classes.Holding.callsWhileEmpty calls other code while the field `first` is empty
+    closed at Holding.kt:25:15
     Take the old value into a variable, store a new one in the field, and only then use the old one.
-Holding.kt:30:40: rejected.classes.Holding.forgetsSecond does not close or move the field `second`
+Holding.kt:31:40: rejected.classes.Holding.forgetsSecond does not close or move the field `second`
     Every owned part must be closed exactly once.
-Holding.kt:33:46: rejected.classes.Holding.forgetsItself does not close or move the field `first`
+Holding.kt:34:46: rejected.classes.Holding.forgetsItself does not close or move the field `first`
     Every owned part must be closed exactly once.
-Holding.kt:33:46: rejected.classes.Holding.forgetsItself does not close or move the field `second`
+Holding.kt:34:46: rejected.classes.Holding.forgetsItself does not close or move the field `second`
     Every owned part must be closed exactly once.
-Holding.kt:37:5: rejected.classes.Holding.close does not close or move the field `second`
+Holding.kt:38:5: rejected.classes.Holding.close does not close or move the field `second`
     Every owned part must be closed exactly once.
 NotCloseable.kt:5:1: rejected.classes.NotCloseable has a close() but is not AutoCloseable, so an Arc or use { } can not close it
     Implement AutoCloseable.

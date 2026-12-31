@@ -226,3 +226,41 @@ close car cracked engine
 close car cracked wheel
 close ticket 11
 caught car car cracked
+close shelf 0
+has second
+keeps null
+keeps spare
+close spare
+keeps newer
+close ticket 1
+close second
+close again 0
+close again 1
+close newer
+close chosen
+keeps null
+close shelf
+close around again 1
+close ticket 7
+caught fills broken
+close shelf 0
+close shelf 1
+close shelf 2
+close ticket 1
+close shelf 3
+has second
+keeps null
+keeps spare
+close spare
+keeps newer
+close ticket 3
+close second
+close again 0
+close again 1
+close newer
+close chosen
+keeps null
+close shelf
+close around again 1
+close ticket 7
+caught fills broken

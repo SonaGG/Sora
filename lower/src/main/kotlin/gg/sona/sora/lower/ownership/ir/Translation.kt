@@ -17,7 +17,7 @@ import gg.sona.sora.lower.ownership.Step
 import gg.sona.sora.lower.ownership.ValueType
 import gg.sona.sora.lower.ownership.Variable
 
-internal class Translation(val types: TypeFacts, val contracts: Contracts, val scope: Scope, function: Declaration, private val caller: Site? = null, private val closers: MutableMap<Spot, Closer>? = null) {
+internal class Translation(val types: TypeFacts, val contracts: Contracts, val scope: Scope, function: Declaration, private val caller: Site? = null, private val closers: Closers? = null) {
     val tree = IrTree()
     val source = scope.source
     private val isForeign = source.library !== scope.root.source.library
@@ -81,7 +81,7 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
     fun owner(tree: IrTree, node: Int, type: ValueType, place: Spot = Spot(source, tree[node, Slot.SYMBOL])): Spot? {
         if (closers == null) return null
         val closing = types.classOf(scope, tree[node, Slot.TYPE])?.let(contracts::closing) ?: return null
-        return place.also { closers[it] = Closer(closing, type.isNullable) }
+        return place.also { closers.owners[it] = Closer(closing, type.isNullable) }
     }
 
     fun slot(call: Int, node: Int): Variable {
@@ -93,10 +93,17 @@ internal class Translation(val types: TypeFacts, val contracts: Contracts, val s
     fun constructed(constructor: Declaration, type: Declaration): Spot? {
         val closing = contracts.closing(type)?.takeUnless { it.isAbstract }
         if (closers == null || closing == null) return null
-        return Spot(source, constructor[Slot.SYMBOL]).also { closers[it] = Closer(closing, isNullable = false, isExact = true) }
+        return Spot(source, constructor[Slot.SYMBOL]).also { closers.owners[it] = Closer(closing, isNullable = false, isExact = true) }
     }
 
     fun spot(node: Int): Spot? = if (closers == null) null else ClosingPlan.spot(source, tree, node)
+
+    fun isReplaceable(node: Int, field: Declaration): Boolean {
+        if (closers == null || field.field.isStatic) return false
+        val closing = types.classOf(field.scope, field[Slot.TYPE])?.let(contracts::closing) ?: return false
+        closers.fields[ClosingPlan.spot(source, tree, node)] = Closer(closing, isNullable = true)
+        return true
+    }
 
     fun alias(symbol: Int, variable: Variable) {
         variables[symbol] = variable

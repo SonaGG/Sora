@@ -15,7 +15,8 @@ class Holding(private var first: Handle, private val second: Handle) : AutoClose
     fun leavesEmpty(): Handle = first
 
     @Exclusive
-    fun overwrites(next: Handle) {
+    fun overwrites(next: Handle, isClosed: Boolean) {
+        if (isClosed) first.close()
         first = next
     }
 

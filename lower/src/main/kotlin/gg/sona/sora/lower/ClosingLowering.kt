@@ -70,6 +70,19 @@ internal class ClosingLowering(private val context: LoweringContext, private val
 
     fun refill(node: Int) = own(plan.refilledBy(source, tree, node)?.let(regions::closing))
 
+    fun replaced(node: Int): Closer? = plan.replacedBy(source, tree, node)
+
+    fun isFilled(field: Declaration): Int? = regions.closing(Spot(field.source, field[Slot.SYMBOL]))?.let { flow.read(it.isOwned) }
+
+    fun closeOld(value: Int, representation: Representation, wasFilled: Int?, closer: Closer) {
+        val isOwned = wasFilled ?: truth(true)
+        when (builder.constant(isOwned)) {
+            0L -> Unit
+            null -> whenever(isOwned) { close(closer, value, representation) }
+            else -> close(closer, value, representation)
+        }
+    }
+
     private fun own(region: ClosingRegion?) {
         if (region != null && flow.isReachable) flow.write(region.isOwned, truth(true))
     }
@@ -121,10 +134,11 @@ internal class ClosingLowering(private val context: LoweringContext, private val
         if (known == null) whenever(isOwned) { closeOwned(region) } else closeOwned(region)
     }
 
-    private fun closeOwned(region: ClosingRegion) {
-        val value = region.value()
-        val call = { calls.close(region.closer, value, region.representation) }
-        if (!region.closer.isNullable || region.representation != Representation.REFERENCE) return call()
+    private fun closeOwned(region: ClosingRegion) = close(region.closer, region.value(), region.representation)
+
+    private fun close(closer: Closer, value: Int, representation: Representation) {
+        val call = { calls.close(closer, value, representation) }
+        if (!closer.isNullable || representation != Representation.REFERENCE) return call()
         whenever(builder.compare(IntPredicate.NE, value, builder.nullRef()), call)
     }
 

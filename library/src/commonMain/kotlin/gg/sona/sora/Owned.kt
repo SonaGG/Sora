@@ -5,8 +5,8 @@ package gg.sona.sora
  *
  * An owned class needs a `close()`. Assigning a value to another variable, returning it, storing it in a field of an owned class
  * and passing it to a parameter move it, and the old variable can not be used afterwards. A variable or parameter that still
- * owns its value closes it at the end of its block, also when an exception leaves the block. Sora refuses to build programs
- * where a value without a variable is neither closed nor moved.
+ * owns its value closes it at the end of its block, also when an exception leaves the block. Storing a new value in a field
+ * closes the old one. Sora refuses to build programs where a value without a variable is neither closed nor moved.
  *
  * Other compilers ignore the annotation, and only a written `close()` or `use { }` closes the value there.
  *

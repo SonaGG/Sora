@@ -29,7 +29,7 @@ internal sealed interface Step {
 
     class ReadField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType) : Step
 
-    class WriteField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType, val value: Step, val spot: Spot? = null) : Step
+    class WriteField(override val site: Site, val receiver: Step?, val field: Field, val type: ValueType, val value: Step, val spot: Spot? = null, val isReplaceable: Boolean = false) : Step
 
     class Singleton(override val site: Site, val type: ValueType) : Step
 

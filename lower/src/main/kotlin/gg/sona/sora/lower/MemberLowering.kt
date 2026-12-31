@@ -5,6 +5,7 @@ import gg.sona.sora.klib.ConstKind
 import gg.sona.sora.klib.IrTree
 import gg.sona.sora.klib.NodeKind
 import gg.sona.sora.klib.Slot
+import gg.sona.sora.lower.ownership.ir.Closer
 import gg.sona.sora.mir.MirType
 
 internal class MemberLowering(private val context: LoweringContext, private val function: FunctionLowering) {
@@ -33,6 +34,7 @@ internal class MemberLowering(private val context: LoweringContext, private val 
 
     fun set(node: Int): Int {
         val field = field(node)
+        function.closings.replaced(node)?.let { return replace(node, field, tree[node, Slot.RECEIVER], tree[node, Slot.VALUE], it) }
         if (!field.field.isStatic && program.types.isUnboxed(checkNotNull(field.owner))) throw UnsupportedFeatureException("Assignment to ${field.name}")
         val slot = slot(field)
         val holder = holder(field, node)
@@ -41,6 +43,26 @@ internal class MemberLowering(private val context: LoweringContext, private val 
         store(holder, slot, value, isVolatile(field))
         function.closings.store(field)
         function.closings.refill(node)
+        return Flow.NONE
+    }
+
+    fun setByAccessor(node: Int, accessor: Declaration, closer: Closer): Int {
+        val field = checkNotNull(accessor.parent).members.first { it.kind == NodeKind.FIELD }
+        val arguments = context.children(node, Slot.ARGUMENTS)
+        return replace(node, field, arguments.first(), arguments.last(), closer)
+    }
+
+    private fun replace(node: Int, field: Declaration, receiver: Int, content: Int, closer: Closer): Int {
+        val slot = slot(field)
+        val holder = function.lower(receiver, Representation.REFERENCE)
+        val value = function.lower(content, slot.representation)
+        if (!flow.isReachable) return Flow.NONE
+        val old = load(holder, slot, isVolatile(field))
+        val wasFilled = function.closings.isFilled(field)
+        store(holder, slot, value, isVolatile(field))
+        function.closings.store(field)
+        function.closings.refill(node)
+        function.closings.closeOld(old, slot.representation, wasFilled, closer)
         return Flow.NONE
     }
 

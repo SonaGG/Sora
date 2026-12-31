@@ -13,6 +13,12 @@ class Slot(@Consumes part: Part) : AutoCloseable {
         println("replaced ${old.name}")
     }
 
+    @Exclusive
+    fun overwrite(name: String) {
+        part = Part(name)
+        println("stored ${part.name}")
+    }
+
     override fun close() {
         println("close slot")
         part.close()

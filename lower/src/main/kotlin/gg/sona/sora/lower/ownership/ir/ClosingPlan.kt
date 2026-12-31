@@ -6,7 +6,7 @@ import gg.sona.sora.lower.SourceFile
 import gg.sona.sora.lower.ownership.Decisions
 import gg.sona.sora.lower.ownership.Spot
 
-internal class ClosingPlan(private val closers: Map<Spot, Closer>, private val decisions: Decisions) {
+internal class ClosingPlan(private val closers: Map<Spot, Closer>, private val decisions: Decisions, private val replaced: Map<Spot, Closer> = emptyMap()) {
     val isEmpty: Boolean get() = closers.isEmpty()
 
     fun closer(source: SourceFile, symbol: Int): Closer? = if (isEmpty) null else closers[Spot(source, symbol)]
@@ -19,10 +19,12 @@ internal class ClosingPlan(private val closers: Map<Spot, Closer>, private val d
 
     fun refilledBy(source: SourceFile, tree: IrTree, node: Int): Spot? = if (isEmpty) null else decisions.refills[spot(source, tree, node)]
 
+    fun replacedBy(source: SourceFile, tree: IrTree, node: Int): Closer? = if (replaced.isEmpty()) null else replaced[spot(source, tree, node)]
+
     fun holder(source: SourceFile, tree: IrTree, call: Int, node: Int): Closer? = if (isEmpty) null else closers[held(source, tree, call, node)]
 
     companion object {
-        val NONE = ClosingPlan(emptyMap(), Decisions(emptySet(), emptyMap(), emptySet(), emptyMap()))
+        val NONE = ClosingPlan(emptyMap(), Decisions(emptySet(), emptyMap(), emptySet(), emptyMap(), emptySet()))
 
         fun spot(source: SourceFile, tree: IrTree, node: Int) = Spot(source, tree[node, Slot.SYMBOL], tree[node, Slot.START_OFFSET])
 

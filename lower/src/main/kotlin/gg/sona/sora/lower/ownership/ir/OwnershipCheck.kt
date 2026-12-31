@@ -21,7 +21,7 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
     private val types = TypeFacts(resolver)
     private val contracts = Contracts(types)
     private val violations = Violations()
-    private val closers = HashMap<Spot, Closer>()
+    private val closers = Closers()
     val emptying = HashSet<Declaration>()
     private val classes = ClassRules(types, contracts, violations)
 
@@ -30,7 +30,7 @@ internal class OwnershipCheck(private val libraries: List<Library>, private val 
         MarkedFiles(libraries, types, contracts, checksAll).declarations.forEach(::check)
         val decisions = violations.closings.resolve()
         if (!violations.isEmpty) throw ForbiddenOwnershipException(violations.messages)
-        return ClosingPlan(decisions.owners.associateWith(closers::getValue), decisions)
+        return ClosingPlan(decisions.owners.associateWith(closers.owners::getValue), decisions, decisions.replaced.associateWith(closers.fields::getValue))
     }
 
     private fun isAvailable(): Boolean = try {

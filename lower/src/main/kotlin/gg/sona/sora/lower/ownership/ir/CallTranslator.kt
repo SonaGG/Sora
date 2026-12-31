@@ -79,7 +79,7 @@ internal class CallTranslator(private val translation: Translation) {
         val receiver = if (callee[Slot.DISPATCH_RECEIVER] == IrTree.NONE) null else arguments.first()
         val site = translation.site(node)
         if (callee.node == property[Slot.GETTER_FUNCTION]) return Step.ReadField(site, receiver, describe(field), translation.type(node))
-        return Step.WriteField(site, receiver, describe(field), types.of(field.scope, field[Slot.TYPE]), arguments.last(), translation.spot(node))
+        return Step.WriteField(site, receiver, describe(field), types.of(field.scope, field[Slot.TYPE]), arguments.last(), translation.spot(node), translation.isReplaceable(node, field))
     }
 
     fun readField(node: Int): Step {
@@ -92,7 +92,7 @@ internal class CallTranslator(private val translation: Translation) {
         val site = translation.site(node)
         val value = translation.expressions.translate(tree[node, Slot.VALUE])
         val field = translation.resolve(node) ?: return Step.Kept(site, listOf(value), "a field")
-        return Step.WriteField(site, receiver(node), describe(field), types.of(field.scope, field[Slot.TYPE]), value, translation.spot(node))
+        return Step.WriteField(site, receiver(node), describe(field), types.of(field.scope, field[Slot.TYPE]), value, translation.spot(node), translation.isReplaceable(node, field))
     }
 
     private fun receiver(node: Int): Step? = tree[node, Slot.RECEIVER].takeIf { it != IrTree.NONE }?.let(translation.expressions::translate)
