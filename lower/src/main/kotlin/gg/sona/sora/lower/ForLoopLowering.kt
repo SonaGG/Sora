@@ -28,6 +28,7 @@ internal class ForLoopLowering(
         val name = context.source.name(context.symbol(call))
         val arrayType = if (name.endsWith(ITERATOR)) ArrayType.of(name.removeSuffix(ITERATOR)) else null
         return when {
+            function.lists.accepts(name) -> true.also { function.lists.lower(iterator, loop) }
             arrayType != null -> true.also { overArray(iterated, arrayType, loop, variable) }
             name !in RANGE_ITERATORS -> false
             tree.kind(iterated) == NodeKind.CALL && overRange(iterated, loop, variable) -> true

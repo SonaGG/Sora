@@ -29,6 +29,7 @@ internal class FunctionLowering(private val context: LoweringContext, private va
     val objectives by lazy { ObjectiveLowering(context, this, calls) }
     val messages by lazy { ObjectiveCallLowering(context, this) }
     val initializers = InitializerLowering(context, this, calls, members)
+    val lists = ListLoopLowering(context, this)
     val lateness = LateInitialization(context, this)
     val locals = LocalTable(context, this, members)
     private val entry = EntryLowering(context, this, members)

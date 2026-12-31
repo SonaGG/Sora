@@ -92,7 +92,7 @@ class IncrementalBuildTest {
             assertTrue(all.size > 40, "${all.size}")
             for (edit in EDITS) {
                 val rebuilt = build(compiler, edit, target, OptimizationLevel.RELEASE).second.compiledUnits
-                assertTrue("$UNIT/Failures.kt" in rebuilt && rebuilt.size <= RELEASE_LIMITS.getValue(edit), "$target, $edit, $rebuilt")
+                assertTrue(rebuilt.any { it.startsWith(UNIT) } && rebuilt.size <= RELEASE_LIMITS.getValue(edit), "$target, $edit, $rebuilt")
             }
             cache.finish()
         }

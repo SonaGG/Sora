@@ -38,6 +38,10 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         val own = function.representation(node)
         val name = context.source.name(context.symbol(node))
         builtin(name, node, expected)?.let { return function.coerce(it, own, expected) }
+        function.lists.next(name, node)?.let { value ->
+            val callee = context.resolve(node)
+            return function.casts.refine(value, REFERENCE, { program.bounds.of(callee.scope, callee[Slot.TYPE], callee) }, node, expected)
+        }
         val callee = if (name == SuspendLowering.COMMON_SUSPEND) program.coroutines.suspendUnintercepted else context.resolve(node)
         special(node, callee)?.let { return function.coerce(it, own, expected) }
         if (inlining.accepts(node, callee)) return inlining.lower(node, callee, expected)
@@ -68,6 +72,7 @@ internal class CallLowering(private val context: LoweringContext, private val fu
         if (name in SuspendLowering.INTRINSICS) return suspending.lower(name, node, expected)
         if (name.startsWith(ForeignTypes.PACKAGE)) foreign.lower(name, node)?.let { return it }
         ranges.contains(name, node)?.let { return it }
+        function.lists.hasNext(name, node)?.let { return it }
         function.lateness.isInitialized(name, node)?.let { return it }
         if (name == ASSERT && !program.checksAssertions) return Flow.NONE
         return if (name in ASSERTION_SWITCHES) builder.const(MirType.I1, if (program.checksAssertions) 1 else 0) else null

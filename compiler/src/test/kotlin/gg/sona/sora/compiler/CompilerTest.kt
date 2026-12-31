@@ -21,7 +21,7 @@ abstract class CompilerTest(host: ProgramHost) : LibraryProgramTest(host) {
     fun text() = checkRecorded("text")
 
     @Test
-    fun numbers() = checkRecorded("numbers")
+    fun numbers() = listOf("numbers", "divisions").forEach { checkRecorded(it) }
 
     @Test
     fun stringsSurviveCollections() {
@@ -161,7 +161,7 @@ abstract class CompilerTest(host: ProgramHost) : LibraryProgramTest(host) {
     fun collectsWhileThreadsWaitForInput() = check("waiting", "99999", collections = NORMAL)
 
     @Test
-    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated", "jumps", "lifting", "probing", "growing", "scans").forEach { checkRecorded(it) }
+    fun elementsAndSteps() = listOf("bytes", "steps", "within", "special", "constants", "requests", "evaluated", "jumps", "lifting", "probing", "growing", "scans", "listloops").forEach { checkRecorded(it) }
 
     @Test
     fun workers() = checkRecorded("workers")

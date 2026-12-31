@@ -55,6 +55,7 @@ class ProgramLowering(
     internal val boxes = BoxTable(this)
     internal val throwers = Throwers(this)
     internal val typeTests = TypeTests(this)
+    internal val arrayList by lazy(LazyThreadSafetyMode.NONE) { ArrayListFields.of(this) }
     internal val statics = Statics(this)
     internal val reflection = TypeReflection(this)
     internal val threadStorages = ThreadStorages(this)
